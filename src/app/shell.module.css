@@ -1,0 +1,60 @@
+/* The frame both views share: header, the view's own <main>, footer. It stays put during view transitions. */
+.page {
+  position: relative;
+  z-index: 1;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: 28px 40px;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.logo {
+  font-size: 2.07rem;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.tagline {
+  padding: 6px 12px;
+  font-size: 1.1rem;
+  background: var(--yellow);
+  border-radius: var(--radius);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tagline::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  background: var(--sky);
+  border-radius: 2px;
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+}
+
+.credits {
+  font-size: 1.05rem;
+}
+
+@media (max-width: 600px) {
+  .page {
+    padding: 20px;
+  }
+
+  .tagline {
+    display: none;
+  }
+}

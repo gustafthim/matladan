@@ -22,6 +22,11 @@ function notify(): void {
 const readRaw = () => window.localStorage.getItem(SELECTION_STORAGE_KEY);
 const readRawOnServer = () => null;
 
+/** The remembered store, read straight from storage (browser only). */
+export function readSelectedStore(): SelectedStore | null {
+  return parseSelection(readRaw());
+}
+
 /** The store the visitor picked, remembered in localStorage across visits and tabs. */
 export function useSelectedStore() {
   const raw = useSyncExternalStore(subscribe, readRaw, readRawOnServer);

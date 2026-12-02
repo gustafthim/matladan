@@ -142,7 +142,6 @@ function ChosenStore({ store, onChange }: { store: SelectedStore; onChange: () =
       <span className={styles.chain}>{chainLabel(store.chain)}</span>
       <p className={styles.chosenName}>{store.name}</p>
       <p className={styles.resultPlace}>{placeLine(store)}</p>
-      <p className={styles.next}>Veckans matlådor från butikens erbjudanden kommer här.</p>
       <button type="button" className={styles.secondary} onClick={onChange}>
         Byt butik
       </button>

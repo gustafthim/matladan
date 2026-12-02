@@ -26,13 +26,12 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build
 
       - name: Installera Playwright-webbläsare
         run: npx playwright install --with-deps chromium
 
-      - name: Playwright-tester
-        run: npx playwright test
+      - name: Bygg och kör Playwright-tester
+        run: npm run test:e2e
 
       - name: Spara Playwright-rapport
         if: ${{ failure() }}
@@ -43,3 +42,31 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  api:
+    name: "Backend: fmt, clippy, tester och wasm-bygge"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: api
+
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+      - name: Kompilera Worker-glue för wasm32
+        run: cargo clippy --release --target wasm32-unknown-unknown -- -D warnings

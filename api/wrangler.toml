@@ -1,0 +1,15 @@
+name = "matladan-api"
+main = "build/index.js"
+compatibility_date = "2026-11-25"
+workers_dev = true
+
+[build]
+command = "cargo install -q \"worker-build@0.9.0\" && worker-build --release"
+
+[vars]
+ALLOWED_ORIGINS = "https://gustafthim.github.io"
+TINYPLATES_BASE_URL = "https://api.tinyplates.dev"
+
+# No id: the first `wrangler deploy` creates the namespace, later deploys inherit it from the Worker.
+[[kv_namespaces]]
+binding = "RECIPE_CACHE"

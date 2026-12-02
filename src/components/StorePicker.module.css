@@ -1,0 +1,155 @@
+.box {
+  position: relative;
+  z-index: 2;
+  width: min(560px, 100%);
+  margin: 0 auto;
+  padding: 28px;
+  background: var(--paper);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+}
+
+.title {
+  font-size: 2.07rem;
+  line-height: 1;
+  font-weight: 500;
+}
+
+.notice {
+  margin-top: 10px;
+  font-size: 0.95rem;
+  color: var(--ink-muted);
+}
+
+.search {
+  margin-top: 22px;
+}
+
+.label {
+  display: block;
+  font-size: 1rem;
+  margin-bottom: 8px;
+}
+
+.input {
+  width: 100%;
+  padding: 14px 16px;
+  font: inherit;
+  font-size: 1.25rem;
+  letter-spacing: inherit;
+  color: var(--ink);
+  background: var(--bg);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+}
+
+.input:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+}
+
+.input:disabled {
+  opacity: 0.5;
+}
+
+.status {
+  min-height: 1.2em;
+  margin-top: 10px;
+  font-size: 0.95rem;
+  color: var(--ink-muted);
+}
+
+.results {
+  list-style: none;
+  margin-top: 6px;
+  display: grid;
+  gap: 6px;
+}
+
+.result {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 10px;
+  align-items: baseline;
+  padding: 12px 14px;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.result:hover,
+.result:focus-visible {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  outline: none;
+}
+
+.chain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.chain::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  background: var(--ink);
+}
+
+.resultName {
+  font-size: 1.2rem;
+}
+
+.resultPlace {
+  grid-column: 2;
+  font-size: 0.95rem;
+  color: var(--ink-muted);
+}
+
+.chosen {
+  margin-top: 18px;
+}
+
+.chosenName {
+  margin-top: 8px;
+  font-size: 1.8rem;
+  line-height: 1.05;
+}
+
+.next {
+  margin: 18px 0;
+  font-size: 1rem;
+}
+
+.secondary {
+  padding: 10px 16px;
+  font: inherit;
+  font-size: 1.1rem;
+  letter-spacing: inherit;
+  color: var(--ink);
+  background: var(--yellow);
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.secondary:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.error {
+  margin-top: 18px;
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}

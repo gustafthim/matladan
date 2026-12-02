@@ -1,0 +1,66 @@
+import { expect, test } from "@playwright/test";
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("./");
+});
+
+test("visar startsidan med butiksväljaren", async ({ page }) => {
+  await expect(page).toHaveTitle("Matlådan");
+  await expect(page.getByRole("heading", { level: 1, name: "matlådan" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Välj din matbutik" })).toBeVisible();
+  await expect(page.getByTestId("mock-notice")).toBeVisible();
+});
+
+test("söker på ort och listar matchande butiker", async ({ page }) => {
+  await page.getByLabel("Sök på butik, ort eller postnummer").fill("uppsala");
+
+  const results = page.getByRole("list", { name: "Sökresultat" }).getByRole("button");
+  await expect(results).toHaveCount(2);
+  await expect(page.getByRole("status")).toHaveText("2 butiker hittades.");
+});
+
+test("söker på kedja och postnummer utan mellanslag", async ({ page }) => {
+  const search = page.getByLabel("Sök på butik, ort eller postnummer");
+
+  await search.fill("hemköp");
+  await expect(page.getByRole("button", { name: /Hemköp Provtorget/ })).toBeVisible();
+
+  await search.fill("75320");
+  await expect(page.getByRole("button", { name: /ICA Nära Exempelgatan/ })).toBeVisible();
+});
+
+test("meddelar när inga butiker matchar", async ({ page }) => {
+  await page.getByLabel("Sök på butik, ort eller postnummer").fill("finnsinte");
+
+  await expect(page.getByRole("status")).toHaveText("Inga butiker matchar sökningen.");
+  await expect(page.getByRole("list", { name: "Sökresultat" })).toHaveCount(0);
+});
+
+test("väljer en butik, minns den efter omladdning och kan byta", async ({ page }) => {
+  await page.getByLabel("Sök på butik, ort eller postnummer").fill("willys");
+  await page.getByRole("button", { name: /Willys Exempelcentrum/ }).click();
+
+  const chosen = page.getByTestId("chosen-store");
+  await expect(page.getByRole("heading", { name: "Din matbutik" })).toBeVisible();
+  await expect(chosen).toContainText("Willys Exempelcentrum");
+  await expect(chosen).toContainText("Centrumvägen 5, Uppsala");
+
+  await page.reload();
+  await expect(chosen).toContainText("Willys Exempelcentrum");
+
+  await page.getByRole("button", { name: "Byt butik" }).click();
+  await expect(page.getByRole("heading", { name: "Välj din matbutik" })).toBeVisible();
+  await expect(page.getByLabel("Sök på butik, ort eller postnummer")).toBeVisible();
+});
+
+test("kan väljas med bara tangentbordet", async ({ page }) => {
+  const search = page.getByLabel("Sök på butik, ort eller postnummer");
+  await search.fill("lidl");
+  await expect(page.getByRole("button", { name: /Lidl Testgatan/ })).toBeVisible();
+
+  await search.press("Tab");
+  await expect(page.getByRole("button", { name: /Lidl Testgatan/ })).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByTestId("chosen-store")).toContainText("Lidl Testgatan");
+});

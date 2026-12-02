@@ -1,36 +1,47 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Matlådan
 
-## Getting Started
+Välj din matbutik, så sätter Matlådan ihop veckans matlådor från det som är på rea.
 
-First, run the development server:
+MVP:n är en enda box: sök fram och välj en butik. Valet sparas i webbläsaren (`localStorage`).
+Matlådeförslagen kommer i nästa steg.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Live: https://gustafthim.github.io/matladan/
+
+## Stack
+
+- Next.js 16 (App Router) + TypeScript, statisk export (`output: "export"`) till GitHub Pages
+- Vitest för enhetstester, Playwright för gränssnittstester (desktop + mobil)
+- Rust först om vi behöver en backend
+
+## Kom igång
+
+```sh
+npm ci
+npm run dev        # http://localhost:3000/matladan/
+npm test           # enhetstester
+npm run test:e2e   # bygger och kör Playwright mot den statiska exporten
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Datakällor
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Källa | Används till | Nyckel | Var nyckeln bor |
+| --- | --- | --- | --- |
+| [Primat](https://primat.nu/api/v3) | Butiker och veckans erbjudanden | Publishable key (`primat_pk_…`), låst till `https://gustafthim.github.io` | Secret `PRIMAT_PUBLISHABLE_KEY`, inbyggd i bundlen vid bygget |
+| [Tiny Plates](https://api.tinyplates.dev) | Recept | Hemlig `rd_…` (Bearer) | Secret `TINYPLATES_API_KEY`, ska bara användas i GitHub Actions, aldrig i webbläsaren |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Utan `PRIMAT_PUBLISHABLE_KEY` visar appen påhittade exempelbutiker (`src/lib/stores/mock.ts`) med samma
+form som Primats `Store`-schema.
 
-## Learn More
+Därför valdes Primat och inte [Fyndkartan](https://github.com/Armandur/fyndkartan) (granskat 2026-12-02):
 
-To learn more about Next.js, take a look at the following resources:
+- Fyndkartan har ingen licens och ingen publik instans. Det är en skrapa man måste drifta själv, och den
+  hämtar inte erbjudanden från Lidl eller City Gross.
+- Primat är ett API med villkor som tillåter appar, svarar med CORS för vår origin och har
+  webbläsarsäkra nycklar.
+- Primats villkor förbjuder att datan sprids vidare som dataset. Därför hämtas erbjudanden live i
+  webbläsaren och sparas inte som publik JSON.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## CI/CD
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Pull request:** `.github/workflows/ci.yml` kör lint, typkontroll, enhetstester, bygge och Playwright.
+- **Merge till `main`:** `.github/workflows/deploy.yml` kör samma CI och publicerar sedan till GitHub Pages.

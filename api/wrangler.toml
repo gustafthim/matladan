@@ -9,6 +9,7 @@ command = "cargo install -q \"worker-build@0.9.0\" && worker-build --release"
 [vars]
 ALLOWED_ORIGINS = "https://gustafthim.github.io"
 TINYPLATES_BASE_URL = "https://api.tinyplates.dev"
+PRIMAT_BASE_URL = "https://primat.nu/api/v3"
 
 # No id: the first `wrangler deploy` creates the namespace, later deploys inherit it from the Worker.
 [[kv_namespaces]]

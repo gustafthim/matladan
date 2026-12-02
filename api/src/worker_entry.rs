@@ -1,54 +1,59 @@
-//! Cloudflare Workers glue: routing, CORS, the KV cache and the Tiny Plates call.
+//! Cloudflare Workers glue: routing, CORS, the KV cache and the calls to Tiny Plates and Primat.
 
 use worker::{
-    Context, Env, Fetch, Headers, Method, Request, RequestInit, Response, Result, console_error,
-    event,
+    Context, Env, Fetch, Headers, KvStore, Method, Request, RequestInit, Response, Result,
+    console_error, event,
 };
 
 use crate::cors::allowed_origin;
-use crate::errors::ApiError;
+use crate::errors::{ApiError, Source};
 use crate::ideas::{Idea, PAGE_SIZE, page_of};
+use crate::primat::{self, OFFERS_TTL_SECONDS, OffersQuery, STORES_CACHE_KEY, STORES_TTL_SECONDS};
 use crate::query::RecipeQuery;
-use crate::tinyplates::{
-    DEFAULT_BASE_URL, UpstreamError, classify_failure, pantry_url, parse_pantry,
-};
+use crate::tinyplates::{self, pantry_url, parse_pantry};
+use crate::upstream::{UpstreamError, classify_failure};
 
 /// Offers change weekly; Tiny Plates asks for a TTL on cached recipes.
-const CACHE_TTL_SECONDS: u64 = 7 * 24 * 60 * 60;
+const RECIPES_TTL_SECONDS: u64 = 7 * 24 * 60 * 60;
+/// Holds the recipe ideas and the Primat bodies (the name predates Primat; renaming it would make a new namespace).
 const CACHE_BINDING: &str = "RECIPE_CACHE";
+const JSON: &str = "application/json; charset=utf-8";
+
+type Outcome<T> = std::result::Result<T, ApiError>;
 
 #[event(fetch)]
 async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
     let origin = req.headers().get("Origin")?;
-    let allowed = env
-        .var("ALLOWED_ORIGINS")
-        .map(|v| v.to_string())
-        .unwrap_or_default();
+    let allowed = var_or(&env, "ALLOWED_ORIGINS", "");
     let cors_origin = allowed_origin(origin.as_deref(), &allowed).map(str::to_owned);
 
-    let response = route(req, &env).await?;
+    let response = route(req, &env, cors_origin.is_some()).await?;
     with_cors(response, cors_origin.as_deref())
 }
 
-async fn route(req: Request, env: &Env) -> Result<Response> {
+async fn route(req: Request, env: &Env, origin_allowed: bool) -> Result<Response> {
     match (req.method(), req.path().as_str()) {
         (Method::Options, _) => Ok(Response::empty()?.with_status(204)),
         (Method::Get, "/recipes") => recipes(&req, env).await,
+        (Method::Get, "/stores" | "/offers") if !origin_allowed => {
+            error_response(ApiError::origin_not_allowed())
+        }
+        (Method::Get, "/stores") => stores(env).await,
+        (Method::Get, "/offers") => offers(&req, env).await,
         (Method::Get, "/health") => Response::ok("ok"),
         _ => error_response(ApiError::not_found()),
     }
 }
 
 async fn recipes(req: &Request, env: &Env) -> Result<Response> {
-    let url = req.url()?;
-    let query = match RecipeQuery::parse(url.query_pairs()) {
+    let query = match RecipeQuery::parse(req.url()?.query_pairs()) {
         Ok(query) => query,
         Err(error) => return error_response(error.into()),
     };
 
     let ideas = match load_ideas(&query, env).await? {
         Ok(ideas) => ideas,
-        Err(error) => return error_response(error.into()),
+        Err(error) => return error_response(error),
     };
 
     let mut response = Response::from_json(&page_of(&ideas, query.page, PAGE_SIZE))?;
@@ -59,11 +64,7 @@ async fn recipes(req: &Request, env: &Env) -> Result<Response> {
 }
 
 /// Cached ideas when there are any; otherwise one Tiny Plates call, cached on success.
-/// A broken cache only costs a Tiny Plates call, so its failures are logged, not returned.
-async fn load_ideas(
-    query: &RecipeQuery,
-    env: &Env,
-) -> Result<std::result::Result<Vec<Idea>, UpstreamError>> {
+async fn load_ideas(query: &RecipeQuery, env: &Env) -> Result<Outcome<Vec<Idea>>> {
     let cache = env.kv(CACHE_BINDING)?;
     let key = query.cache_key();
 
@@ -73,58 +74,128 @@ async fn load_ideas(
         Err(error) => console_error!("KV-läsning av {key} misslyckades: {error}"),
     }
 
-    let fetched = fetch_pantry(query, env).await?;
-    if let Ok(ideas) = &fetched {
-        let stored = match cache.put(&key, ideas) {
-            Ok(put) => put.expiration_ttl(CACHE_TTL_SECONDS).execute().await,
-            Err(error) => Err(error),
-        };
-        if let Err(error) = stored {
-            console_error!("KV-skrivning av {key} misslyckades: {error}");
-        }
+    let Some(api_key) = secret(env, "TINYPLATES_API_KEY") else {
+        return Ok(Err(ApiError::not_configured(Source::Recipes)));
+    };
+    let base_url = var_or(env, "TINYPLATES_BASE_URL", tinyplates::DEFAULT_BASE_URL);
+    let fetched = get_upstream(&pantry_url(&base_url, &query.ingredients), &api_key).await?;
+
+    let ideas = match fetched.and_then(|body| parse_pantry(&body)) {
+        Ok(ideas) => ideas,
+        Err(error) => return Ok(Err(ApiError::upstream(Source::Recipes, error))),
+    };
+    if let Err(error) = store(&cache, &key, &ideas, RECIPES_TTL_SECONDS).await {
+        console_error!("KV-skrivning av {key} misslyckades: {error}");
     }
-    Ok(fetched)
+    Ok(Ok(ideas))
 }
 
-async fn fetch_pantry(
-    query: &RecipeQuery,
-    env: &Env,
-) -> Result<std::result::Result<Vec<Idea>, UpstreamError>> {
-    // A pasted secret can carry a trailing newline, which no key contains.
-    let api_key = env
-        .secret("TINYPLATES_API_KEY")?
-        .to_string()
-        .trim()
-        .to_owned();
-    let base_url = env
-        .var("TINYPLATES_BASE_URL")
-        .map(|v| v.to_string())
-        .unwrap_or_else(|_| DEFAULT_BASE_URL.into());
+/// Primat's store register, as Primat sent it.
+async fn stores(env: &Env) -> Result<Response> {
+    let url = primat::stores_url(&primat_base_url(env));
+    let body = cached_primat(env, STORES_CACHE_KEY, STORES_TTL_SECONDS, &url).await?;
+    json_response(body, "public, max-age=3600")
+}
 
+/// One page of one store's campaign rows, as Primat sent it.
+async fn offers(req: &Request, env: &Env) -> Result<Response> {
+    let query = match OffersQuery::parse(req.url()?.query_pairs()) {
+        Ok(query) => query,
+        Err(error) => return error_response(error.into()),
+    };
+    let url = query.url(&primat_base_url(env));
+    let body = cached_primat(env, &query.cache_key(), OFFERS_TTL_SECONDS, &url).await?;
+    json_response(body, "public, max-age=600")
+}
+
+/// The cached body when there is one; otherwise one Primat call, cached on success.
+/// A broken cache only costs a Primat call, so its failures are logged, not returned.
+async fn cached_primat(env: &Env, key: &str, ttl: u64, url: &str) -> Result<Outcome<String>> {
+    let cache = env.kv(CACHE_BINDING)?;
+    match cache.get(key).text().await {
+        Ok(Some(body)) => return Ok(Ok(body)),
+        Ok(None) => {}
+        Err(error) => console_error!("KV-läsning av {key} misslyckades: {error}"),
+    }
+
+    let Some(api_key) = secret(env, "PRIMAT_API_TOKEN") else {
+        return Ok(Err(ApiError::not_configured(Source::Prices)));
+    };
+    let body = match get_upstream(url, &api_key).await? {
+        Ok(body) => body,
+        Err(error) => return Ok(Err(ApiError::upstream(Source::Prices, error))),
+    };
+    if let Err(error) = store(&cache, key, body.as_str(), ttl).await {
+        console_error!("KV-skrivning av {key} misslyckades: {error}");
+    }
+    Ok(Ok(body))
+}
+
+/// A GET with the key as a bearer token: the body on 200, the classified failure otherwise.
+async fn get_upstream(
+    url: &str,
+    api_key: &str,
+) -> Result<std::result::Result<String, UpstreamError>> {
     let headers = Headers::new();
     headers.set("Authorization", &format!("Bearer {api_key}"))?;
     headers.set("Accept", "application/json")?;
     let mut init = RequestInit::new();
     init.with_headers(headers);
 
-    let request = Request::new_with_init(&pantry_url(&base_url, &query.ingredients), &init)?;
-    let mut response = Fetch::Request(request).send().await?;
+    let mut response = Fetch::Request(Request::new_with_init(url, &init)?)
+        .send()
+        .await?;
     let status = response.status_code();
     let retry_after = response.headers().get("Retry-After")?;
     let body = response.text().await?;
 
     if status == 200 {
-        return Ok(parse_pantry(&body));
+        return Ok(Ok(body));
     }
-    console_error!("Tiny Plates /pantry svarade {status}: {body}");
+    console_error!("{url} svarade {status}: {body}");
     Ok(Err(classify_failure(status, &body, retry_after)))
+}
+
+async fn store<T: worker::kv::ToRawKvValue>(
+    cache: &KvStore,
+    key: &str,
+    value: T,
+    ttl: u64,
+) -> std::result::Result<(), worker::kv::KvError> {
+    cache.put(key, value)?.expiration_ttl(ttl).execute().await
+}
+
+/// A Worker secret, trimmed: a pasted secret can carry a trailing newline, which no key contains.
+fn secret(env: &Env, name: &str) -> Option<String> {
+    let value = env.secret(name).ok()?.to_string();
+    let value = value.trim();
+    (!value.is_empty()).then(|| value.to_owned())
+}
+
+fn var_or(env: &Env, name: &str, default: &str) -> String {
+    env.var(name)
+        .map(|value| value.to_string())
+        .unwrap_or_else(|_| default.to_owned())
+}
+
+fn primat_base_url(env: &Env) -> String {
+    var_or(env, "PRIMAT_BASE_URL", primat::DEFAULT_BASE_URL)
+}
+
+fn json_response(body: Outcome<String>, cache_control: &str) -> Result<Response> {
+    let body = match body {
+        Ok(body) => body,
+        Err(error) => return error_response(error),
+    };
+    let mut response = Response::ok(body)?;
+    response.headers_mut().set("Content-Type", JSON)?;
+    response.headers_mut().set("Cache-Control", cache_control)?;
+    Ok(response)
 }
 
 fn error_response(error: ApiError) -> Result<Response> {
     let mut response = Response::ok(error.body())?.with_status(error.status);
-    response
-        .headers_mut()
-        .set("Content-Type", "application/json; charset=utf-8")?;
+    response.headers_mut().set("Content-Type", JSON)?;
     if let Some(retry_after) = &error.retry_after {
         response.headers_mut().set("Retry-After", retry_after)?;
     }

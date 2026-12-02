@@ -20,7 +20,7 @@ Live: https://gustafthim.github.io/matladan/
 npm ci
 npm run dev        # http://localhost:3000/matladan/
 npm test           # enhetstester
-npm run test:e2e   # bygger och kör Playwright mot den statiska exporten (receptanrop mockas)
+npm run test:e2e   # bygger och kör Playwright mot den statiska exporten (API-anrop mockas)
 ```
 
 Backenden testas i Docker, utan lokal Rust:
@@ -41,24 +41,33 @@ docker run --rm -v "$PWD/api:/app" -w /app rust:1 sh -c \
 - Fel svarar `{ "error": { "code", "message" } }`. Tiny Plates 429 skickas vidare som 429 med `Retry-After`.
 - CORS tillåter bara origins i `ALLOWED_ORIGINS` (`api/wrangler.toml`).
 
+`GET /stores` och `GET /offers?stores=kedja:id[&cursor=…]` hämtar Primats butiksregister och en sida av en
+butiks erbjudanden (`/prices?offers=1`), med Primats svar oförändrat. Primats nyckel är hemlig
+(`primat_live_`) och ska enligt Primat bara användas på en server, så den ligger i Worker:n.
+
+- Butiksregistret sparas i KV i 24 timmar och varje butiks erbjudandesida i 6 timmar. Butiksuppslag är
+  gratis hos Primat; erbjudanden räknas mot nyckelns rader per dygn, så en butik som redan öppnats kostar inget.
+- Bara anrop från origins i `ALLOWED_ORIGINS` får svar (annars 403 `origin_not_allowed`).
+- Utan nyckeln svarar de 503 `price_source_not_configured`. Primats egna felkoder (till exempel
+  `tryout_expired`) syns i felmeddelandet.
+
 ## Datakällor
 
 | Källa | Används till | Nyckel | Var nyckeln bor |
 | --- | --- | --- | --- |
-| [Primat](https://primat.nu/api/v3) | Butiker och veckans erbjudanden | Publishable key (`primat_pk_…`), låst till `https://gustafthim.github.io` | Secret `PRIMAT_API_TOKEN`, inbyggd i bundlen vid bygget |
+| [Primat](https://primat.nu/api/v3) | Butiker och veckans erbjudanden | Hemlig `primat_live_…` (Bearer) | Secret `PRIMAT_API_TOKEN`, laddas upp som Worker-secret vid deploy, aldrig till webbläsaren |
 | [Tiny Plates](https://api.tinyplates.dev) | Recept | Hemlig `rd_…` (Bearer) | Secret `TINYPLATES_API_KEY`, laddas upp som Worker-secret vid deploy, aldrig till webbläsaren |
 
-Utan `PRIMAT_API_TOKEN` visar appen påhittade exempelbutiker och exempelerbjudanden
+Bygget får bara veta om nyckeln finns (`NEXT_PUBLIC_PRIMAT_ENABLED`). Utan `PRIMAT_API_TOKEN` visar appen påhittade exempelbutiker och exempelerbjudanden
 (`src/lib/stores/mock.ts`, `src/lib/offers/mock.ts`) med samma form som Primats `Store` och `PriceRow`.
 
 Därför valdes Primat och inte [Fyndkartan](https://github.com/Armandur/fyndkartan) (granskat 2026-12-02):
 
 - Fyndkartan har ingen licens och ingen publik instans. Det är en skrapa man måste drifta själv, och den
   hämtar inte erbjudanden från Lidl eller City Gross.
-- Primat är ett API med villkor som tillåter appar, svarar med CORS för vår origin och har
-  webbläsarsäkra nycklar.
-- Primats villkor förbjuder att datan sprids vidare som dataset. Därför hämtas erbjudanden live i
-  webbläsaren och sparas inte som publik JSON.
+- Primat är ett API med villkor som tillåter appar ("build products, don't resell the data").
+- Primats villkor förbjuder att datan sprids vidare som dataset. Därför hämtas den live via vår API,
+  bara till Matlådan, och sparas inte som publik JSON.
 
 ## CI/CD
 
@@ -68,4 +77,4 @@ Därför valdes Primat och inte [Fyndkartan](https://github.com/Armandur/fyndkar
   och bygger sedan frontenden med Worker:ns URL och publicerar den till GitHub Pages.
 
 Secrets som deployen behöver: `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, Workers KV Storage: Edit,
-Account Settings: Read), `CLOUDFLARE_ACCOUNT_ID` och `TINYPLATES_API_KEY`.
+Account Settings: Read), `CLOUDFLARE_ACCOUNT_ID`, `TINYPLATES_API_KEY` och, för riktiga butiker, `PRIMAT_API_TOKEN`.

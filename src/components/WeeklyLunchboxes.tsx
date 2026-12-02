@@ -6,7 +6,6 @@ import { getOfferLoader } from "@/lib/offers/source";
 import { fetchIdeas, type Idea } from "@/lib/recipes/client";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { storeKey } from "@/lib/stores/types";
-import { useSelectedStore } from "@/lib/stores/useSelectedStore";
 import styles from "./WeeklyLunchboxes.module.css";
 
 const loadOffers = getOfferLoader();
@@ -16,22 +15,30 @@ type IdeasState =
   | { status: "error"; message: string }
   | { status: "ready"; ingredients: string[]; ideas: Idea[]; page: number; hasMore: boolean; loadingMore: boolean };
 
-/** Lunchbox ideas from the chosen store's offers; renders nothing until a store is chosen. */
-export function WeeklyLunchboxes() {
-  const { selected } = useSelectedStore();
-  if (!selected) return null;
-  return <LunchboxIdeas key={storeKey(selected)} store={selected} />;
+interface WeeklyLunchboxesProps {
+  store: SelectedStore;
+  onChangeStore: () => void;
 }
 
-function LunchboxIdeas({ store }: { store: SelectedStore }) {
+/** Lunchbox ideas from the store's offers; a new store starts over from its first page. */
+export function WeeklyLunchboxes({ store, onChangeStore }: WeeklyLunchboxesProps) {
+  return <LunchboxIdeas key={storeKey(store)} store={store} onChangeStore={onChangeStore} />;
+}
+
+function LunchboxIdeas({ store, onChangeStore }: WeeklyLunchboxesProps) {
   const { state, retry, loadMore } = useIdeas(store);
 
   return (
     <section className={styles.section} aria-labelledby="lunchboxes-title" aria-busy={state.status === "loading"}>
-      <h2 id="lunchboxes-title" className={styles.title}>
+      <h1 id="lunchboxes-title" className={styles.title}>
         Veckans matlådor
-      </h2>
-      <p className={styles.lead}>Idéer från det som är på rea på {store.name}.</p>
+      </h1>
+      <div className={styles.store} data-testid="chosen-store">
+        <span className={styles.storeName}>{store.name}</span>
+        <button type="button" className={styles.change} onClick={onChangeStore}>
+          Byt butik
+        </button>
+      </div>
       <IdeasBody state={state} onRetry={retry} onLoadMore={loadMore} />
     </section>
   );

@@ -1,15 +1,10 @@
 import { StorePicker } from "@/components/StorePicker";
-import { WeeklyLunchboxes } from "@/components/WeeklyLunchboxes";
+import { ViewSlide } from "@/components/ViewSlide";
 import styles from "./page.module.css";
 
 export default function Home() {
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
-        <span className={styles.logo}>matlådan</span>
-        <span className={styles.tagline}>Veckans fynd, färdiga matlådor</span>
-      </header>
-
+    <ViewSlide>
       <main className={styles.main}>
         <h1 className={styles.wordmark}>matlådan</h1>
         <div className={styles.stage}>
@@ -17,16 +12,8 @@ export default function Home() {
           <StorePicker />
           <DecorCard className={styles.cardRight} label="Steg 2" value="Matlådor" />
         </div>
-        <WeeklyLunchboxes />
       </main>
-
-      <footer className={styles.footer}>
-        <p className={styles.credits}>
-          Prisdata från <a href="https://primat.nu/">primat.nu</a> <span aria-hidden="true">|</span> Recept från{" "}
-          <a href="https://www.tinyplates.dev/">Tiny Plates</a>
-        </p>
-      </footer>
-    </div>
+    </ViewSlide>
   );
 }
 

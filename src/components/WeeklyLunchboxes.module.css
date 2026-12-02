@@ -1,6 +1,5 @@
 .section {
   width: min(760px, 100%);
-  margin: 48px auto 0;
 }
 
 .title {
@@ -10,10 +9,33 @@
   letter-spacing: -0.06em;
 }
 
-.lead {
-  margin-top: 10px;
-  font-size: 1.15rem;
-  color: var(--ink-muted);
+.store {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.storeName {
+  font-size: 1.3rem;
+}
+
+.change {
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 1rem;
+  letter-spacing: inherit;
+  color: var(--ink);
+  background: var(--white);
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.change:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .status {

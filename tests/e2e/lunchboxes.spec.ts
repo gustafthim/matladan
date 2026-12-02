@@ -29,8 +29,11 @@ async function chooseStore(page: Page) {
   await page.getByRole("button", { name: /Willys Exempelcentrum/ }).click();
 }
 
-test("visar inga matlådor förrän en butik är vald", async ({ page }) => {
-  await page.goto("./");
+test("skickar till butiksväljaren när ingen butik är vald", async ({ page }) => {
+  await page.goto("./matlador/");
+
+  await expect(page).toHaveURL(/\/matladan\/$/);
+  await expect(page.getByRole("heading", { name: "Välj din matbutik" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toHaveCount(0);
 });
 

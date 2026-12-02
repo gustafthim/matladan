@@ -1,0 +1,6 @@
+.main {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  padding: 40px 0 56px;
+}

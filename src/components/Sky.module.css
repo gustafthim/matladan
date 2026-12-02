@@ -1,4 +1,4 @@
-/* Fixed behind the page, so the sky stays put while the content scrolls. */
+/* Fixed behind the page, so the clouds stay put while the content scrolls. The gradient is on <html>. */
 .sky {
   --cloud-scale: 1;
   position: fixed;
@@ -6,7 +6,6 @@
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  background: linear-gradient(180deg, var(--sky) 0%, color-mix(in srgb, var(--sky) 35%, var(--white)) 100%);
 }
 
 /* Starts just off the left edge and drifts out on the right; only transform animates. */

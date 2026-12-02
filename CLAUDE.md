@@ -24,10 +24,18 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
 
 ### Background
 
-- The background is a sky: the `Sky` component paints a sky-blue-to-white gradient with white clouds
-  drifting across it. It is fixed, decorative (`aria-hidden`, no pointer events) and sits behind the page.
+- The background is a sky: a sky-blue-to-white gradient on `<html>` and the `Sky` component's white clouds
+  drifting across it. The clouds are fixed, decorative (`aria-hidden`, no pointer events) and behind the page.
 - Animate only `transform`/`translate`, and freeze the motion under `prefers-reduced-motion: reduce`.
 - Surfaces on top of the sky are white or yellow, never sky blue, so they don't vanish into it.
+
+### Views and transitions
+
+- Two views: `/` (the landing: only the store search) and `/matlador/` (Veckans matlådor). Picking a store
+  remembers it and opens `/matlador/`; without a remembered store `/matlador/` sends the visitor to `/`.
+- Every navigation between views animates: wrap each page's content in `ViewSlide` and navigate with
+  `transitionTypes: ["nav-forward"]` (deeper) or `["nav-back"]` (back to the landing). The header, footer
+  and sky live in the layout and stay put. The CSS is in `globals.css`; it turns off under reduced motion.
 
 ### Minimalism
 
@@ -39,10 +47,16 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
 
 ### Layout
 
+- The landing view never scrolls, on any screen, also with the search results open. Other views may.
 - Dropdowns, popovers and overlays are absolutely positioned and scroll on their own
   (`max-height` + `overflow-y: auto`). They must never push the page down or shift the layout.
   `tests/e2e/store-picker.spec.ts` guards this for the store search.
 - Layout reference: itsasidejob.com: a big wordmark, one centred white box, decorative cards around it.
+
+### Scrollbars
+
+- Custom everywhere: a rounded pill on a transparent track. White on the sky (the page), sky blue on white
+  (the search results), yellow under the pointer. `scrollbar-gutter: stable` keeps views from jumping.
 
 ### Type and shape
 

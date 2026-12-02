@@ -1,8 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { searchStores } from "@/lib/stores/search";
-import type { SelectedStore } from "@/lib/stores/selection";
 import { getStoreSource } from "@/lib/stores/source";
 import { chainLabel, storeKey, type Store } from "@/lib/stores/types";
 import { useSelectedStore } from "@/lib/stores/useSelectedStore";
@@ -15,20 +15,26 @@ type LoadState =
 
 const source = getStoreSource();
 
+/** Picking a store remembers it and moves on to that store's lunchbox view. */
 export function StorePicker() {
-  const { selected, select, clear } = useSelectedStore();
+  const { select } = useSelectedStore();
   const { state, retry } = useStores();
+  const router = useRouter();
+
+  const choose = useCallback(
+    (store: Store) => {
+      select(store);
+      router.push("/matlador/", { transitionTypes: ["nav-forward"] });
+    },
+    [select, router],
+  );
 
   return (
     <section className={styles.box} aria-labelledby="store-picker-title">
       <h2 id="store-picker-title" className={styles.title}>
-        {selected ? "Din matbutik" : "Välj din matbutik"}
+        Välj din matbutik
       </h2>
-      {selected ? (
-        <ChosenStore store={selected} onChange={clear} />
-      ) : (
-        <StoreSearch state={state} onRetry={retry} onSelect={select} />
-      )}
+      <StoreSearch state={state} onRetry={retry} onSelect={choose} />
     </section>
   );
 }
@@ -134,13 +140,17 @@ function useSpaceBelow(open: boolean) {
   useLayoutEffect(() => {
     const element = ref.current;
     if (!open || !element) return;
+    // The visual viewport shrinks when a phone's keyboard opens; the window does not.
+    const viewport = window.visualViewport;
     const measure = () => {
-      const space = window.innerHeight - element.getBoundingClientRect().bottom - LIST_MARGIN_PX;
+      const bottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+      const space = bottom - element.getBoundingClientRect().bottom - LIST_MARGIN_PX;
       element.style.setProperty("--space-below", `${Math.max(space, MIN_LIST_PX)}px`);
     };
     measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    const target = viewport ?? window;
+    target.addEventListener("resize", measure);
+    return () => target.removeEventListener("resize", measure);
   }, [open]);
 
   return ref;
@@ -148,8 +158,8 @@ function useSpaceBelow(open: boolean) {
 
 /** The gap above and below the list. */
 const LIST_MARGIN_PX = 22;
-/** Two results: below this the list scrolls with the page instead of shrinking further. */
-const MIN_LIST_PX = 150;
+/** About one and a half results: the list never gets shorter than this. */
+const MIN_LIST_PX = 110;
 
 function searchStatus(status: LoadState["status"], query: string, count: number): string {
   if (status === "loading") return "Hämtar butiker…";
@@ -160,17 +170,4 @@ function searchStatus(status: LoadState["status"], query: string, count: number)
 
 function placeLine(store: Pick<Store, "address" | "city">): string {
   return [store.address, store.city].filter(Boolean).join(", ");
-}
-
-function ChosenStore({ store, onChange }: { store: SelectedStore; onChange: () => void }) {
-  return (
-    <div className={styles.chosen} data-testid="chosen-store">
-      <span className={styles.chain}>{chainLabel(store.chain)}</span>
-      <p className={styles.chosenName}>{store.name}</p>
-      <p className={styles.resultPlace}>{placeLine(store)}</p>
-      <button type="button" className={styles.secondary} onClick={onChange}>
-        Byt butik
-      </button>
-    </div>
-  );
 }

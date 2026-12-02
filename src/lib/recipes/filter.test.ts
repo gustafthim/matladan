@@ -35,6 +35,12 @@ describe("availableFilters", () => {
     ]);
   });
 
+  it("names Tiny Plates' category slugs in Swedish", () => {
+    const boxes = [recipe({ categories: ["matlada", "kvalls-mat"] }), recipe({ categories: ["matlada", "kvalls-mat"] })];
+
+    expect(availableFilters(boxes).map((filter) => filter.label)).toEqual(["Matlåda", "Kvalls mat"]);
+  });
+
   it("offers nothing for no recipes", () => {
     expect(availableFilters([])).toEqual([]);
   });

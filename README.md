@@ -32,12 +32,15 @@ docker run --rm -v "$PWD/api:/app" -w /app rust:1 sh -c \
 
 ## Receptbackenden
 
-`GET /recipes?ingredients=kycklingfilé,laxfilé&page=1` svarar med `{ recipes, page, pageSize, total, hasMore }`.
+`GET /recipes?ingredients=kycklingfilé,laxfilé` svarar med `{ recipes }`: alla lunch- och huvudrätter
+(`lunch`, `main-course`) för skafferiet, bäst täckta först, hela recept med steg, ingredienser, tider och betyg.
+Appen söker, filtrerar och visar 10 åt gången själv, och receptvyn läser samma svar.
 
-- Ett anrop till Tiny Plates `/pantry` (`language=sv`, `limit=100`) per unik ingrediensuppsättning.
-  Recept som är lunch eller huvudrätt (`lunch`, `main-course`) sparas i KV i 7 dygn, och
-  sidindelningen (10 per sida) görs över den cachen. Gratisnivån ger 50 anrop per dygn.
-- Inga bilder: de ägs av receptens publicister. Varje idé länkar till källan (`url`).
+- Två anrop till Tiny Plates per unik ingrediensuppsättning: `/pantry` (`language=sv`, `limit=100`) och
+  `/ingredients/resolve`. Id:na säger vilken reavara som täcker vilken receptrad (`onSale`); utan dem
+  jämförs de svenska orden. Svaret sparas i KV i 7 dygn (en timme om id:na inte gick att hämta).
+  Gratisnivån ger 50 anrop per dygn.
+- Inga bilder: de ägs av receptens publicister. Varje recept länkar till källan (`url`).
 - Fel svarar `{ "error": { "code", "message" } }`. Tiny Plates 429 skickas vidare som 429 med `Retry-After`.
 - CORS tillåter bara origins i `ALLOWED_ORIGINS` (`api/wrangler.toml`).
 

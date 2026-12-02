@@ -1,32 +1,30 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { offersToIngredients } from "@/lib/offers/ingredients";
-import { getOfferLoader } from "@/lib/offers/source";
-import { fetchIdeas, type Idea } from "@/lib/recipes/client";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import type { Recipe } from "@/lib/recipes/client";
+import { availableFilters, filterRecipes } from "@/lib/recipes/filter";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { storeKey } from "@/lib/stores/types";
+import { recipeHref } from "@/lib/recipes/href";
+import { useWeek, type WeekState } from "@/lib/useWeek";
 import styles from "./WeeklyLunchboxes.module.css";
 
-const loadOffers = getOfferLoader();
-
-type IdeasState =
-  | { status: "loading" }
-  | { status: "error"; message: string }
-  | { status: "ready"; ingredients: string[]; ideas: Idea[]; page: number; hasMore: boolean; loadingMore: boolean };
+/** Recipes shown at first, and added by each "Visa fler". */
+const PAGE_SIZE = 10;
 
 interface WeeklyLunchboxesProps {
   store: SelectedStore;
   onChangeStore: () => void;
 }
 
-/** Lunchbox ideas from the store's offers; a new store starts over from its first page. */
+/** Lunchbox recipes from the store's offers; a new store starts over. */
 export function WeeklyLunchboxes({ store, onChangeStore }: WeeklyLunchboxesProps) {
   return <LunchboxIdeas key={storeKey(store)} store={store} onChangeStore={onChangeStore} />;
 }
 
 function LunchboxIdeas({ store, onChangeStore }: WeeklyLunchboxesProps) {
-  const { state, retry, loadMore } = useIdeas(store);
+  const { state, retry } = useWeek(store);
 
   return (
     <section className={styles.section} aria-labelledby="lunchboxes-title" aria-busy={state.status === "loading"}>
@@ -39,77 +37,12 @@ function LunchboxIdeas({ store, onChangeStore }: WeeklyLunchboxesProps) {
           Byt butik
         </button>
       </div>
-      <IdeasBody state={state} onRetry={retry} onLoadMore={loadMore} />
+      <WeekBody state={state} onRetry={retry} />
     </section>
   );
 }
 
-function useIdeas(store: SelectedStore) {
-  const [state, setState] = useState<IdeasState>({ status: "loading" });
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    loadFirstPage(store)
-      .then((next) => !cancelled && setState(next))
-      .catch((error: unknown) => !cancelled && setState({ status: "error", message: errorMessage(error) }));
-    return () => {
-      cancelled = true;
-    };
-  }, [store, attempt]);
-
-  const retry = useCallback(() => {
-    setState({ status: "loading" });
-    setAttempt((n) => n + 1);
-  }, []);
-
-  const loadMore = useCallback(async () => {
-    if (state.status !== "ready" || state.loadingMore) return;
-    setState({ ...state, loadingMore: true });
-    try {
-      const next = await fetchIdeas(state.ingredients, state.page + 1);
-      setState({
-        ...state,
-        ideas: [...state.ideas, ...next.recipes],
-        page: next.page,
-        hasMore: next.hasMore,
-        loadingMore: false,
-      });
-    } catch (error) {
-      setState({ status: "error", message: errorMessage(error) });
-    }
-  }, [state]);
-
-  return { state, retry, loadMore };
-}
-
-async function loadFirstPage(store: SelectedStore): Promise<IdeasState> {
-  const ingredients = offersToIngredients(await loadOffers(store));
-  if (ingredients.length === 0) {
-    return { status: "ready", ingredients, ideas: [], page: 1, hasMore: false, loadingMore: false };
-  }
-  const first = await fetchIdeas(ingredients, 1);
-  return {
-    status: "ready",
-    ingredients,
-    ideas: first.recipes,
-    page: first.page,
-    hasMore: first.hasMore,
-    loadingMore: false,
-  };
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Okänt fel.";
-}
-
-interface IdeasBodyProps {
-  state: IdeasState;
-  onRetry: () => void;
-  onLoadMore: () => void;
-}
-
-function IdeasBody({ state, onRetry, onLoadMore }: IdeasBodyProps) {
+function WeekBody({ state, onRetry }: { state: WeekState; onRetry: () => void }) {
   if (state.status === "loading") {
     return (
       <p className={styles.status} role="status">
@@ -129,7 +62,7 @@ function IdeasBody({ state, onRetry, onLoadMore }: IdeasBodyProps) {
     );
   }
 
-  if (state.ideas.length === 0) {
+  if (state.week.recipes.length === 0) {
     return (
       <p className={styles.status} role="status">
         Inga lunch- eller middagsrecept matchade veckans erbjudanden.
@@ -137,37 +70,97 @@ function IdeasBody({ state, onRetry, onLoadMore }: IdeasBodyProps) {
     );
   }
 
+  return <RecipeBrowser recipes={state.week.recipes} />;
+}
+
+/** Search and filter chips over the week's recipes, shown PAGE_SIZE at a time. */
+function RecipeBrowser({ recipes }: { recipes: Recipe[] }) {
+  const [search, setSearch] = useState("");
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const [shown, setShown] = useState(PAGE_SIZE);
+
+  const filters = useMemo(() => availableFilters(recipes), [recipes]);
+  const visible = useMemo(
+    () => filterRecipes(recipes, search, filters.filter((filter) => chosen.has(filter.id))),
+    [recipes, search, filters, chosen],
+  );
+
+  const toggle = (id: string) => {
+    const next = new Set(chosen);
+    if (!next.delete(id)) next.add(id);
+    setChosen(next);
+    setShown(PAGE_SIZE);
+  };
+
   return (
     <>
-      <ol className={styles.list} aria-label="Matlådeidéer">
-        {state.ideas.map((idea) => (
-          <IdeaCard key={idea.id} idea={idea} />
-        ))}
-      </ol>
-      {state.hasMore && (
-        <button type="button" className={styles.button} onClick={onLoadMore} disabled={state.loadingMore}>
-          {state.loadingMore ? "Hämtar fler…" : "Visa fler"}
+      <div className={styles.tools}>
+        <input
+          type="search"
+          className={styles.search}
+          aria-label="Sök bland matlådorna"
+          placeholder="Sök recept eller ingrediens"
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setShown(PAGE_SIZE);
+          }}
+        />
+        {filters.length > 0 && (
+          <div className={styles.filters} role="group" aria-label="Filter">
+            {filters.map((filter) => (
+              <button
+                key={filter.id}
+                type="button"
+                className={styles.chip}
+                aria-pressed={chosen.has(filter.id)}
+                onClick={() => toggle(filter.id)}
+              >
+                {filter.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <p className={styles.visuallyHidden} role="status">
+        {visible.length === 1 ? "1 matlåda" : `${visible.length} matlådor`}
+      </p>
+      {visible.length === 0 ? (
+        <p className={styles.status}>Inga matlådor matchar.</p>
+      ) : (
+        <ol className={styles.list} aria-label="Matlådeidéer">
+          {visible.slice(0, shown).map((recipe) => (
+            <RecipeCard key={recipe.id} recipe={recipe} />
+          ))}
+        </ol>
+      )}
+      {visible.length > shown && (
+        <button type="button" className={styles.button} onClick={() => setShown(shown + PAGE_SIZE)}>
+          Visa fler
         </button>
       )}
     </>
   );
 }
 
-function IdeaCard({ idea }: { idea: Idea }) {
+function RecipeCard({ recipe }: { recipe: Recipe }) {
+  const byline = [recipe.source && `Från ${recipe.source}`, recipe.minutes.total && `${recipe.minutes.total} min`]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <li className={styles.card}>
-      <a className={styles.cardTitle} href={idea.url} target="_blank" rel="noopener noreferrer">
-        {idea.title}
-        <span className={styles.visuallyHidden}> (öppnas i ny flik)</span>
-      </a>
-      {idea.source && <p className={styles.source}>Från {idea.source}</p>}
-      {idea.matchedIngredients.length > 0 && (
+      <Link className={styles.cardTitle} href={recipeHref(recipe.id)} transitionTypes={["nav-forward"]}>
+        {recipe.title}
+      </Link>
+      {byline && <p className={styles.source}>{byline}</p>}
+      {recipe.matchedIngredients.length > 0 && (
         <p className={styles.matched}>
-          <span className={styles.tag}>På rea</span> {idea.matchedIngredients.join(", ")}
+          <span className={styles.tag}>På rea</span> {recipe.matchedIngredients.join(", ")}
         </p>
       )}
-      {idea.missingIngredients.length > 0 && (
-        <p className={styles.missing}>Behöver även: {idea.missingIngredients.join(", ")}</p>
+      {recipe.missingIngredients.length > 0 && (
+        <p className={styles.missing}>Behöver även: {recipe.missingIngredients.join(", ")}</p>
       )}
     </li>
   );

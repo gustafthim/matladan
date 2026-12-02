@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { mockOffers } from "./mock";
-import { cleanProductName, MAX_INGREDIENTS, offersToIngredients } from "./ingredients";
+import { cleanProductName, MAX_INGREDIENTS, offersToPantry } from "./ingredients";
 import type { OfferRow } from "./types";
 
-const offer = (name: string, category = "Skafferi > Konserver"): OfferRow => ({
+const offer = (name: string, category = "Skafferi > Konserver", until: string | null = null): OfferRow => ({
   ...mockOffers({ chain: "ica", store_id: "1" })[0],
   name,
   category,
+  offer_valid_until: until,
 });
+
+const NOW = new Date("2026-12-02T12:00:00Z");
+const offersToIngredients = (offers: OfferRow[]) => [...offersToPantry(offers, NOW).keys()];
 
 describe("cleanProductName", () => {
   it.each([
@@ -26,11 +30,28 @@ describe("cleanProductName", () => {
   });
 });
 
-describe("offersToIngredients", () => {
+describe("offersToPantry", () => {
   it("drops duplicates and names that clean to nothing", () => {
     const offers = [offer("Laxfilé 400 g"), offer("Broccoli"), offer("Laxfilé 800 g"), offer("500 g")];
 
     expect(offersToIngredients(offers)).toEqual(["laxfilé", "broccoli"]);
+  });
+
+  it("keeps every offer behind a name, as the proof of the discount", () => {
+    const small = offer("Laxfilé 400 g");
+    const large = offer("Laxfilé 800 g");
+
+    expect(offersToPantry([small, offer("Broccoli"), large], NOW).get("laxfilé")).toEqual([small, large]);
+  });
+
+  it("leaves out offers whose last day has passed", () => {
+    const offers = [
+      offer("Kikärtor", undefined, "2026-12-01T22:59:59Z"),
+      offer("Linser", undefined, "2026-12-02T22:59:59Z"),
+      offer("Bönor"),
+    ];
+
+    expect(offersToIngredients(offers)).toEqual(["linser", "bönor"]);
   });
 
   it("leaves out what isn't food to cook with, whatever the chain calls it", () => {

@@ -1,26 +1,62 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 // scripts/e2e.mjs builds the app with this as NEXT_PUBLIC_API_URL; no request ever leaves the test.
+// The e2e build has no Primat key, so every store gets the mock offers (src/lib/offers/mock.ts).
 const RECIPES = "https://api.e2e.test/recipes**";
 
-const idea = (n: number) => ({
+const recipe = (n: number, overrides: Record<string, unknown> = {}) => ({
   id: `r${n}`,
   title: `Matlåda ${n}`,
   url: `https://example.test/recept/${n}`,
   source: n === 1 ? "Exempelköket" : null,
+  description: null,
+  servings: null,
+  minutes: { prep: null, cook: null, total: null },
+  rating: null,
+  categories: [],
+  diets: [],
   matchedIngredients: ["kycklingfilé"],
   missingIngredients: n === 1 ? ["grädde", "lök"] : [],
+  ingredients: [],
+  steps: [],
+  notes: [],
+  ...overrides,
 });
 
-function pageOf(page: number, count: number, hasMore: boolean) {
-  const start = (page - 1) * 10;
-  return {
-    recipes: Array.from({ length: count }, (_, i) => idea(start + i + 1)),
-    page,
-    pageSize: 10,
-    total: start + count + (hasMore ? 1 : 0),
-    hasMore,
-  };
+const recipes = (count: number) => ({ recipes: Array.from({ length: count }, (_, i) => recipe(i + 1)) });
+
+const wok = recipe(1, {
+  title: "Kycklingwok",
+  description: "Snabb wok med grönsaker.",
+  servings: "4 portioner",
+  minutes: { prep: 10, cook: 16, total: 26 },
+  rating: { value: 4.5, best: 5, count: 12 },
+  categories: ["Middag", "Asiatiskt"],
+  matchedIngredients: ["kycklingfilé", "broccoli"],
+  missingIngredients: ["soja"],
+  ingredients: [
+    { text: "400 g kycklingfilé", group: null, note: null, optional: false, onSale: ["kycklingfilé"] },
+    { text: "1 broccoli", group: null, note: null, optional: false, onSale: ["broccoli"] },
+    { text: "2 msk soja", group: "Sås", note: "japansk", optional: false, onSale: [] },
+    { text: "chili", group: "Sås", note: null, optional: true, onSale: [] },
+  ],
+  steps: [
+    { text: "Skär kycklingen i bitar.", group: null },
+    { text: "Woka allt i fem minuter.", group: null },
+  ],
+  notes: ["Går att frysa."],
+});
+const soup = recipe(2, {
+  title: "Linssoppa",
+  categories: ["Middag", "Soppa"],
+  diets: ["vegetarian"],
+  minutes: { prep: null, cook: null, total: 45 },
+  matchedIngredients: ["kikärtor"],
+});
+const salad = recipe(3, { title: "Laxsallad", categories: ["Lunch"], matchedIngredients: ["laxfilé"] });
+
+async function serve(page: Page, body: unknown) {
+  await page.route(RECIPES, (route: Route) => route.fulfill({ json: body }));
 }
 
 async function chooseStore(page: Page) {
@@ -28,6 +64,8 @@ async function chooseStore(page: Page) {
   await page.getByLabel("Sök på butik, ort eller postnummer").fill("willys");
   await page.getByRole("button", { name: /Willys Exempelcentrum/ }).click();
 }
+
+const ideas = (page: Page) => page.getByRole("list", { name: "Matlådeidéer" }).getByRole("listitem");
 
 test("skickar till butiksväljaren när ingen butik är vald", async ({ page }) => {
   await page.goto("./matlador/");
@@ -37,48 +75,140 @@ test("skickar till butiksväljaren när ingen butik är vald", async ({ page }) 
   await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toHaveCount(0);
 });
 
-test("skickar butikens erbjudanden och listar idéer med länk till källan", async ({ page }) => {
+test("skickar butikens erbjudanden och listar recept", async ({ page }) => {
   const requested: URL[] = [];
   await page.route(RECIPES, (route: Route) => {
     requested.push(new URL(route.request().url()));
-    return route.fulfill({ json: pageOf(1, 2, false) });
+    return route.fulfill({ json: { recipes: [wok, soup] } });
   });
 
   await chooseStore(page);
 
-  const ideas = page.getByRole("list", { name: "Matlådeidéer" }).getByRole("listitem");
   await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
-  await expect(ideas).toHaveCount(2);
-
-  const first = ideas.first();
-  await expect(first.getByRole("link", { name: /Matlåda 1/ })).toHaveAttribute("href", "https://example.test/recept/1");
-  await expect(first.getByRole("link", { name: /Matlåda 1/ })).toHaveAttribute("target", "_blank");
-  await expect(first).toContainText("Från Exempelköket");
-  await expect(first).toContainText("På rea kycklingfilé");
-  await expect(first).toContainText("Behöver även: grädde, lök");
+  await expect(ideas(page)).toHaveCount(2);
+  const first = ideas(page).first();
+  await expect(first.getByRole("link", { name: "Kycklingwok" })).toHaveAttribute("href", /\/matlador\/recept\/\?id=r1$/);
+  await expect(first).toContainText("Från Exempelköket · 26 min");
+  await expect(first).toContainText("På rea kycklingfilé, broccoli");
+  await expect(first).toContainText("Behöver även: soja");
   await expect(page.getByRole("button", { name: "Visa fler" })).toHaveCount(0);
 
-  expect(requested[0].searchParams.get("page")).toBe("1");
+  expect(requested).toHaveLength(1);
   expect(requested[0].searchParams.get("ingredients")?.split(",")).toEqual(
     expect.arrayContaining(["kycklingfilé", "laxfilé", "broccoli"]),
   );
 });
 
-test("hämtar nästa sida med Visa fler", async ({ page }) => {
+test("visar tio i taget och fler med Visa fler, utan nytt anrop", async ({ page }) => {
+  let calls = 0;
   await page.route(RECIPES, (route: Route) => {
-    const requestedPage = Number(new URL(route.request().url()).searchParams.get("page"));
-    return route.fulfill({ json: requestedPage === 1 ? pageOf(1, 10, true) : pageOf(2, 3, false) });
+    calls++;
+    return route.fulfill({ json: recipes(13) });
   });
 
   await chooseStore(page);
-  const ideas = page.getByRole("list", { name: "Matlådeidéer" }).getByRole("listitem");
-  await expect(ideas).toHaveCount(10);
+  await expect(ideas(page)).toHaveCount(10);
 
   await page.getByRole("button", { name: "Visa fler" }).click();
 
-  await expect(ideas).toHaveCount(13);
-  await expect(ideas.last()).toContainText("Matlåda 13");
+  await expect(ideas(page)).toHaveCount(13);
+  await expect(ideas(page).last()).toContainText("Matlåda 13");
   await expect(page.getByRole("button", { name: "Visa fler" })).toHaveCount(0);
+  expect(calls).toBe(1);
+});
+
+test("söker och filtrerar bland veckans matlådor", async ({ page }) => {
+  await serve(page, { recipes: [wok, soup, salad] });
+  await chooseStore(page);
+  await expect(ideas(page)).toHaveCount(3);
+
+  const search = page.getByLabel("Sök bland matlådorna");
+  await search.fill("lax");
+  await expect(ideas(page)).toHaveCount(1);
+  await expect(ideas(page).first()).toContainText("Laxsallad");
+
+  await search.fill("soja");
+  await expect(ideas(page)).toHaveCount(1);
+  await expect(ideas(page).first()).toContainText("Kycklingwok");
+
+  await search.fill("");
+  const filters = page.getByRole("group", { name: "Filter" });
+  await expect(filters.getByRole("button")).toHaveText(["Vegetariskt", "Högst 30 min", "Middag"]);
+
+  const dinner = filters.getByRole("button", { name: "Middag" });
+  await dinner.click();
+  await expect(dinner).toHaveAttribute("aria-pressed", "true");
+  await expect(ideas(page)).toHaveCount(2);
+
+  await filters.getByRole("button", { name: "Vegetariskt" }).click();
+  await expect(ideas(page)).toHaveCount(1);
+  await expect(ideas(page).first()).toContainText("Linssoppa");
+
+  await search.fill("wok");
+  await expect(page.getByText("Inga matlådor matchar.")).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("0 matlådor");
+});
+
+test("öppnar ett recept i en egen vy, med steg, detaljer och beviset på erbjudandet", async ({ page }) => {
+  await serve(page, { recipes: [wok, soup] });
+  await chooseStore(page);
+  await expect(ideas(page)).toHaveCount(2);
+
+  await page.evaluate(() => {
+    const original = document.startViewTransition.bind(document);
+    Object.assign(window, { viewTransitions: 0 });
+    document.startViewTransition = ((...args: Parameters<typeof original>) => {
+      (window as unknown as { viewTransitions: number }).viewTransitions++;
+      return original(...args);
+    }) as typeof document.startViewTransition;
+  });
+  await ideas(page).first().getByRole("link", { name: "Kycklingwok" }).click();
+
+  await expect(page).toHaveURL(/\/matlador\/recept\/\?id=r1$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Kycklingwok" })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { viewTransitions: number }).viewTransitions)).toBe(1);
+
+  await expect(page.getByRole("list", { name: "Om receptet" }).getByRole("listitem")).toHaveText([
+    "26 min",
+    "4 portioner",
+    "★ 4,5 av 5 (12 betyg)",
+  ]);
+  await expect(page.getByText("Snabb wok med grönsaker.")).toBeVisible();
+
+  const ingredients = page.getByRole("region", { name: "Ingredienser" });
+  await expect(ingredients.getByRole("heading", { name: "Sås" })).toBeVisible();
+  await expect(ingredients).toContainText("2 msk soja, japansk");
+  await expect(ingredients).toContainText("chili (valfritt)");
+
+  const proof = ingredients.getByRole("list", { name: "Erbjudanden för 400 g kycklingfilé" });
+  await expect(proof).toContainText("Kycklingfilé");
+  await expect(proof).toContainText(/89,00\skr/);
+  await expect(proof).toContainText(/ord\. 119,00\skr/);
+  await expect(ingredients.getByRole("list", { name: "Erbjudanden för 1 broccoli" })).toContainText("Broccoli");
+  await expect(ingredients.getByRole("list", { name: /Erbjudanden för 2 msk soja/ })).toHaveCount(0);
+
+  const steps = page.getByRole("region", { name: "Gör så här" });
+  await expect(steps.getByRole("listitem")).toHaveText(["Skär kycklingen i bitar.", "Woka allt i fem minuter.", "Går att frysa."]);
+
+  const original = page.getByRole("link", { name: /Originalreceptet hos Exempelköket/ });
+  await expect(original).toHaveAttribute("href", "https://example.test/recept/1");
+  await expect(original).toHaveAttribute("target", "_blank");
+
+  await page.getByRole("link", { name: "← Veckans matlådor" }).click();
+  await expect(page).toHaveURL(/\/matlador\/$/);
+  await expect(ideas(page)).toHaveCount(2);
+});
+
+test("en receptlänk fungerar efter omladdning och säger till om receptet saknas", async ({ page }) => {
+  await serve(page, { recipes: [wok] });
+  await chooseStore(page);
+  await expect(ideas(page)).toHaveCount(1);
+
+  await page.goto("./matlador/recept/?id=r1");
+  await expect(page.getByRole("heading", { level: 1, name: "Kycklingwok" })).toBeVisible();
+
+  await page.goto("./matlador/recept/?id=finns-inte");
+  await expect(page.getByText("Receptet finns inte bland veckans matlådor.")).toBeVisible();
 });
 
 test("visar receptkällans fel och kan försöka igen", async ({ page }) => {
@@ -91,7 +221,7 @@ test("visar receptkällans fel och kan försöka igen", async ({ page }) => {
         json: { error: { code: "recipe_quota_reached", message: "Receptkällans kvot är slut för tillfället." } },
       });
     }
-    return route.fulfill({ json: pageOf(1, 1, false) });
+    return route.fulfill({ json: recipes(1) });
   });
 
   await chooseStore(page);
@@ -99,11 +229,11 @@ test("visar receptkällans fel och kan försöka igen", async ({ page }) => {
   const lunchboxes = page.getByRole("region", { name: "Veckans matlådor" });
   await expect(lunchboxes.getByRole("alert")).toContainText("Receptkällans kvot är slut för tillfället.");
   await page.getByRole("button", { name: "Försök igen" }).click();
-  await expect(page.getByRole("list", { name: "Matlådeidéer" }).getByRole("listitem")).toHaveCount(1);
+  await expect(ideas(page)).toHaveCount(1);
 });
 
 test("säger till när inga recept matchar", async ({ page }) => {
-  await page.route(RECIPES, (route: Route) => route.fulfill({ json: pageOf(1, 0, false) }));
+  await serve(page, recipes(0));
 
   await chooseStore(page);
 

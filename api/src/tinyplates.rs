@@ -1,25 +1,34 @@
-//! Talking to Tiny Plates' `GET /pantry` (OpenAPI 2.1.0, https://api.tinyplates.dev/openapi.json).
+//! Talking to Tiny Plates' `GET /pantry` and `GET /ingredients/resolve`
+//! (OpenAPI 2.1.0, https://api.tinyplates.dev/openapi.json).
 
 use serde::Deserialize;
 
-use crate::ideas::Idea;
+use crate::query::letters_only;
+use crate::recipes::PantryName;
 use crate::upstream::UpstreamError;
 
 pub const DEFAULT_BASE_URL: &str = "https://api.tinyplates.dev";
 
-/// One call fetches the most `/pantry` serves (it caps `limit` at 100); the API pages over the
-/// cached result itself, so paging costs no extra Tiny Plates requests.
+/// One call fetches the most `/pantry` serves (it caps `limit` at 100); the app searches and pages
+/// over the cached result itself, so neither costs extra Tiny Plates requests.
 pub const FETCH_LIMIT: usize = 100;
 
 /// The courses that make a lunchbox, from Tiny Plates' closed course vocabulary.
 const LUNCHBOX_COURSES: [&str; 2] = ["lunch", "main-course"];
 
 pub fn pantry_url(base_url: &str, ingredients: &[String]) -> String {
-    let joined = ingredients.join(",");
-    let ingredients = urlencoding::encode(&joined);
+    let ingredients = urlencoding::encode(&ingredients.join(",")).into_owned();
     format!(
         "{}/pantry?ingredients={ingredients}&language=sv&limit={FETCH_LIMIT}",
         base_url.trim_end_matches('/'),
+    )
+}
+
+pub fn resolve_url(base_url: &str, names: &[String]) -> String {
+    let names = urlencoding::encode(&names.join(",")).into_owned();
+    format!(
+        "{}/ingredients/resolve?names={names}",
+        base_url.trim_end_matches('/')
     )
 }
 
@@ -28,39 +37,116 @@ struct PantryResponse {
     recipes: Vec<PantryRecipe>,
 }
 
-#[derive(Deserialize)]
+/// The fields of `PantryRecipe` the app uses; every optional one defaults, so a sparse recipe parses.
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct PantryRecipe {
-    id: String,
-    title: String,
-    url: String,
-    author: Option<Author>,
+pub struct PantryRecipe {
+    pub id: String,
+    pub title: String,
+    pub url: String,
+    pub author: Option<Author>,
+    pub description: Option<String>,
+    pub servings: Option<Servings>,
     #[serde(default)]
-    courses: Vec<String>,
+    pub times: Times,
+    pub rating: Option<UpstreamRating>,
     #[serde(default)]
-    matched_ingredients: Vec<String>,
+    pub courses: Vec<String>,
     #[serde(default)]
-    missing_ingredients: Vec<String>,
+    pub categories: Vec<String>,
     #[serde(default)]
-    ingredients: Vec<RecipeIngredient>,
+    pub dietary: Dietary,
+    #[serde(default)]
+    pub matched_ingredients: Vec<String>,
+    #[serde(default)]
+    pub missing_ingredients: Vec<String>,
+    #[serde(default)]
+    pub ingredients: Vec<PantryIngredient>,
+    #[serde(default)]
+    pub instructions: Vec<Instruction>,
+    #[serde(default)]
+    pub notes: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Author {
+    pub name: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Servings {
+    pub original: String,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct Times {
+    pub prep: Option<Duration>,
+    pub cook: Option<Duration>,
+    pub total: Option<Duration>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Duration {
+    pub seconds: u64,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UpstreamRating {
+    pub value: f64,
+    pub best: Option<f64>,
+    pub count: u64,
+}
+
+/// "A declared flag wins; a missing flag is unknown, and false is a known no."
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Dietary {
+    pub vegetarian: Option<bool>,
+    pub vegan: Option<bool>,
+    pub pescatarian: Option<bool>,
+    pub gluten_free: Option<bool>,
+    pub dairy_free: Option<bool>,
+}
+
+impl Dietary {
+    /// The diets known to fit, by their Tiny Plates names.
+    pub fn known(&self) -> Vec<String> {
+        [
+            ("vegetarian", self.vegetarian),
+            ("vegan", self.vegan),
+            ("pescatarian", self.pescatarian),
+            ("glutenFree", self.gluten_free),
+            ("dairyFree", self.dairy_free),
+        ]
+        .into_iter()
+        .filter(|(_, fits)| *fits == Some(true))
+        .map(|(diet, _)| diet.to_owned())
+        .collect()
+    }
 }
 
 /// One line of the recipe: `name` is the canonical English name, `local_name` the recipe's own.
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct RecipeIngredient {
-    name: String,
-    local_name: Option<String>,
-    ingredient_id: Option<String>,
+pub struct PantryIngredient {
+    pub name: String,
+    pub local_name: Option<String>,
+    pub ingredient_id: Option<String>,
+    pub display: Option<String>,
+    pub group: Option<String>,
+    pub note: Option<String>,
+    #[serde(default)]
+    pub optional: bool,
 }
 
-#[derive(Deserialize)]
-struct Author {
-    name: String,
+#[derive(Debug, Deserialize)]
+pub struct Instruction {
+    pub text: String,
+    pub group: Option<String>,
 }
 
-/// Keeps the lunch and main-course recipes, in Tiny Plates' order (best covered first).
-pub fn parse_pantry(body: &str) -> Result<Vec<Idea>, UpstreamError> {
+/// The lunch and main-course recipes, in Tiny Plates' order (best covered first).
+pub fn parse_pantry(body: &str) -> Result<Vec<PantryRecipe>, UpstreamError> {
     let response: PantryResponse = serde_json::from_str(body).map_err(|error| {
         UpstreamError::BadResponse(format!("Oväntat svar från Tiny Plates: {error}"))
     })?;
@@ -69,44 +155,55 @@ pub fn parse_pantry(body: &str) -> Result<Vec<Idea>, UpstreamError> {
         .recipes
         .into_iter()
         .filter(|recipe| is_lunchbox(&recipe.courses))
-        .map(|recipe| Idea {
-            matched_ingredients: local_names(&recipe.matched_ingredients, &recipe.ingredients),
-            missing_ingredients: local_names(&recipe.missing_ingredients, &recipe.ingredients),
-            id: recipe.id,
-            title: recipe.title,
-            url: recipe.url,
-            source: recipe.author.map(|author| author.name),
-        })
         .collect())
-}
-
-/// Tiny Plates names matched and missing ingredients in English even with `language=sv`
-/// ("chicken breast"); the recipe's own line knows the Swedish ("kycklingbröst"). A name with no
-/// local name stays as it is; two that become the same word are shown once.
-fn local_names(names: &[String], ingredients: &[RecipeIngredient]) -> Vec<String> {
-    let mut local: Vec<String> = Vec::with_capacity(names.len());
-    for name in names {
-        let shown = local_name(name, ingredients).unwrap_or(name).to_string();
-        if !local.contains(&shown) {
-            local.push(shown);
-        }
-    }
-    local
-}
-
-fn local_name<'a>(name: &str, ingredients: &'a [RecipeIngredient]) -> Option<&'a str> {
-    ingredients
-        .iter()
-        .find(|line| {
-            line.name.eq_ignore_ascii_case(name) || line.ingredient_id.as_deref() == Some(name)
-        })
-        .and_then(|line| line.local_name.as_deref())
 }
 
 fn is_lunchbox(courses: &[String]) -> bool {
     courses
         .iter()
         .any(|course| LUNCHBOX_COURSES.contains(&course.as_str()))
+}
+
+#[derive(Deserialize)]
+struct ResolveResponse {
+    ingredients: Vec<Resolved>,
+}
+
+#[derive(Deserialize)]
+struct Resolved {
+    id: String,
+    /// "The name as it was sent, normalized."
+    query: String,
+}
+
+/// The pantry with each name's canonical id; a name Tiny Plates didn't resolve keeps none.
+pub fn parse_resolved(body: &str, names: &[String]) -> Result<Vec<PantryName>, UpstreamError> {
+    let response: ResolveResponse = serde_json::from_str(body).map_err(|error| {
+        UpstreamError::BadResponse(format!("Oväntat svar från Tiny Plates: {error}"))
+    })?;
+
+    Ok(names
+        .iter()
+        .map(|name| PantryName {
+            name: name.clone(),
+            id: response
+                .ingredients
+                .iter()
+                .find(|resolved| letters_only(&resolved.query) == *name)
+                .map(|resolved| resolved.id.clone()),
+        })
+        .collect())
+}
+
+/// The pantry without ids, for when `/ingredients/resolve` failed: offers are then found by name only.
+pub fn unresolved(names: &[String]) -> Vec<PantryName> {
+    names
+        .iter()
+        .map(|name| PantryName {
+            name: name.clone(),
+            id: None,
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -143,39 +240,24 @@ mod tests {
     }
 
     #[test]
-    fn keeps_only_lunch_and_main_course_recipes_in_order() {
-        let ideas = parse_pantry(PANTRY).unwrap();
+    fn builds_a_resolve_url_for_the_pantry() {
+        let url = resolve_url(
+            "https://api.tinyplates.dev",
+            &["blandfärs".into(), "lax".into()],
+        );
 
-        let titles: Vec<_> = ideas.iter().map(|idea| idea.title.as_str()).collect();
-        assert_eq!(titles, ["Krämig kycklinggryta", "Laxsallad"]);
-        assert_eq!(ideas[0].source.as_deref(), Some("Exempelköket"));
-        assert_eq!(ideas[0].missing_ingredients, ["grädde", "lök"]);
-        assert_eq!(ideas[1].source, None);
+        assert_eq!(
+            url,
+            "https://api.tinyplates.dev/ingredients/resolve?names=blandf%C3%A4rs%2Clax"
+        );
     }
 
     #[test]
-    fn names_ingredients_as_the_swedish_recipe_does() {
-        let body = r#"{ "recipes": [
-          { "id": "r1", "title": "Kycklingwok", "url": "https://example.test/wok", "courses": ["lunch"],
-            "matchedIngredients": ["chicken breast", "red onion"],
-            "missingIngredients": ["soy-sauce", "ginger", "fresh ginger"],
-            "ingredients": [
-              { "name": "chicken breast", "localName": "kycklingbröst", "display": "400 g kycklingbröst",
-                "original": "400 g kycklingbröst", "optional": false },
-              { "name": "red onion", "display": "1 rödlök", "original": "1 rödlök", "optional": false },
-              { "name": "soy sauce", "ingredientId": "soy-sauce", "localName": "soja",
-                "display": "soja", "original": "soja", "optional": false },
-              { "name": "ginger", "localName": "ingefära", "display": "ingefära", "original": "ingefära",
-                "optional": false },
-              { "name": "fresh ginger", "localName": "ingefära", "display": "ingefära",
-                "original": "färsk ingefära", "optional": false }
-            ] }
-        ] }"#;
+    fn keeps_only_lunch_and_main_course_recipes_in_order() {
+        let recipes = parse_pantry(PANTRY).unwrap();
 
-        let idea = &parse_pantry(body).unwrap()[0];
-
-        assert_eq!(idea.matched_ingredients, ["kycklingbröst", "red onion"]);
-        assert_eq!(idea.missing_ingredients, ["soja", "ingefära"]);
+        let titles: Vec<_> = recipes.iter().map(|recipe| recipe.title.as_str()).collect();
+        assert_eq!(titles, ["Krämig kycklinggryta", "Laxsallad"]);
     }
 
     #[test]
@@ -184,5 +266,19 @@ mod tests {
             parse_pantry(r#"{"items": []}"#),
             Err(UpstreamError::BadResponse(_))
         ));
+    }
+
+    #[test]
+    fn pairs_each_pantry_name_with_its_resolved_id() {
+        let body = r#"{ "ingredients": [
+            { "id": "ground-meat", "name": "ground meat", "query": "Blandfärs" },
+            { "id": "salmon", "name": "salmon", "query": "lax" }
+          ], "unknown": ["oxjärpar"] }"#;
+        let names = ["blandfärs".to_string(), "lax".into(), "oxjärpar".into()];
+
+        let pantry = parse_resolved(body, &names).unwrap();
+
+        let ids: Vec<_> = pantry.iter().map(|entry| entry.id.as_deref()).collect();
+        assert_eq!(ids, [Some("ground-meat"), Some("salmon"), None]);
     }
 }

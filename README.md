@@ -45,10 +45,10 @@ docker run --rm -v "$PWD/api:/app" -w /app rust:1 sh -c \
 
 | Källa | Används till | Nyckel | Var nyckeln bor |
 | --- | --- | --- | --- |
-| [Primat](https://primat.nu/api/v3) | Butiker och veckans erbjudanden | Publishable key (`primat_pk_…`), låst till `https://gustafthim.github.io` | Secret `PRIMAT_PUBLISHABLE_KEY`, inbyggd i bundlen vid bygget |
+| [Primat](https://primat.nu/api/v3) | Butiker och veckans erbjudanden | Publishable key (`primat_pk_…`), låst till `https://gustafthim.github.io` | Secret `PRIMAT_API_TOKEN`, inbyggd i bundlen vid bygget |
 | [Tiny Plates](https://api.tinyplates.dev) | Recept | Hemlig `rd_…` (Bearer) | Secret `TINYPLATES_API_KEY`, laddas upp som Worker-secret vid deploy, aldrig till webbläsaren |
 
-Utan `PRIMAT_PUBLISHABLE_KEY` visar appen påhittade exempelbutiker och exempelerbjudanden
+Utan `PRIMAT_API_TOKEN` visar appen påhittade exempelbutiker och exempelerbjudanden
 (`src/lib/stores/mock.ts`, `src/lib/offers/mock.ts`) med samma form som Primats `Store` och `PriceRow`.
 
 Därför valdes Primat och inte [Fyndkartan](https://github.com/Armandur/fyndkartan) (granskat 2026-12-02):

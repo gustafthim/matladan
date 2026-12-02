@@ -7,6 +7,7 @@ import { offerFacts } from "@/lib/offers/format";
 import type { Pantry } from "@/lib/offers/ingredients";
 import type { OfferRow } from "@/lib/offers/types";
 import type { IngredientLine, Recipe } from "@/lib/recipes/client";
+import { kronor } from "@/lib/recipes/price";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { readSelectedStore, useSelectedStore } from "@/lib/stores/useSelectedStore";
 import { useWeek } from "@/lib/useWeek";
@@ -85,16 +86,22 @@ function RecipeDetails({ recipe, pantry }: { recipe: Recipe; pantry: Pantry }) {
           <h2 id="ingredients-title" className={styles.heading}>
             Ingredienser
           </h2>
-          {groupBy(recipe.ingredients).map(({ group, items }, index) => (
+          {groupBy(recipe.ingredients.map((item, index) => ({ item, index, group: item.group }))).map(({ group, items }, index) => (
             <div key={index}>
               {group && <h3 className={styles.group}>{group}</h3>}
               <ul className={styles.ingredients}>
-                {items.map((line, lineIndex) => (
-                  <Ingredient key={lineIndex} line={line} pantry={pantry} />
+                {items.map(({ item: line, index: lineIndex }) => (
+                  <Ingredient key={lineIndex} line={line} pantry={pantry} cost={recipe.cost?.lines[lineIndex]} />
                 ))}
               </ul>
             </div>
           ))}
+          {recipe.cost && (
+            <p className={styles.total}>
+              {kronor(recipe.cost.perServing)}/matlåda
+              <span className={styles.muted}> · {kronor(recipe.cost.perServing * servingsOf(recipe))} totalt</span>
+            </p>
+          )}
         </section>
 
         <section className={styles.card} aria-labelledby="steps-title">
@@ -124,16 +131,23 @@ function RecipeDetails({ recipe, pantry }: { recipe: Recipe; pantry: Pantry }) {
         </section>
       </div>
 
-      <a className={styles.original} href={recipe.url} target="_blank" rel="noopener noreferrer">
-        Originalreceptet{recipe.source ? ` hos ${recipe.source}` : ""}
-        <span className={styles.visuallyHidden}> (öppnas i ny flik)</span>
-      </a>
+      {recipe.url && (
+        <a className={styles.original} href={recipe.url} target="_blank" rel="noopener noreferrer">
+          Originalreceptet{recipe.source ? ` hos ${recipe.source}` : ""}
+          <span className={styles.visuallyHidden}> (öppnas i ny flik)</span>
+        </a>
+      )}
     </article>
   );
 }
 
 function Facts({ recipe }: { recipe: Recipe }) {
-  const facts = [timeText(recipe.minutes), recipe.servings, recipe.rating && ratingText(recipe.rating)].filter(
+  const facts = [
+    recipe.cost && `${kronor(recipe.cost.perServing)}/matlåda`,
+    timeText(recipe.minutes),
+    recipe.servings,
+    recipe.rating && ratingText(recipe.rating),
+  ].filter(
     (fact): fact is string => Boolean(fact),
   );
 
@@ -160,7 +174,12 @@ function ratingText({ value, best, count }: NonNullable<Recipe["rating"]>): stri
   return `★ ${score} av ${best ?? 5} (${count} betyg)`;
 }
 
-function Ingredient({ line, pantry }: { line: IngredientLine; pantry: Pantry }) {
+/** Portions as a number, for the total: demo servings read "4 portioner". */
+function servingsOf(recipe: Recipe): number {
+  return Number.parseInt(recipe.servings ?? "", 10) || 1;
+}
+
+function Ingredient({ line, pantry, cost }: { line: IngredientLine; pantry: Pantry; cost?: number }) {
   const offers = uniqueOffers(line.onSale.flatMap((name) => pantry.get(name) ?? []));
 
   return (
@@ -169,6 +188,7 @@ function Ingredient({ line, pantry }: { line: IngredientLine; pantry: Pantry }) 
         {line.text}
         {line.note && <span className={styles.muted}>, {line.note}</span>}
         {line.optional && <span className={styles.muted}> (valfritt)</span>}
+        {cost !== undefined && <span className={styles.muted}> · {kronor(cost)}</span>}
       </span>
       {offers.length > 0 && (
         <ul className={styles.offers} aria-label={`Erbjudanden för ${line.text}`}>

@@ -21,6 +21,12 @@
   text-decoration: none;
 }
 
+.headerEnd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .tagline {
   padding: 6px 12px;
   font-size: 1.1rem;
@@ -43,10 +49,6 @@
   display: flex;
   justify-content: flex-end;
   align-items: flex-end;
-}
-
-.credits {
-  font-size: 1.05rem;
 }
 
 @media (max-width: 600px) {

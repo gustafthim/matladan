@@ -174,3 +174,10 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+.total {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ink-muted);
+  font-weight: 500;
+}

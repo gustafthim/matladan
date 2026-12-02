@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { SelectedStore } from "@/lib/stores/selection";
+import { useDemoMode } from "@/lib/demo/mode";
 import { loadWeek, type Week } from "@/lib/week";
 
 export type WeekState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; week: Week };
@@ -10,16 +11,17 @@ export type WeekState = { status: "loading" } | { status: "error"; message: stri
 export function useWeek(store: Pick<SelectedStore, "chain" | "store_id">) {
   const [state, setState] = useState<WeekState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const { on: demo } = useDemoMode();
 
   useEffect(() => {
     let cancelled = false;
-    loadWeek(store)
+    loadWeek(store, demo)
       .then((week) => !cancelled && setState({ status: "ready", week }))
       .catch((error: unknown) => !cancelled && setState({ status: "error", message: errorMessage(error) }));
     return () => {
       cancelled = true;
     };
-  }, [store, attempt]);
+  }, [store, demo, attempt]);
 
   const retry = useCallback(() => {
     setState({ status: "loading" });

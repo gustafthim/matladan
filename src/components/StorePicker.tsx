@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { loadDemoData } from "@/lib/demo/data";
+import { useDemoMode } from "@/lib/demo/mode";
 import { searchStores } from "@/lib/stores/search";
 import { getStoreSource } from "@/lib/stores/source";
 import { chainLabel, storeKey, type Store } from "@/lib/stores/types";
@@ -42,17 +44,17 @@ export function StorePicker() {
 function useStores() {
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const { on: demo } = useDemoMode();
 
   useEffect(() => {
     let cancelled = false;
-    source
-      .load()
+    (demo ? loadDemoData().then((data) => data.stores) : source.load())
       .then((stores) => !cancelled && setState({ status: "ready", stores }))
       .catch((error: unknown) => !cancelled && setState({ status: "error", message: errorMessage(error) }));
     return () => {
       cancelled = true;
     };
-  }, [attempt]);
+  }, [demo, attempt]);
 
   const retry = useCallback(() => {
     setState({ status: "loading" });

@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   basePath,
   trailingSlash: true,
   images: { unoptimized: true },
+  // The demo data is fetched from public/, which lives under the base path too.
+  env: { NEXT_PUBLIC_BASE_PATH: basePath },
   // cacheComponents and partialPrefetching are not supported with output: "export" in Next 16.5.
 };
 

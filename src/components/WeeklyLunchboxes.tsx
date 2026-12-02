@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { Recipe } from "@/lib/recipes/client";
-import { availableFilters, filterRecipes } from "@/lib/recipes/filter";
+import { availableFilters, canSortByPrice, cheapestFirst, filterRecipes } from "@/lib/recipes/filter";
+import { kronor } from "@/lib/recipes/price";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { storeKey } from "@/lib/stores/types";
 import { recipeHref } from "@/lib/recipes/href";
@@ -78,12 +79,14 @@ function RecipeBrowser({ recipes }: { recipes: Recipe[] }) {
   const [search, setSearch] = useState("");
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [shown, setShown] = useState(PAGE_SIZE);
+  const [cheapFirst, setCheapFirst] = useState(false);
 
   const filters = useMemo(() => availableFilters(recipes), [recipes]);
-  const visible = useMemo(
-    () => filterRecipes(recipes, search, filters.filter((filter) => chosen.has(filter.id))),
-    [recipes, search, filters, chosen],
-  );
+  const sortable = useMemo(() => canSortByPrice(recipes), [recipes]);
+  const visible = useMemo(() => {
+    const matching = filterRecipes(recipes, search, filters.filter((filter) => chosen.has(filter.id)));
+    return cheapFirst ? cheapestFirst(matching) : matching;
+  }, [recipes, search, filters, chosen, cheapFirst]);
 
   const toggle = (id: string) => {
     const next = new Set(chosen);
@@ -106,8 +109,21 @@ function RecipeBrowser({ recipes }: { recipes: Recipe[] }) {
             setShown(PAGE_SIZE);
           }}
         />
-        {filters.length > 0 && (
+        {(filters.length > 0 || sortable) && (
           <div className={styles.filters} role="group" aria-label="Filter">
+            {sortable && (
+              <button
+                type="button"
+                className={styles.chip}
+                aria-pressed={cheapFirst}
+                onClick={() => {
+                  setCheapFirst(!cheapFirst);
+                  setShown(PAGE_SIZE);
+                }}
+              >
+                Billigast först
+              </button>
+            )}
             {filters.map((filter) => (
               <button
                 key={filter.id}
@@ -144,7 +160,11 @@ function RecipeBrowser({ recipes }: { recipes: Recipe[] }) {
 }
 
 function RecipeCard({ recipe }: { recipe: Recipe }) {
-  const byline = [recipe.source && `Från ${recipe.source}`, recipe.minutes.total && `${recipe.minutes.total} min`]
+  const byline = [
+    recipe.cost && `${kronor(recipe.cost.perServing)}/matlåda`,
+    recipe.source && `Från ${recipe.source}`,
+    recipe.minutes.total && `${recipe.minutes.total} min`,
+  ]
     .filter(Boolean)
     .join(" · ");
 

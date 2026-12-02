@@ -54,6 +54,15 @@ butiks erbjudanden (`/prices?offers=1`), med Primats svar oförändrat. Primats 
 - Utan nyckeln svarar de 503 `price_source_not_configured`. Primats egna felkoder (till exempel
   `tryout_expired`) syns i felmeddelandet.
 
+## Demoläget
+
+Knappen "Demo" i sidhuvudet byter till påhittad data i `public/demo-data.json`: fyra påhittade kedjor
+(inga riktiga kedjenamn, så att påhittade priser inte kan tas för riktiga), tolv butiker, en hel prislista
+per butik med veckans erbjudanden och egna lunchrecept med mängder. Då anropas ingen API, och eftersom
+varje ingrediens har ett pris visas pris per matlåda (andelen av varje förpackning receptet använder, med
+reapriset när varan är på rea), filtren "Högst 30/40 kr/matlåda" och sorteringen "Billigast först".
+Av som standard; valet sparas i webbläsaren. Byt data med `npm run demo-data` (`scripts/demo/`).
+
 ## Datakällor
 
 | Källa | Används till | Nyckel | Var nyckeln bor |

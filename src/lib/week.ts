@@ -1,3 +1,5 @@
+import { loadDemoData } from "@/lib/demo/data";
+import { demoWeek } from "@/lib/demo/week";
 import { offersToPantry, type Pantry } from "@/lib/offers/ingredients";
 import { getOfferLoader } from "@/lib/offers/source";
 import { fetchRecipes, type Recipe } from "@/lib/recipes/client";
@@ -17,14 +19,15 @@ const weeks = new Map<string, Promise<Week>>();
 
 /**
  * The store's week, loaded once per page load and shared by the list and the recipe view, so opening a
- * recipe costs no request. A failed load is forgotten, so trying again asks again.
+ * recipe costs no request. In demo mode it comes from the made-up demo data instead of the APIs.
+ * A failed load is forgotten, so trying again asks again.
  */
-export function loadWeek(store: StoreRef): Promise<Week> {
-  const key = storeKey(store);
+export function loadWeek(store: StoreRef, demo = false): Promise<Week> {
+  const key = `${demo ? "demo" : "live"}:${storeKey(store)}`;
   const cached = weeks.get(key);
   if (cached) return cached;
 
-  const week = fetchWeek(store);
+  const week = demo ? loadDemoData().then((data) => demoWeek(data, store)) : fetchWeek(store);
   weeks.set(key, week);
   week.catch(() => weeks.delete(key));
   return week;

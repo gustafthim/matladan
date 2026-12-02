@@ -67,8 +67,18 @@ impl RecipeQuery {
 
 fn split_ingredients(raw: &str) -> impl Iterator<Item = String> + '_ {
     raw.split(',')
-        .map(|name| name.trim().to_lowercase())
+        .map(letters_only)
         .filter(|name| !name.is_empty())
+}
+
+/// Only the letters of a name, lower-cased, one space between words. Tiny Plates answered 400
+/// invalid_parameter to "oxjärpar gräddsås fryst/1 port", and digits or punctuation name no ingredient.
+fn letters_only(name: &str) -> String {
+    name.split(|c: char| !c.is_alphabetic())
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
 }
 
 fn parse_page(raw: &str) -> Result<usize, QueryError> {
@@ -95,6 +105,20 @@ mod tests {
     }
 
     #[test]
+    fn keeps_only_the_letters_tiny_plates_accepts() {
+        let query = parse(&[(
+            "ingredients",
+            "Oxjärpar  Gräddsås Fryst/1 port, 100% Basmati,7",
+        )])
+        .unwrap();
+
+        assert_eq!(
+            query.ingredients,
+            ["basmati", "oxjärpar gräddsås fryst port"]
+        );
+    }
+
+    #[test]
     fn same_pantry_in_any_order_shares_a_cache_key() {
         let a = parse(&[("ingredients", "lax,kyckling")]).unwrap();
         let b = parse(&[("ingredients", "Kyckling, lax"), ("page", "3")]).unwrap();
@@ -114,8 +138,9 @@ mod tests {
 
     #[test]
     fn rejects_more_than_twenty_ingredients() {
-        let many = (1..=21)
-            .map(|n| format!("vara{n}"))
+        // Letters only: digits are stripped, so "vara1" and "vara2" would be one ingredient.
+        let many = (b'a'..=b'u')
+            .map(|letter| format!("vara{}", char::from(letter)))
             .collect::<Vec<_>>()
             .join(",");
 

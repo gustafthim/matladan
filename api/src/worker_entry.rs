@@ -13,7 +13,7 @@ use crate::query::RecipeQuery;
 use crate::tinyplates::{self, pantry_url, parse_pantry};
 use crate::upstream::{UpstreamError, classify_failure};
 
-/// Offers change weekly; Tiny Plates asks for a TTL on cached recipes.
+/// Tiny Plates asks for a TTL on cached recipes; a pantry is a list of names, so a week loses nothing.
 const RECIPES_TTL_SECONDS: u64 = 7 * 24 * 60 * 60;
 /// Holds the recipe ideas and the Primat bodies (the name predates Primat; renaming it would make a new namespace).
 const CACHE_BINDING: &str = "RECIPE_CACHE";

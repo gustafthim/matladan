@@ -15,6 +15,18 @@ const DIET_LABELS: ReadonlyArray<[diet: string, label: string]> = [
   ["dairyFree", "Mjölkfritt"],
 ];
 
+/**
+ * Tiny Plates sends categories as slugs without å, ä, ö or é ("matlada", "kvallsmat"); these are the ones
+ * seen in its Swedish recipes, 2026-12-02. Any other slug is shown with its first letter capitalized.
+ */
+const CATEGORY_LABELS: Readonly<Record<string, string>> = {
+  matlada: "Matlåda",
+  buffe: "Buffé",
+  kvallsmat: "Kvällsmat",
+  snabbmat: "Snabbmat",
+  vickning: "Vickning",
+};
+
 export const QUICK_MINUTES = 30;
 
 /** Categories shown as chips: the most common ones, and only those more than one recipe shares. */
@@ -59,7 +71,7 @@ function categoryFilters(recipes: readonly Recipe[]): Filter[] {
     .slice(0, MAX_CATEGORY_FILTERS)
     .map(([category, { label }]) => ({
       id: `category:${category}`,
-      label: capitalize(label),
+      label: CATEGORY_LABELS[category] ?? capitalize(label.replaceAll("-", " ")),
       matches: (recipe) => recipe.categories.some((raw) => normalize(raw) === category),
     }));
 }

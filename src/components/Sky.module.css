@@ -1,0 +1,65 @@
+/* Fixed behind the page, so the sky stays put while the content scrolls. */
+.sky {
+  --cloud-scale: 1;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(180deg, var(--sky) 0%, color-mix(in srgb, var(--sky) 35%, var(--white)) 100%);
+}
+
+/* Starts just off the left edge and drifts out on the right; only transform animates. */
+.cloud {
+  position: absolute;
+  top: var(--top);
+  left: 0;
+  width: calc(var(--size) * var(--cloud-scale) * 1px);
+  opacity: var(--opacity);
+  animation: drift var(--duration) linear var(--delay) infinite;
+  will-change: transform;
+}
+
+.shape {
+  display: block;
+  width: 100%;
+  height: auto;
+  fill: var(--white);
+  animation: bob 7s ease-in-out var(--delay) infinite alternate;
+}
+
+.flip {
+  scale: -1 1;
+}
+
+@keyframes drift {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100vw);
+  }
+}
+
+@keyframes bob {
+  from {
+    translate: 0 -6px;
+  }
+  to {
+    translate: 0 6px;
+  }
+}
+
+@media (max-width: 600px) {
+  .sky {
+    --cloud-scale: 0.6;
+  }
+}
+
+/* Frozen where the start offset puts them, so the sky still looks the same, just still. */
+@media (prefers-reduced-motion: reduce) {
+  .cloud,
+  .shape {
+    animation-play-state: paused;
+  }
+}

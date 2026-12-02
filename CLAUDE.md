@@ -14,13 +14,20 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
 | Token      | Value     | Use                                                   |
 | ---------- | --------- | ----------------------------------------------------- |
 | `--yellow` | `#FFD83D` | Primary accent: buttons, tags, highlighted cards      |
-| `--sky`    | `#87CEEB` | Secondary accent: hover/focus, the second decor card  |
-| `--white`  | `#FFFFFF` | Page background, boxes, dropdowns                     |
+| `--sky`    | `#87CEEB` | The sky background, hover/focus                       |
+| `--white`  | `#FFFFFF` | Clouds, boxes, dropdowns, the bottom of the sky       |
 
 - `--ink` (`#11110F`) and `--ink-muted` are for text, borders and outlines only, so text stays legible.
   Never use ink as a surface (background) colour.
 - Text on yellow or sky is always ink, never white.
 - No new colours or hard-coded hex values in components: use the tokens.
+
+### Background
+
+- The background is a sky: the `Sky` component paints a sky-blue-to-white gradient with white clouds
+  drifting across it. It is fixed, decorative (`aria-hidden`, no pointer events) and sits behind the page.
+- Animate only `transform`/`translate`, and freeze the motion under `prefers-reduced-motion: reduce`.
+- Surfaces on top of the sky are white or yellow, never sky blue, so they don't vanish into it.
 
 ### Minimalism
 

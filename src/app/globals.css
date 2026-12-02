@@ -25,7 +25,8 @@ body {
 body {
   position: relative;
   color: var(--ink);
-  background: var(--white);
+  /* Shows only past the page edges; the Sky component paints the background. */
+  background: var(--sky);
   font-family: var(--font-grotesk), system-ui, sans-serif;
   font-weight: 500;
   letter-spacing: var(--tracking);

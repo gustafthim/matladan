@@ -41,6 +41,17 @@ struct PantryRecipe {
     matched_ingredients: Vec<String>,
     #[serde(default)]
     missing_ingredients: Vec<String>,
+    #[serde(default)]
+    ingredients: Vec<RecipeIngredient>,
+}
+
+/// One line of the recipe: `name` is the canonical English name, `local_name` the recipe's own.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RecipeIngredient {
+    name: String,
+    local_name: Option<String>,
+    ingredient_id: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -59,14 +70,37 @@ pub fn parse_pantry(body: &str) -> Result<Vec<Idea>, UpstreamError> {
         .into_iter()
         .filter(|recipe| is_lunchbox(&recipe.courses))
         .map(|recipe| Idea {
+            matched_ingredients: local_names(&recipe.matched_ingredients, &recipe.ingredients),
+            missing_ingredients: local_names(&recipe.missing_ingredients, &recipe.ingredients),
             id: recipe.id,
             title: recipe.title,
             url: recipe.url,
             source: recipe.author.map(|author| author.name),
-            matched_ingredients: recipe.matched_ingredients,
-            missing_ingredients: recipe.missing_ingredients,
         })
         .collect())
+}
+
+/// Tiny Plates names matched and missing ingredients in English even with `language=sv`
+/// ("chicken breast"); the recipe's own line knows the Swedish ("kycklingbröst"). A name with no
+/// local name stays as it is; two that become the same word are shown once.
+fn local_names(names: &[String], ingredients: &[RecipeIngredient]) -> Vec<String> {
+    let mut local: Vec<String> = Vec::with_capacity(names.len());
+    for name in names {
+        let shown = local_name(name, ingredients).unwrap_or(name).to_string();
+        if !local.contains(&shown) {
+            local.push(shown);
+        }
+    }
+    local
+}
+
+fn local_name<'a>(name: &str, ingredients: &'a [RecipeIngredient]) -> Option<&'a str> {
+    ingredients
+        .iter()
+        .find(|line| {
+            line.name.eq_ignore_ascii_case(name) || line.ingredient_id.as_deref() == Some(name)
+        })
+        .and_then(|line| line.local_name.as_deref())
 }
 
 fn is_lunchbox(courses: &[String]) -> bool {
@@ -117,6 +151,31 @@ mod tests {
         assert_eq!(ideas[0].source.as_deref(), Some("Exempelköket"));
         assert_eq!(ideas[0].missing_ingredients, ["grädde", "lök"]);
         assert_eq!(ideas[1].source, None);
+    }
+
+    #[test]
+    fn names_ingredients_as_the_swedish_recipe_does() {
+        let body = r#"{ "recipes": [
+          { "id": "r1", "title": "Kycklingwok", "url": "https://example.test/wok", "courses": ["lunch"],
+            "matchedIngredients": ["chicken breast", "red onion"],
+            "missingIngredients": ["soy-sauce", "ginger", "fresh ginger"],
+            "ingredients": [
+              { "name": "chicken breast", "localName": "kycklingbröst", "display": "400 g kycklingbröst",
+                "original": "400 g kycklingbröst", "optional": false },
+              { "name": "red onion", "display": "1 rödlök", "original": "1 rödlök", "optional": false },
+              { "name": "soy sauce", "ingredientId": "soy-sauce", "localName": "soja",
+                "display": "soja", "original": "soja", "optional": false },
+              { "name": "ginger", "localName": "ingefära", "display": "ingefära", "original": "ingefära",
+                "optional": false },
+              { "name": "fresh ginger", "localName": "ingefära", "display": "ingefära",
+                "original": "färsk ingefära", "optional": false }
+            ] }
+        ] }"#;
+
+        let idea = &parse_pantry(body).unwrap()[0];
+
+        assert_eq!(idea.matched_ingredients, ["kycklingbröst", "red onion"]);
+        assert_eq!(idea.missing_ingredients, ["soja", "ingefära"]);
     }
 
     #[test]

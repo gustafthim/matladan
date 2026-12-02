@@ -61,7 +61,7 @@ impl RecipeQuery {
 
     /// The key the filtered ideas for this pantry are cached under, whatever the page.
     pub fn cache_key(&self) -> String {
-        format!("pantry:v1:{}", self.ingredients.join(","))
+        format!("pantry:v2:{}", self.ingredients.join(","))
     }
 }
 
@@ -124,7 +124,7 @@ mod tests {
         let b = parse(&[("ingredients", "Kyckling, lax"), ("page", "3")]).unwrap();
 
         assert_eq!(a.cache_key(), b.cache_key());
-        assert_eq!(a.cache_key(), "pantry:v1:kyckling,lax");
+        assert_eq!(a.cache_key(), "pantry:v2:kyckling,lax");
     }
 
     #[test]

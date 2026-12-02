@@ -30,7 +30,7 @@
 
 .card {
   padding: 20px 22px;
-  background: var(--paper);
+  background: var(--white);
   border-radius: var(--radius);
   box-shadow: var(--shadow-card);
   display: grid;

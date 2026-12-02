@@ -21,7 +21,6 @@ export default function Home() {
       </main>
 
       <footer className={styles.footer}>
-        <p className={styles.pitch}>Välj din butik. Vi sätter ihop veckans matlådor från det som är på rea.</p>
         <p className={styles.credits}>
           Prisdata från <a href="https://primat.nu/">primat.nu</a> <span aria-hidden="true">|</span> Recept från{" "}
           <a href="https://www.tinyplates.dev/">Tiny Plates</a>

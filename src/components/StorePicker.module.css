@@ -4,7 +4,7 @@
   width: min(560px, 100%);
   margin: 0 auto;
   padding: 28px;
-  background: var(--paper);
+  background: var(--white);
   border-radius: var(--radius);
   box-shadow: var(--shadow-card);
 }
@@ -15,20 +15,10 @@
   font-weight: 500;
 }
 
-.notice {
-  margin-top: 10px;
-  font-size: 0.95rem;
-  color: var(--ink-muted);
-}
-
+/* The anchor for the floating results list. */
 .search {
+  position: relative;
   margin-top: 22px;
-}
-
-.label {
-  display: block;
-  font-size: 1rem;
-  margin-bottom: 8px;
 }
 
 .input {
@@ -38,13 +28,13 @@
   font-size: 1.25rem;
   letter-spacing: inherit;
   color: var(--ink);
-  background: var(--bg);
+  background: var(--white);
   border: 2px solid var(--ink);
   border-radius: var(--radius);
 }
 
 .input:focus-visible {
-  outline: 3px solid var(--yellow);
+  outline: 3px solid var(--sky);
   outline-offset: 2px;
 }
 
@@ -52,18 +42,31 @@
   opacity: 0.5;
 }
 
-.status {
-  min-height: 1.2em;
-  margin-top: 10px;
-  font-size: 0.95rem;
-  color: var(--ink-muted);
+/* Floats over the page below the input: it never moves the layout, and scrolls on its own. */
+.results {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 5;
+  /* --space-below is set by StorePicker while the list is open. */
+  max-height: min(360px, var(--space-below, 50vh));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  padding: 6px;
+  display: grid;
+  gap: 4px;
+  background: var(--white);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
 }
 
-.results {
-  list-style: none;
-  margin-top: 6px;
-  display: grid;
-  gap: 6px;
+.empty {
+  padding: 14px;
+  font-size: 1.05rem;
+  color: var(--ink-muted);
 }
 
 .result {
@@ -78,15 +81,14 @@
   text-align: left;
   color: var(--ink);
   background: transparent;
-  border: 1px solid var(--line);
+  border: none;
   border-radius: var(--radius);
   cursor: pointer;
 }
 
 .result:hover,
 .result:focus-visible {
-  background: var(--yellow);
-  border-color: var(--yellow);
+  background: var(--sky);
   outline: none;
 }
 
@@ -102,7 +104,8 @@
   content: "";
   width: 9px;
   height: 9px;
-  background: var(--ink);
+  background: var(--yellow);
+  outline: 1px solid var(--ink);
 }
 
 .resultName {
@@ -130,6 +133,7 @@
 }
 
 .secondary {
+  margin-top: 10px;
   padding: 10px 16px;
   font: inherit;
   font-size: 1.1rem;
@@ -142,7 +146,7 @@
 }
 
 .secondary:focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--sky);
   outline-offset: 2px;
 }
 
@@ -151,4 +155,13 @@
   display: grid;
   gap: 12px;
   justify-items: start;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { searchStores } from "@/lib/stores/search";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { getStoreSource } from "@/lib/stores/source";
@@ -24,11 +24,6 @@ export function StorePicker() {
       <h2 id="store-picker-title" className={styles.title}>
         {selected ? "Din matbutik" : "Välj din matbutik"}
       </h2>
-      {source.kind === "mock" && (
-        <p className={styles.notice} data-testid="mock-notice">
-          Exempeldata: riktiga butiker kopplas in via Primat.
-        </p>
-      )}
       {selected ? (
         <ChosenStore store={selected} onChange={clear} />
       ) : (
@@ -79,6 +74,8 @@ function StoreSearch({ state, onRetry, onSelect }: StoreSearchProps) {
     [state, query],
   );
 
+  const searchRef = useSpaceBelow(results.length > 0);
+
   if (state.status === "error") {
     return (
       <div role="alert" className={styles.error}>
@@ -91,23 +88,23 @@ function StoreSearch({ state, onRetry, onSelect }: StoreSearchProps) {
   }
 
   return (
-    <div className={styles.search}>
-      <label htmlFor={inputId} className={styles.label}>
-        Sök på butik, ort eller postnummer
-      </label>
+    <div className={styles.search} ref={searchRef}>
       <input
         id={inputId}
         type="search"
+        aria-label="Sök på butik, ort eller postnummer"
         className={styles.input}
         placeholder="t.ex. Uppsala eller Willys"
         autoComplete="off"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
+        onKeyDown={(event) => event.key === "Escape" && setQuery("")}
         disabled={state.status === "loading"}
       />
-      <p className={styles.status} role="status" aria-live="polite">
+      <p className={styles.visuallyHidden} role="status" aria-live="polite">
         {searchStatus(state.status, query, results.length)}
       </p>
+      {/* Floats over the page, so a long list never pushes the layout down. */}
       {results.length > 0 && (
         <ul className={styles.results} aria-label="Sökresultat">
           {results.map((store) => (
@@ -121,9 +118,38 @@ function StoreSearch({ state, onRetry, onSelect }: StoreSearchProps) {
           ))}
         </ul>
       )}
+      {state.status === "ready" && query.trim() && results.length === 0 && (
+        <p className={`${styles.results} ${styles.empty}`} aria-hidden="true">
+          Inga butiker matchar.
+        </p>
+      )}
     </div>
   );
 }
+
+/** Room left under the search box, so the open list ends inside the window instead of growing the page. */
+function useSpaceBelow(open: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!open || !element) return;
+    const measure = () => {
+      const space = window.innerHeight - element.getBoundingClientRect().bottom - LIST_MARGIN_PX;
+      element.style.setProperty("--space-below", `${Math.max(space, MIN_LIST_PX)}px`);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [open]);
+
+  return ref;
+}
+
+/** The gap above and below the list. */
+const LIST_MARGIN_PX = 22;
+/** Two results: below this the list scrolls with the page instead of shrinking further. */
+const MIN_LIST_PX = 150;
 
 function searchStatus(status: LoadState["status"], query: string, count: number): string {
   if (status === "loading") return "Hämtar butiker…";

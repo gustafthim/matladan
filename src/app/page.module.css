@@ -31,7 +31,7 @@
   content: "";
   width: 18px;
   height: 18px;
-  background: var(--ink);
+  background: var(--sky);
   border-radius: 2px;
 }
 
@@ -66,8 +66,8 @@
   padding: 18px;
   display: grid;
   gap: 6px;
-  background: var(--ink);
-  color: var(--bg);
+  background: var(--sky);
+  color: var(--ink);
   border-radius: var(--radius);
   box-shadow: var(--shadow-card);
 }
@@ -95,16 +95,10 @@
 
 .footer {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: flex-end;
   gap: 24px;
   flex-wrap: wrap;
-}
-
-.pitch {
-  max-width: 330px;
-  font-size: 1.05rem;
-  line-height: 1.1;
 }
 
 .credits {

@@ -1,14 +1,13 @@
-/* Design reference: itsasidejob.com — grainy off-white paper, near-black ink, one yellow accent,
-   a medium-weight grotesk with tight negative tracking. */
+/* Palette: yellow, sky blue and white (see CLAUDE.md, Design). Ink is for text only.
+   Layout and type follow itsasidejob.com: a medium-weight grotesk with tight negative tracking. */
 :root {
-  --bg: #f1f0ec;
-  --paper: #fbfaf7;
-  --ink: #11110f;
-  --ink-muted: rgb(17 17 15 / 0.6);
-  --line: rgb(17 17 15 / 0.15);
+  --white: #ffffff;
   --yellow: #ffd83d;
+  --sky: #87ceeb;
+  --ink: #11110f;
+  --ink-muted: rgb(17 17 15 / 0.62);
   --radius: 3.6px;
-  --shadow-card: 0 18px 40px rgb(17 17 15 / 0.18), 0 2px 6px rgb(17 17 15 / 0.08);
+  --shadow-card: 0 18px 40px rgb(17 17 15 / 0.14), 0 2px 6px rgb(17 17 15 / 0.06);
   --tracking: -0.05em;
 }
 
@@ -26,7 +25,7 @@ body {
 body {
   position: relative;
   color: var(--ink);
-  background: var(--bg);
+  background: var(--white);
   font-family: var(--font-grotesk), system-ui, sans-serif;
   font-weight: 500;
   letter-spacing: var(--tracking);
@@ -40,7 +39,7 @@ body::after {
   inset: 0;
   pointer-events: none;
   z-index: 10;
-  opacity: 0.35;
+  opacity: 0.15;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.25 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 

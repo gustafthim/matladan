@@ -8,7 +8,19 @@ test("visar startsidan med butiksväljaren", async ({ page }) => {
   await expect(page).toHaveTitle("Matlådan");
   await expect(page.getByRole("heading", { level: 1, name: "matlådan" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Välj din matbutik" })).toBeVisible();
-  await expect(page.getByTestId("mock-notice")).toBeVisible();
+});
+
+test("sökresultaten flyter över sidan utan att flytta den", async ({ page }) => {
+  const picker = page.getByRole("region", { name: "Välj din matbutik" });
+  const before = await picker.boundingBox();
+
+  await page.getByLabel("Sök på butik, ort eller postnummer").fill("e");
+  const list = page.getByRole("list", { name: "Sökresultat" });
+  await expect(list).toBeVisible();
+
+  expect(await picker.boundingBox()).toEqual(before);
+  const listBox = await list.boundingBox();
+  expect(listBox!.y + listBox!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
 });
 
 test("söker på ort och listar matchande butiker", async ({ page }) => {

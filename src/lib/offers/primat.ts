@@ -1,9 +1,9 @@
-import { PRIMAT_BASE_URL, PrimatError } from "@/lib/stores/primat";
+import { describeFailure, PrimatError } from "@/lib/stores/primat";
 import { storeKey } from "@/lib/stores/types";
 import type { SelectedStore } from "@/lib/stores/selection";
 import type { OfferRow } from "./types";
 
-/** Primat pages offers with a cursor; a store's campaigns fit in a few pages, and this caps the quota spent. */
+/** Primat pages offers with a cursor; a store's campaigns fit in a few pages, and this caps the rows spent. */
 export const MAX_OFFER_PAGES = 3;
 
 interface PricesPage {
@@ -11,16 +11,19 @@ interface PricesPage {
   next_cursor: string | null;
 }
 
-/** The store's current campaign rows (`offers=1`), following Primat's cursor up to MAX_OFFER_PAGES pages. */
+/**
+ * The store's current campaign rows through Matlådan's API (`GET /offers`, Primat's `/prices?offers=1`),
+ * following Primat's cursor up to MAX_OFFER_PAGES pages.
+ */
 export async function fetchPrimatOffers(
-  apiKey: string,
+  apiUrl: string,
   store: Pick<SelectedStore, "chain" | "store_id">,
   fetchFn: typeof fetch = fetch,
 ): Promise<OfferRow[]> {
   const rows: OfferRow[] = [];
   let cursor: string | null = null;
   for (let page = 0; page < MAX_OFFER_PAGES; page++) {
-    const body = await fetchPage(apiKey, storeKey(store), cursor, fetchFn);
+    const body = await fetchPage(apiUrl, storeKey(store), cursor, fetchFn);
     rows.push(...body.data);
     cursor = body.next_cursor;
     if (!cursor) break;
@@ -29,19 +32,17 @@ export async function fetchPrimatOffers(
 }
 
 async function fetchPage(
-  apiKey: string,
+  apiUrl: string,
   stores: string,
   cursor: string | null,
   fetchFn: typeof fetch,
 ): Promise<PricesPage> {
-  const params = new URLSearchParams({ stores, offers: "1" });
+  const params = new URLSearchParams({ stores });
   if (cursor) params.set("cursor", cursor);
 
-  const response = await fetchFn(`${PRIMAT_BASE_URL}/prices?${params}`, {
-    headers: { Authorization: `Bearer ${apiKey}` },
-  });
+  const response = await fetchFn(`${apiUrl}/offers?${params}`);
   if (!response.ok) {
-    throw new PrimatError(`Primat svarade med HTTP ${response.status} på erbjudandena.`, response.status);
+    throw new PrimatError(await describeFailure(response), response.status);
   }
 
   const body = (await response.json()) as Partial<PricesPage>;

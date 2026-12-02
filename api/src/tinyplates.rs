@@ -3,6 +3,7 @@
 use serde::Deserialize;
 
 use crate::ideas::Idea;
+use crate::upstream::UpstreamError;
 
 pub const DEFAULT_BASE_URL: &str = "https://api.tinyplates.dev";
 
@@ -20,21 +21,6 @@ pub fn pantry_url(base_url: &str, ingredients: &[String]) -> String {
         "{}/pantry?ingredients={ingredients}&language=sv&limit={FETCH_LIMIT}",
         base_url.trim_end_matches('/'),
     )
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub enum UpstreamError {
-    /// 429: the account's minute, day or week quota is used up.
-    RateLimited {
-        message: String,
-        retry_after: Option<String>,
-    },
-    /// 401/403: our key was refused; `code` is Tiny Plates' own, such as `invalid_api_key`.
-    Unauthorized { status: u16, code: Option<String> },
-    /// Any other status.
-    Status(u16),
-    /// 200 with a body that is not the documented shape.
-    BadResponse(String),
 }
 
 #[derive(Deserialize)]
@@ -89,40 +75,6 @@ fn is_lunchbox(courses: &[String]) -> bool {
         .any(|course| LUNCHBOX_COURSES.contains(&course.as_str()))
 }
 
-#[derive(Deserialize)]
-struct ErrorEnvelope {
-    error: ErrorDetail,
-}
-
-#[derive(Deserialize)]
-struct ErrorDetail {
-    #[serde(default)]
-    code: Option<String>,
-    message: String,
-}
-
-fn error_detail(body: &str) -> Option<ErrorDetail> {
-    serde_json::from_str::<ErrorEnvelope>(body)
-        .ok()
-        .map(|envelope| envelope.error)
-}
-
-pub fn classify_failure(status: u16, body: &str, retry_after: Option<String>) -> UpstreamError {
-    match status {
-        429 => UpstreamError::RateLimited {
-            message: error_detail(body)
-                .map(|detail| detail.message)
-                .unwrap_or_else(|| "Tiny Plates kvot är slut.".to_string()),
-            retry_after,
-        },
-        401 | 403 => UpstreamError::Unauthorized {
-            status,
-            code: error_detail(body).and_then(|detail| detail.code),
-        },
-        other => UpstreamError::Status(other),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -173,42 +125,5 @@ mod tests {
             parse_pantry(r#"{"items": []}"#),
             Err(UpstreamError::BadResponse(_))
         ));
-    }
-
-    #[test]
-    fn reads_the_quota_message_and_retry_after_from_a_429() {
-        let body =
-            r#"{"error":{"code":"daily_limit_reached","message":"Daily limit of 50 reached."}}"#;
-
-        assert_eq!(
-            classify_failure(429, body, Some("3600".into())),
-            UpstreamError::RateLimited {
-                message: "Daily limit of 50 reached.".into(),
-                retry_after: Some("3600".into()),
-            }
-        );
-    }
-
-    #[test]
-    fn classifies_auth_and_other_failures() {
-        let body = r#"{"error":{"code":"invalid_api_key","message":"Invalid API key."}}"#;
-        assert_eq!(
-            classify_failure(401, body, None),
-            UpstreamError::Unauthorized {
-                status: 401,
-                code: Some("invalid_api_key".into())
-            }
-        );
-        assert_eq!(
-            classify_failure(403, "not json", None),
-            UpstreamError::Unauthorized {
-                status: 403,
-                code: None
-            }
-        );
-        assert_eq!(
-            classify_failure(500, "oops", None),
-            UpstreamError::Status(500)
-        );
     }
 }

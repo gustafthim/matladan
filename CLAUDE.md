@@ -67,6 +67,8 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
 ## Working in this repo
 
 - Before pushing: `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e`.
+- No secret key reaches the browser: the Tiny Plates and Primat keys are Worker secrets, and the app
+  asks the Worker (`/recipes`, `/stores`, `/offers`). The build only learns whether Primat is configured.
 - The Rust backend is tested in Docker (no local Rust toolchain); see README.md for the command.
 - Every change goes through a PR. CI must be green. A merge to `main` deploys to production, so merge
   only when the owner says so.

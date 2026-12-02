@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
-// scripts/e2e.mjs builds the app with this as NEXT_PUBLIC_RECIPES_API_URL; no request ever leaves the test.
-const RECIPES = "https://recipes.e2e.test/recipes**";
+// scripts/e2e.mjs builds the app with this as NEXT_PUBLIC_API_URL; no request ever leaves the test.
+const RECIPES = "https://api.e2e.test/recipes**";
 
 const idea = (n: number) => ({
   id: `r${n}`,

@@ -50,10 +50,15 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           TINYPLATES_API_KEY: ${{ secrets.TINYPLATES_API_KEY }}
+          # Primat's key is a secret (primat_live_), so it lives in the Worker, never in the page.
+          PRIMAT_API_TOKEN: ${{ secrets.PRIMAT_API_TOKEN }}
         run: |
           secrets_file="$RUNNER_TEMP/worker-secrets.json"
           trap 'rm -f "$secrets_file"' EXIT
-          jq -n --arg key "$TINYPLATES_API_KEY" '{TINYPLATES_API_KEY: $key}' > "$secrets_file"
+          # An unset Primat secret is left out, so the Worker keeps answering price_source_not_configured.
+          jq -n --arg recipes "$TINYPLATES_API_KEY" --arg primat "$PRIMAT_API_TOKEN" \
+            '{TINYPLATES_API_KEY: $recipes} + (if $primat == "" then {} else {PRIMAT_API_TOKEN: $primat} end)' \
+            > "$secrets_file"
 
           npx --yes wrangler@4.170.0 deploy --secrets-file "$secrets_file" | tee "$RUNNER_TEMP/wrangler.log"
 
@@ -83,26 +88,14 @@ jobs:
 
       - run: npm ci
 
-      # The key is built into the page, so only a publishable key may pass. Primat's spec: secret keys
-      # (primat_live_) are server-side; publishable keys (primat_pk_) are browser-safe and origin-locked.
-      - name: Kontrollera att Primat-nyckeln är en webbläsarnyckel
-        env:
-          PRIMAT_KEY: ${{ secrets.PRIMAT_API_TOKEN }}
-        run: |
-          case "$PRIMAT_KEY" in
-            "") echo "::notice::PRIMAT_API_TOKEN saknas, så appen byggs med exempeldata." ;;
-            primat_pk_*) echo "Primat-nyckeln är en webbläsarnyckel." ;;
-            *) echo "::error::PRIMAT_API_TOKEN är inte en webbläsarnyckel (primat_pk_…). En hemlig nyckel får aldrig byggas in i sidan."; exit 1 ;;
-          esac
-
       - name: Bygg statisk export
         run: npm run build
         env:
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
-          NEXT_PUBLIC_RECIPES_API_URL: ${{ needs.deploy-api.outputs.url }}
-          # A Primat publishable key (primat_pk_), origin-locked and browser-safe; it ends up in the bundle.
-          # Unset means the app serves its mock stores and offers.
-          NEXT_PUBLIC_PRIMAT_KEY: ${{ secrets.PRIMAT_API_TOKEN }}
+          NEXT_PUBLIC_API_URL: ${{ needs.deploy-api.outputs.url }}
+          # Only whether the Worker has a Primat key ("true"/"false"); the key itself never reaches the build.
+          # Without one the app serves its mock stores and offers.
+          NEXT_PUBLIC_PRIMAT_ENABLED: ${{ secrets.PRIMAT_API_TOKEN != '' }}
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

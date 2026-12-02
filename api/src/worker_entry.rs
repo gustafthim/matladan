@@ -90,7 +90,12 @@ async fn fetch_pantry(
     query: &RecipeQuery,
     env: &Env,
 ) -> Result<std::result::Result<Vec<Idea>, UpstreamError>> {
-    let api_key = env.secret("TINYPLATES_API_KEY")?.to_string();
+    // A pasted secret can carry a trailing newline, which no key contains.
+    let api_key = env
+        .secret("TINYPLATES_API_KEY")?
+        .to_string()
+        .trim()
+        .to_owned();
     let base_url = env
         .var("TINYPLATES_BASE_URL")
         .map(|v| v.to_string())

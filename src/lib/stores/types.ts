@@ -19,6 +19,11 @@ const CHAIN_LABELS: Record<string, string> = {
   hemkop: "Hemköp",
   lidl: "Lidl",
   citygross: "City Gross",
+  // The demo's made-up chains (scripts/demo/generate.mjs).
+  torgboden: "Torgboden",
+  matkallan: "Matkällan",
+  hornboden: "Hörnboden",
+  prisbilla: "Prisbilla",
 };
 
 export function chainLabel(chain: string): string {

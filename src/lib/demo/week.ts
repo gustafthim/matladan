@@ -1,0 +1,130 @@
+import { cleanProductName } from "@/lib/offers/ingredients";
+import type { OfferRow } from "@/lib/offers/types";
+import type { IngredientLine, Recipe } from "@/lib/recipes/client";
+import type { Week } from "@/lib/week";
+import type { DemoData, DemoPrice, DemoProduct, DemoRecipe } from "./data";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Staples a kitchen is taken to have, as Tiny Plates does (salt, pepper, oil, flour): counted in the price,
+ * but not listed among what to buy.
+ */
+const STAPLES = new Set(["salt", "svartpeppar", "olivolja", "rapsolja", "vetemjol"]);
+
+/**
+ * A demo store's week, shaped like the real one: its offers as a pantry, and every demo recipe that uses at
+ * least one of them, most of it on offer first. Each recipe carries its price per lunchbox at this store.
+ */
+export function demoWeek(data: DemoData, store: { chain: string; store_id: string }, now: Date = new Date()): Week {
+  const prices = data.prices[`${store.chain}:${store.store_id}`] ?? {};
+  const products = new Map(data.products.map((product) => [product.id, product]));
+  const offers = offersAt(data, store, prices, now);
+
+  const pantry = new Map<string, OfferRow[]>();
+  for (const [id, offer] of offers) pantry.set(pantryName(products.get(id)!), [offer]);
+
+  const recipes = data.recipes
+    .map((recipe) => toRecipe(recipe, products, prices, offers))
+    .filter((recipe) => recipe.matchedIngredients.length > 0)
+    .map((recipe, index) => ({ recipe, index, share: onOfferShare(recipe) }))
+    .sort((a, b) => b.share - a.share || a.index - b.index)
+    .map(({ recipe }) => recipe);
+
+  return { pantry, recipes };
+}
+
+function offersAt(
+  data: DemoData,
+  store: { chain: string; store_id: string },
+  prices: Record<string, DemoPrice>,
+  now: Date,
+): Map<string, OfferRow> {
+  const offers = new Map<string, OfferRow>();
+  for (const product of data.products) {
+    const price = prices[product.id];
+    if (price?.offer_price === undefined) continue;
+    offers.set(product.id, {
+      chain: store.chain,
+      store_id: store.store_id,
+      product_id: product.id,
+      name: product.name,
+      brand: null,
+      category: product.category,
+      price: price.price,
+      offer_price: price.offer_price,
+      offer_label: price.offer_label ?? null,
+      offer_valid_until: lastDayOfOffer(now, price.offer_days_left ?? 1),
+    });
+  }
+  return offers;
+}
+
+/** The end of the offer's last day, `daysLeft` days from today (today itself is day 1). */
+function lastDayOfOffer(now: Date, daysLeft: number): string {
+  const end = new Date(now.getTime() + (daysLeft - 1) * DAY_MS);
+  end.setHours(23, 59, 59, 0);
+  return end.toISOString();
+}
+
+function pantryName(product: DemoProduct): string {
+  return cleanProductName(product.name);
+}
+
+function toRecipe(
+  recipe: DemoRecipe,
+  products: Map<string, DemoProduct>,
+  prices: Record<string, DemoPrice>,
+  offers: Map<string, OfferRow>,
+): Recipe {
+  const lineCosts = recipe.ingredients.map(({ product, amount }) => lineCost(products.get(product), prices[product], amount));
+  const ingredients: IngredientLine[] = recipe.ingredients.map(({ product, text, group }) => ({
+    text,
+    group,
+    note: null,
+    optional: false,
+    onSale: offers.has(product) ? [pantryName(products.get(product)!)] : [],
+  }));
+  const names = (onOffer: boolean) =>
+    unique(
+      recipe.ingredients
+        .filter(({ product }) => offers.has(product) === onOffer && (onOffer || !STAPLES.has(product)))
+        .map(({ product }) => products.get(product)!.name.toLocaleLowerCase("sv-SE")),
+    );
+  const total = lineCosts.reduce((sum, cost) => sum + cost, 0);
+
+  return {
+    id: recipe.id,
+    title: recipe.title,
+    url: "",
+    source: null,
+    description: recipe.description,
+    servings: `${recipe.servings} portioner`,
+    minutes: { prep: recipe.minutes.prep, cook: recipe.minutes.cook, total: recipe.minutes.prep + recipe.minutes.cook },
+    rating: { value: recipe.rating.value, best: 5, count: recipe.rating.count },
+    categories: recipe.categories,
+    diets: recipe.diets,
+    matchedIngredients: names(true),
+    missingIngredients: names(false),
+    ingredients,
+    steps: recipe.steps.map((text) => ({ text, group: null })),
+    notes: recipe.notes,
+    cost: { perServing: total / recipe.servings, lines: lineCosts },
+  };
+}
+
+/** What the recipe's share of the pack costs at this store, at the offer price when there is one. */
+function lineCost(product: DemoProduct | undefined, price: DemoPrice | undefined, amount: number): number {
+  if (!product || !price) return 0;
+  return (amount / product.pack.amount) * (price.offer_price ?? price.price);
+}
+
+function onOfferShare(recipe: Recipe): number {
+  const counted = recipe.matchedIngredients.length + recipe.missingIngredients.length;
+  return counted === 0 ? 0 : recipe.matchedIngredients.length / counted;
+}
+
+function unique(values: string[]): string[] {
+  return [...new Set(values)];
+}
+

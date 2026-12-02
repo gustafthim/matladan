@@ -34,6 +34,14 @@ export interface Recipe {
   ingredients: IngredientLine[];
   steps: Step[];
   notes: string[];
+  /** Only in demo mode, where every ingredient has a price: kronor per lunchbox, and per ingredient line. */
+  cost?: RecipeCost;
+}
+
+export interface RecipeCost {
+  perServing: number;
+  /** What each line's share of its pack costs, in `ingredients` order. */
+  lines: number[];
 }
 
 export class RecipesError extends Error {

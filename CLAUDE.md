@@ -45,8 +45,10 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
 
 - No helper, explanatory or marketing text. Every visible word must be needed to use the page.
 - No visible form labels: name inputs with `aria-label` (and keep a short `placeholder` as the hint).
-- No mock, demo or data-source notices in the UI. The only data credit is the footer line
+- No mock or data-source notices in the UI. The only data credit is the footer line
   "Prisdata från primat.nu | Recept från Tiny Plates", which the data sources require.
+- The one exception is demo mode, which the owner asked for: a "Demo" switch in the header, off by default.
+  While it is on, the footer reads "Påhittad demodata", so made-up prices are never taken for real ones.
 - Screen-reader status messages go in a visually hidden `role="status"` element, not on screen.
 
 ### Layout

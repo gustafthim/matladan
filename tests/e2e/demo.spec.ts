@@ -1,0 +1,79 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Demo mode reads public/demo-data.json (scripts/demo/generate.mjs) and calls no API, so nothing is mocked here.
+const ideas = (page: Page) => page.getByRole("list", { name: "Matlådeidéer" }).getByRole("listitem");
+const price = (text: string) => Number(/≈ (\d+) kr\/matlåda/.exec(text)?.[1]);
+
+async function turnOnDemo(page: Page) {
+  await page.goto("./");
+  await page.getByRole("switch", { name: "Demo" }).click();
+  await expect(page.getByRole("switch", { name: "Demo" })).toHaveAttribute("aria-checked", "true");
+}
+
+async function chooseDemoStore(page: Page) {
+  await page.getByLabel("Sök på butik, ort eller postnummer").fill("uppsala");
+  await page.getByRole("button", { name: /Uppsala Centrum/ }).click();
+  await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
+}
+
+test("demoläget är av från början och säger tydligt till när det är på", async ({ page }) => {
+  let apiCalls = 0;
+  await page.route("https://api.e2e.test/**", (route) => {
+    apiCalls++;
+    return route.abort();
+  });
+  await page.goto("./");
+  await expect(page.getByRole("switch", { name: "Demo" })).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByText("Prisdata från")).toBeVisible();
+
+  await turnOnDemo(page);
+  await expect(page.getByText("Påhittad demodata")).toBeVisible();
+  await chooseDemoStore(page);
+  await expect(ideas(page).first()).toBeVisible();
+  expect(apiCalls).toBe(0);
+
+  await page.reload();
+  await expect(page.getByRole("switch", { name: "Demo" })).toHaveAttribute("aria-checked", "true");
+});
+
+test("visar pris per matlåda, filtrerar på pris och sorterar billigast först", async ({ page }) => {
+  await turnOnDemo(page);
+  await chooseDemoStore(page);
+  await expect(ideas(page).first()).toContainText(/≈ \d+ kr\/matlåda/);
+
+  const filters = page.getByRole("group", { name: "Filter" });
+  await filters.getByRole("button", { name: "Högst 30 kr/matlåda" }).click();
+  for (const text of await ideas(page).allInnerTexts()) expect(price(text)).toBeLessThanOrEqual(30);
+
+  await filters.getByRole("button", { name: "Högst 30 kr/matlåda" }).click();
+  await filters.getByRole("button", { name: "Billigast först" }).click();
+  const prices = (await ideas(page).allInnerTexts()).map(price);
+  expect(prices).toEqual([...prices].sort((a, b) => a - b));
+});
+
+test("receptvyn visar vad varje ingrediens kostar och priset per matlåda", async ({ page }) => {
+  await turnOnDemo(page);
+  await chooseDemoStore(page);
+
+  const first = ideas(page).first();
+  const listed = price(await first.innerText());
+  await first.getByRole("link").click();
+
+  await expect(page.getByRole("list", { name: "Om receptet" })).toContainText(`≈ ${listed} kr/matlåda`);
+  const ingredients = page.getByRole("region", { name: "Ingredienser" });
+  await expect(ingredients).toContainText(/(≈ \d+|< 1) kr/);
+  await expect(ingredients.getByText(/kr totalt/)).toBeVisible();
+  await expect(ingredients.getByRole("list", { name: /^Erbjudanden för/ }).first()).toContainText("På rea");
+  await expect(page.getByRole("link", { name: /Originalreceptet/ })).toHaveCount(0);
+});
+
+test("att slå av demoläget glömmer demobutiken och börjar om vid butiksväljaren", async ({ page }) => {
+  await turnOnDemo(page);
+  await chooseDemoStore(page);
+
+  await page.getByRole("switch", { name: "Demo" }).click();
+
+  await expect(page).toHaveURL(/\/matladan\/$/);
+  await expect(page.getByRole("heading", { name: "Välj din matbutik" })).toBeVisible();
+  await expect(page.getByText("Prisdata från")).toBeVisible();
+});

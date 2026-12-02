@@ -29,13 +29,21 @@ const CATEGORY_LABELS: Readonly<Record<string, string>> = {
 
 export const QUICK_MINUTES = 30;
 
+/** Few enough items to buy at full price that the offers make the lunchbox cheap. */
+export const FEW_TO_BUY = 6;
+
+/** Price limits per lunchbox, in kronor; shown only when the recipes have prices (demo mode). */
+export const PRICE_LIMITS = [30, 40];
+
 /** Categories shown as chips: the most common ones, and only those more than one recipe shares. */
 export const MAX_CATEGORY_FILTERS = 8;
 
-/** The chips worth showing for these recipes: only filters at least one recipe passes. */
+/** The chips worth showing for these recipes: filters some recipe passes and some doesn't, so each narrows. */
 export function availableFilters(recipes: readonly Recipe[]): Filter[] {
-  const candidates = [...dietFilters(), quickFilter(), ...categoryFilters(recipes)];
-  return candidates.filter((filter) => recipes.some(filter.matches));
+  const candidates = [...dietFilters(), quickFilter(), fewToBuyFilter(), ...priceFilters(), ...categoryFilters(recipes)];
+  const useful = candidates.filter((filter) => recipes.some(filter.matches) && !recipes.every(filter.matches));
+  // A category named like a diet ("vegetariskt") would show the same chip twice; the diet, which is checked, wins.
+  return useful.filter((filter, index) => useful.findIndex((other) => other.label === filter.label) === index);
 }
 
 function dietFilters(): Filter[] {
@@ -52,6 +60,22 @@ function quickFilter(): Filter {
     label: `Högst ${QUICK_MINUTES} min`,
     matches: (recipe) => recipe.minutes.total !== null && recipe.minutes.total <= QUICK_MINUTES,
   };
+}
+
+function fewToBuyFilter(): Filter {
+  return {
+    id: "buy:few",
+    label: `Högst ${FEW_TO_BUY} varor att köpa`,
+    matches: (recipe) => recipe.missingIngredients.length <= FEW_TO_BUY,
+  };
+}
+
+function priceFilters(): Filter[] {
+  return PRICE_LIMITS.map((limit) => ({
+    id: `price:${limit}`,
+    label: `Högst ${limit} kr/matlåda`,
+    matches: (recipe) => recipe.cost !== undefined && recipe.cost.perServing <= limit,
+  }));
 }
 
 function categoryFilters(recipes: readonly Recipe[]): Filter[] {
@@ -85,6 +109,20 @@ export function filterRecipes(recipes: readonly Recipe[], search: string, filter
   return recipes.filter(
     (recipe) => filters.every((filter) => filter.matches(recipe)) && matchesWords(recipe, words),
   );
+}
+
+/** Whether the recipes have prices to sort by (demo mode). */
+export function canSortByPrice(recipes: readonly Recipe[]): boolean {
+  return recipes.some((recipe) => recipe.cost !== undefined);
+}
+
+/** Cheapest lunchbox first; recipes without a price last, in their order. */
+export function cheapestFirst(recipes: readonly Recipe[]): Recipe[] {
+  const price = (recipe: Recipe) => recipe.cost?.perServing ?? Number.POSITIVE_INFINITY;
+  return recipes
+    .map((recipe, index) => ({ recipe, index }))
+    .sort((a, b) => price(a.recipe) - price(b.recipe) || a.index - b.index)
+    .map(({ recipe }) => recipe);
 }
 
 function matchesWords(recipe: Recipe, words: readonly string[]): boolean {

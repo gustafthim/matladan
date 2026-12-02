@@ -68,10 +68,13 @@ impl From<UpstreamError> for ApiError {
                 message: format!("Receptkällans kvot är slut för tillfället. {message}"),
                 retry_after,
             },
-            UpstreamError::Unauthorized => Self::new(
+            UpstreamError::Unauthorized { status, code } => Self::new(
                 502,
                 "recipe_source_refused",
-                "Receptkällan nekade vår API-nyckel.",
+                format!(
+                    "Receptkällan nekade vår API-nyckel (HTTP {status}, {}).",
+                    code.as_deref().unwrap_or("ingen felkod")
+                ),
             ),
             UpstreamError::Status(status) => Self::new(
                 502,
@@ -112,7 +115,15 @@ mod tests {
 
     #[test]
     fn other_upstream_failures_are_502s() {
-        assert_eq!(ApiError::from(UpstreamError::Unauthorized).status, 502);
+        let refused = ApiError::from(UpstreamError::Unauthorized {
+            status: 401,
+            code: Some("invalid_api_key".into()),
+        });
+        assert_eq!(refused.status, 502);
+        assert_eq!(
+            refused.message,
+            "Receptkällan nekade vår API-nyckel (HTTP 401, invalid_api_key)."
+        );
         assert_eq!(ApiError::from(UpstreamError::Status(500)).status, 502);
     }
 }

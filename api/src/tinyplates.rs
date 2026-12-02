@@ -29,8 +29,8 @@ pub enum UpstreamError {
         message: String,
         retry_after: Option<String>,
     },
-    /// 401/403: our key was refused.
-    Unauthorized,
+    /// 401/403: our key was refused; `code` is Tiny Plates' own, such as `invalid_api_key`.
+    Unauthorized { status: u16, code: Option<String> },
     /// Any other status.
     Status(u16),
     /// 200 with a body that is not the documented shape.
@@ -96,18 +96,29 @@ struct ErrorEnvelope {
 
 #[derive(Deserialize)]
 struct ErrorDetail {
+    #[serde(default)]
+    code: Option<String>,
     message: String,
+}
+
+fn error_detail(body: &str) -> Option<ErrorDetail> {
+    serde_json::from_str::<ErrorEnvelope>(body)
+        .ok()
+        .map(|envelope| envelope.error)
 }
 
 pub fn classify_failure(status: u16, body: &str, retry_after: Option<String>) -> UpstreamError {
     match status {
         429 => UpstreamError::RateLimited {
-            message: serde_json::from_str::<ErrorEnvelope>(body)
-                .map(|envelope| envelope.error.message)
-                .unwrap_or_else(|_| "Tiny Plates kvot är slut.".to_string()),
+            message: error_detail(body)
+                .map(|detail| detail.message)
+                .unwrap_or_else(|| "Tiny Plates kvot är slut.".to_string()),
             retry_after,
         },
-        401 | 403 => UpstreamError::Unauthorized,
+        401 | 403 => UpstreamError::Unauthorized {
+            status,
+            code: error_detail(body).and_then(|detail| detail.code),
+        },
         other => UpstreamError::Status(other),
     }
 }
@@ -180,7 +191,21 @@ mod tests {
 
     #[test]
     fn classifies_auth_and_other_failures() {
-        assert_eq!(classify_failure(401, "", None), UpstreamError::Unauthorized);
+        let body = r#"{"error":{"code":"invalid_api_key","message":"Invalid API key."}}"#;
+        assert_eq!(
+            classify_failure(401, body, None),
+            UpstreamError::Unauthorized {
+                status: 401,
+                code: Some("invalid_api_key".into())
+            }
+        );
+        assert_eq!(
+            classify_failure(403, "not json", None),
+            UpstreamError::Unauthorized {
+                status: 403,
+                code: None
+            }
+        );
         assert_eq!(
             classify_failure(500, "oops", None),
             UpstreamError::Status(500)

@@ -1,0 +1,28 @@
+import type { OfferRow } from "./types";
+
+const PRICE = new Intl.NumberFormat("sv-SE", { style: "currency", currency: "SEK" });
+const DAY = new Intl.DateTimeFormat("sv-SE", { day: "numeric", month: "short", timeZone: "Europe/Stockholm" });
+
+/** How an offer reads in the recipe view: its price, the usual price when higher, and the last day. */
+export interface OfferFacts {
+  price: string | null;
+  usualPrice: string | null;
+  until: string | null;
+}
+
+export function offerFacts(offer: OfferRow): OfferFacts {
+  const price = offer.offer_price ?? offer.price;
+  const usual = offer.price !== null && price !== null && offer.price > price ? offer.price : null;
+  return {
+    price: price === null ? null : PRICE.format(price),
+    usualPrice: usual === null ? null : PRICE.format(usual),
+    until: lastDay(offer.offer_valid_until),
+  };
+}
+
+/** Primat gives the end as an instant ("2026-12-25T22:59:59Z"); shoppers think in Swedish days. */
+function lastDay(validUntil: string | null): string | null {
+  if (!validUntil) return null;
+  const until = new Date(validUntil);
+  return Number.isNaN(until.getTime()) ? null : DAY.format(until);
+}

@@ -34,23 +34,37 @@ const NOISE_WORDS = new Set([
   "ca",
 ]);
 
+/** Ingredient names, in the order they go to the recipe API, each with the offers it stands for. */
+export type Pantry = ReadonlyMap<string, readonly OfferRow[]>;
+
 /**
- * The offers as a pantry: food only, lunchbox staples first (offer order within each group), names
- * cleaned ("Kålrot Hel Sverige Klass 1" → "kålrot"), duplicates dropped, at most MAX_INGREDIENTS.
+ * The offers as a pantry: food that is still on offer, lunchbox staples first (offer order within each
+ * group), names cleaned ("Kålrot Hel Sverige Klass 1" → "kålrot"), at most MAX_INGREDIENTS names. Offers
+ * that clean to the same name ("Laxfilé 400 g", "Laxfilé 800 g") share it.
  */
-export function offersToIngredients(offers: readonly OfferRow[]): string[] {
+export function offersToPantry(offers: readonly OfferRow[], now: Date = new Date()): Pantry {
   const ranked = offers
+    .filter((offer) => !hasEnded(offer, now))
     .map((offer) => ({ offer, rank: rank(offer.category) }))
     .filter((entry): entry is { offer: OfferRow; rank: number } => entry.rank !== null)
     .sort((a, b) => a.rank - b.rank);
 
-  const names = new Set<string>();
+  const pantry = new Map<string, OfferRow[]>();
   for (const { offer } of ranked) {
-    if (names.size >= MAX_INGREDIENTS) break;
     const name = cleanProductName(offer.name);
-    if (name) names.add(name);
+    if (!name) continue;
+    const shared = pantry.get(name);
+    if (shared) shared.push(offer);
+    else if (pantry.size < MAX_INGREDIENTS) pantry.set(name, [offer]);
   }
-  return [...names];
+  return pantry;
+}
+
+/** Primat can still list an offer whose last day has passed (it refreshes a store every few hours). */
+function hasEnded(offer: OfferRow, now: Date): boolean {
+  if (!offer.offer_valid_until) return false;
+  const until = Date.parse(offer.offer_valid_until);
+  return !Number.isNaN(until) && until < now.getTime();
 }
 
 /**

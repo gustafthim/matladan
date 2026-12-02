@@ -7,14 +7,17 @@ use worker::{
 
 use crate::cors::allowed_origin;
 use crate::errors::{ApiError, Source};
-use crate::ideas::{Idea, PAGE_SIZE, page_of};
 use crate::primat::{self, OFFERS_TTL_SECONDS, OffersQuery, STORES_CACHE_KEY, STORES_TTL_SECONDS};
 use crate::query::RecipeQuery;
-use crate::tinyplates::{self, pantry_url, parse_pantry};
+use crate::recipes::{PantryName, RecipesResponse, to_recipe};
+use crate::tinyplates::{self, pantry_url, parse_pantry, parse_resolved, resolve_url, unresolved};
 use crate::upstream::{UpstreamError, classify_failure};
 
 /// Tiny Plates asks for a TTL on cached recipes; a pantry is a list of names, so a week loses nothing.
 const RECIPES_TTL_SECONDS: u64 = 7 * 24 * 60 * 60;
+/// Recipes whose pantry Tiny Plates couldn't resolve to ids, so offers were matched by name only:
+/// kept an hour, so the next visit tries the ids again.
+const UNRESOLVED_TTL_SECONDS: u64 = 60 * 60;
 /// Holds the recipe ideas and the Primat bodies (the name predates Primat; renaming it would make a new namespace).
 const CACHE_BINDING: &str = "RECIPE_CACHE";
 const JSON: &str = "application/json; charset=utf-8";
@@ -50,26 +53,17 @@ async fn recipes(req: &Request, env: &Env) -> Result<Response> {
         Ok(query) => query,
         Err(error) => return error_response(error.into()),
     };
-
-    let ideas = match load_ideas(&query, env).await? {
-        Ok(ideas) => ideas,
-        Err(error) => return error_response(error),
-    };
-
-    let mut response = Response::from_json(&page_of(&ideas, query.page, PAGE_SIZE))?;
-    response
-        .headers_mut()
-        .set("Cache-Control", "public, max-age=3600")?;
-    Ok(response)
+    let body = load_recipes(&query, env).await?;
+    json_response(body, "public, max-age=3600")
 }
 
-/// Cached ideas when there are any; otherwise one Tiny Plates call, cached on success.
-async fn load_ideas(query: &RecipeQuery, env: &Env) -> Result<Outcome<Vec<Idea>>> {
+/// The cached response when there is one; otherwise the pantry's recipes and ids from Tiny Plates
+/// (two calls), cached on success. The body is cached as sent, so a hit costs no parsing.
+async fn load_recipes(query: &RecipeQuery, env: &Env) -> Result<Outcome<String>> {
     let cache = env.kv(CACHE_BINDING)?;
     let key = query.cache_key();
-
-    match cache.get(&key).json::<Vec<Idea>>().await {
-        Ok(Some(ideas)) => return Ok(Ok(ideas)),
+    match cache.get(&key).text().await {
+        Ok(Some(body)) => return Ok(Ok(body)),
         Ok(None) => {}
         Err(error) => console_error!("KV-läsning av {key} misslyckades: {error}"),
     }
@@ -79,15 +73,44 @@ async fn load_ideas(query: &RecipeQuery, env: &Env) -> Result<Outcome<Vec<Idea>>
     };
     let base_url = var_or(env, "TINYPLATES_BASE_URL", tinyplates::DEFAULT_BASE_URL);
     let fetched = get_upstream(&pantry_url(&base_url, &query.ingredients), &api_key).await?;
-
-    let ideas = match fetched.and_then(|body| parse_pantry(&body)) {
-        Ok(ideas) => ideas,
+    let found = match fetched.and_then(|body| parse_pantry(&body)) {
+        Ok(found) => found,
         Err(error) => return Ok(Err(ApiError::upstream(Source::Recipes, error))),
     };
-    if let Err(error) = store(&cache, &key, &ideas, RECIPES_TTL_SECONDS).await {
+
+    let (pantry, ttl) = match resolve_pantry(&base_url, &query.ingredients, &api_key).await? {
+        Some(pantry) => (pantry, RECIPES_TTL_SECONDS),
+        None => (unresolved(&query.ingredients), UNRESOLVED_TTL_SECONDS),
+    };
+    let recipes = found
+        .into_iter()
+        .map(|recipe| to_recipe(recipe, &pantry))
+        .collect();
+    let body = serde_json::to_string(&RecipesResponse { recipes })?;
+
+    if let Err(error) = store(&cache, &key, body.as_str(), ttl).await {
         console_error!("KV-skrivning av {key} misslyckades: {error}");
     }
-    Ok(Ok(ideas))
+    Ok(Ok(body))
+}
+
+/// The pantry with Tiny Plates' canonical ids, or None when the lookup failed. The ids only sharpen
+/// which offer covers which line, so a failure is logged and the recipes are served without them.
+async fn resolve_pantry(
+    base_url: &str,
+    names: &[String],
+    api_key: &str,
+) -> Result<Option<Vec<PantryName>>> {
+    let resolved = get_upstream(&resolve_url(base_url, names), api_key)
+        .await?
+        .and_then(|body| parse_resolved(&body, names));
+    match resolved {
+        Ok(pantry) => Ok(Some(pantry)),
+        Err(error) => {
+            console_error!("Ingrediens-id:n kunde inte hämtas: {error:?}");
+            Ok(None)
+        }
+    }
 }
 
 /// Primat's store register, as Primat sent it.

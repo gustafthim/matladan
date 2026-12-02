@@ -31,10 +31,14 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
 
 ### Views and transitions
 
-- Two views: `/` (the landing: only the store search) and `/matlador/` (Veckans matlådor). Picking a store
-  remembers it and opens `/matlador/`; without a remembered store `/matlador/` sends the visitor to `/`.
+- Three views: `/` (the landing: only the store search), `/matlador/` (Veckans matlådor: search, filter
+  chips and the recipe list) and `/matlador/recept/?id=…` (one recipe: facts, ingredients with the Primat
+  offer behind each discounted one, steps, a link to the original). Picking a store remembers it and opens
+  `/matlador/`; without a remembered store both `/matlador/` views send the visitor to `/`.
+- Both `/matlador/` views read one load of the store's week (`src/lib/week.ts`), so opening a recipe costs no
+  request. Search and filters run in the browser over the recipes the API returned.
 - Every navigation between views animates: wrap each page's content in `ViewSlide` and navigate with
-  `transitionTypes: ["nav-forward"]` (deeper) or `["nav-back"]` (back to the landing). The header, footer
+  `transitionTypes: ["nav-forward"]` (deeper) or `["nav-back"]` (back out). The header, footer
   and sky live in the layout and stay put. The CSS is in `globals.css`; it turns off under reduced motion.
 
 ### Minimalism

@@ -127,3 +127,58 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+.tools {
+  margin-top: 24px;
+  display: grid;
+  gap: 12px;
+}
+
+.search {
+  width: 100%;
+  padding: 14px 18px;
+  font: inherit;
+  font-size: 1.15rem;
+  letter-spacing: inherit;
+  color: var(--ink);
+  background: var(--white);
+  border: none;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+}
+
+.search::placeholder {
+  color: var(--ink-muted);
+}
+
+.search:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 1rem;
+  letter-spacing: inherit;
+  color: var(--ink);
+  background: var(--white);
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--yellow);
+}
+
+.chip:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}

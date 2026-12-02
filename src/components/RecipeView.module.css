@@ -1,0 +1,176 @@
+.recipe {
+  width: min(960px, 100%);
+  display: grid;
+  gap: 14px;
+}
+
+.status {
+  width: min(760px, 100%);
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  font-size: 1.1rem;
+}
+
+.back {
+  justify-self: start;
+  font-size: 1.05rem;
+  text-decoration: none;
+}
+
+.back:hover,
+.back:focus-visible {
+  text-decoration: underline;
+  outline: none;
+}
+
+.title {
+  font-size: clamp(2.2rem, 5.5vw, 4rem);
+  line-height: 0.95;
+  font-weight: 500;
+  letter-spacing: -0.05em;
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+.description {
+  font-size: 1.15rem;
+  max-width: 62ch;
+}
+
+.facts {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fact {
+  padding: 4px 10px;
+  background: var(--white);
+  border-radius: var(--radius);
+}
+
+.columns {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
+  align-items: start;
+}
+
+@media (max-width: 720px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.card {
+  padding: 20px 22px;
+  background: var(--white);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  display: grid;
+  gap: 10px;
+}
+
+.heading {
+  font-size: 1.5rem;
+  font-weight: 500;
+}
+
+.group {
+  margin-top: 6px;
+  font-size: 1.1rem;
+  font-weight: 500;
+}
+
+.ingredients,
+.notes {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.onSale {
+  display: grid;
+  gap: 6px;
+}
+
+.steps {
+  padding-left: 1.4em;
+  display: grid;
+  gap: 10px;
+  line-height: 1.4;
+}
+
+.offers {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.offer {
+  padding: 8px 10px;
+  border: 2px solid var(--yellow);
+  border-radius: var(--radius);
+  display: grid;
+  gap: 2px;
+  font-size: 0.95rem;
+}
+
+.tag {
+  justify-self: start;
+  padding: 1px 8px;
+  background: var(--yellow);
+  border-radius: var(--radius);
+}
+
+.offerName {
+  font-weight: 500;
+}
+
+.original {
+  justify-self: start;
+  margin-top: 6px;
+  padding: 12px 18px;
+  font-size: 1.1rem;
+  text-decoration: none;
+  background: var(--yellow);
+  border-radius: var(--radius);
+}
+
+.original:hover,
+.original:focus-visible {
+  text-decoration: underline;
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.button {
+  padding: 12px 18px;
+  font: inherit;
+  font-size: 1.15rem;
+  letter-spacing: inherit;
+  color: var(--ink);
+  background: var(--yellow);
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.button:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

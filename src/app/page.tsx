@@ -1,4 +1,5 @@
 import { StorePicker } from "@/components/StorePicker";
+import { WeeklyLunchboxes } from "@/components/WeeklyLunchboxes";
 import styles from "./page.module.css";
 
 export default function Home() {
@@ -16,6 +17,7 @@ export default function Home() {
           <StorePicker />
           <DecorCard className={styles.cardRight} label="Steg 2" value="Matlådor" />
         </div>
+        <WeeklyLunchboxes />
       </main>
 
       <footer className={styles.footer}>

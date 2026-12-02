@@ -83,6 +83,18 @@ jobs:
 
       - run: npm ci
 
+      # The key is built into the page, so only a publishable key may pass. Primat's spec: secret keys
+      # (primat_live_) are server-side; publishable keys (primat_pk_) are browser-safe and origin-locked.
+      - name: Kontrollera att Primat-nyckeln är en webbläsarnyckel
+        env:
+          PRIMAT_KEY: ${{ secrets.PRIMAT_API_TOKEN }}
+        run: |
+          case "$PRIMAT_KEY" in
+            "") echo "::notice::PRIMAT_API_TOKEN saknas, så appen byggs med exempeldata." ;;
+            primat_pk_*) echo "Primat-nyckeln är en webbläsarnyckel." ;;
+            *) echo "::error::PRIMAT_API_TOKEN är inte en webbläsarnyckel (primat_pk_…). En hemlig nyckel får aldrig byggas in i sidan."; exit 1 ;;
+          esac
+
       - name: Bygg statisk export
         run: npm run build
         env:
@@ -90,7 +102,7 @@ jobs:
           NEXT_PUBLIC_RECIPES_API_URL: ${{ needs.deploy-api.outputs.url }}
           # A Primat publishable key (primat_pk_), origin-locked and browser-safe; it ends up in the bundle.
           # Unset means the app serves its mock stores and offers.
-          NEXT_PUBLIC_PRIMAT_KEY: ${{ secrets.PRIMAT_PUBLISHABLE_KEY }}
+          NEXT_PUBLIC_PRIMAT_KEY: ${{ secrets.PRIMAT_API_TOKEN }}
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

@@ -65,7 +65,7 @@ export function RecipeDetails({ store, recipe, recipes, pantry, titleId }: Recip
           inBasket={inBasket}
           portions={portions}
           onAdd={() =>
-            update((current) => setPortions(current, recipe.id, portions))
+            update((current) => setPortions(current, recipe.id, portions, recipe))
           }
         />
       </div>

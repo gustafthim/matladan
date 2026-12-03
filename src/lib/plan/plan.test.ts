@@ -14,6 +14,7 @@ import {
   totalPortions,
   weekDates,
 } from "./plan";
+import { recipe } from "@/lib/recipes/fixtures";
 
 describe("weekDates", () => {
   const day = (date: Date) => `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
@@ -134,8 +135,57 @@ describe("parsePlan", () => {
       items: [{ recipeId: "soppa", portions: 2 }],
       slots: { "mon-lunch": "soppa" },
       checked: ["a"],
+      recipes: {},
     });
     expect(parsePlan("{")).toEqual(EMPTY_PLAN);
     expect(parsePlan(null)).toEqual(EMPTY_PLAN);
+  });
+
+  it("reads a plan stored before the recipe snapshots with none", () => {
+    const stored = JSON.stringify({ items: [{ recipeId: "soppa", portions: 2 }], slots: {}, checked: [] });
+
+    expect(parsePlan(stored).recipes).toEqual({});
+  });
+
+  it("keeps the snapshots of the basket's recipes, and drops the rest and what isn't a recipe", () => {
+    const stored = JSON.stringify({
+      items: [
+        { recipeId: "soppa", portions: 2 },
+        { recipeId: "wok", portions: 1 },
+      ],
+      slots: {},
+      checked: [],
+      recipes: { soppa: soup, wok: { id: "wok", title: "Wok" }, gone: recipe({ id: "gone" }), other: soup },
+    });
+
+    expect(parsePlan(stored).recipes).toEqual({ soppa: soup });
+  });
+});
+
+const soup = recipe({ id: "soppa", title: "Linssoppa" });
+
+describe("recipe snapshots", () => {
+  it("are saved when the recipe goes into the basket", () => {
+    const plan = setPortions(EMPTY_PLAN, "soppa", 4, soup);
+
+    expect(plan.recipes).toEqual({ soppa: soup });
+    expect(parsePlan(JSON.stringify(plan))).toEqual(plan);
+  });
+
+  it("are kept when the count changes, and refreshed when the recipe comes with it", () => {
+    const plan = setPortions(EMPTY_PLAN, "soppa", 4, soup);
+    const newer = { ...soup, title: "Linssoppa med citron" };
+
+    expect(setPortions(plan, "soppa", 6).recipes).toEqual({ soppa: soup });
+    expect(setPortions(plan, "soppa", 6, newer).recipes).toEqual({ soppa: newer });
+    expect(fillWeek(plan).recipes).toBe(plan.recipes);
+    expect(setChecked(plan, "linser", true).recipes).toBe(plan.recipes);
+  });
+
+  it("go with the recipe out of the basket", () => {
+    const plan = setPortions(setPortions(EMPTY_PLAN, "soppa", 4, soup), "wok", 2, recipe({ id: "wok" }));
+
+    expect(Object.keys(setPortions(plan, "soppa", 0).recipes)).toEqual(["wok"]);
+    expect(Object.keys(removeItem(plan, "wok").recipes)).toEqual(["soppa"]);
   });
 });

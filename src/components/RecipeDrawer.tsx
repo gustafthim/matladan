@@ -33,7 +33,12 @@ export function RecipeDrawer({ store, week, id, onClosed }: RecipeDrawerProps) {
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    if (id && !dialog.open) dialog.showModal();
+    if (id && !dialog.open) {
+      dialog.showModal();
+      // The title, not the close button: a tap shouldn't light up a focus ring, and a screen reader starts
+      // with the recipe's name. The title is in the DOM already, because `shown` updates in render.
+      dialog.querySelector<HTMLElement>(`#${TITLE_ID}`)?.focus();
+    }
     if (!id && dialog.open) {
       closingForAddress.current = true;
       dialog.close();

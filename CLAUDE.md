@@ -41,8 +41,11 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
   - `/matlador/`: Veckans matlådor, with search, a filter menu, a sort order and the recipe list. While the
     week loads it shows a skeleton of the list (`aria-busy`, a hidden "Laddar veckans matlådor" status, a
     shimmer that stops under reduced motion); a week the page load already has shows at once.
-  - `/matlador/vecka/`: the week, with its cost and savings, a calendar with lunch and dinner each day, the
-    basket's recipes and their counts, and the products several recipes share.
+  - `/matlador/vecka/`: the week, with its cost and savings, a calendar, the basket's recipes and their
+    counts, and the products several recipes share. The calendar is a week view: Monday to Sunday side by
+    side with this week's dates, today marked, and lunch above dinner. Each cell shows the lunchbox's emoji
+    and name under an invisible native select, so a phone opens its own picker. On a phone the week scrolls
+    sideways and opens on today.
   - `/matlador/handla/`: the shopping list, with a checkbox per pack count and product, grouped by store
     category.
 

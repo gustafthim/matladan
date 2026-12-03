@@ -39,7 +39,7 @@ export function RecipeDetails({ store, recipe, pantry, titleId }: RecipeDetailsP
 
   return (
     <article className={styles.recipe}>
-      <h2 id={titleId} className={styles.title}>
+      <h2 id={titleId} className={styles.title} tabIndex={-1}>
         {recipe.title}
       </h2>
       {recipe.source && <p className={styles.muted}>Från {recipe.source}</p>}

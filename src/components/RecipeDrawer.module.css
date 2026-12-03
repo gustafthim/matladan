@@ -96,9 +96,15 @@
   scale: 0.92;
 }
 
+/* Inside the button: it sits at the drawer's edge, where a ring outside it is cut off. */
 .close:focus-visible {
   outline: 3px solid var(--ink);
-  outline-offset: 2px;
+  outline-offset: -3px;
+}
+
+/* The title takes the focus when the drawer opens; it isn't a control, so it shows no ring. */
+.content [tabindex="-1"]:focus {
+  outline: none;
 }
 
 .close svg {

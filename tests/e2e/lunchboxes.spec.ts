@@ -273,7 +273,8 @@ test("öppnar ett recept i en låda bredvid listan, med steg, detaljer och bevis
   await expect(recipe.getByRole("heading", { level: 2, name: "Kycklingwok" })).toBeVisible();
   // The list stays where it was, under the drawer.
   await expect(page.getByRole("heading", { level: 1, name: "Veckans matlådor" })).toBeAttached();
-  await expect(recipe.getByRole("button", { name: "Stäng" })).toBeFocused();
+  // Focus starts on the title, so a tap lights up no ring on the close button and a screen reader starts with the name.
+  await expect(recipe.getByRole("heading", { level: 2, name: "Kycklingwok" })).toBeFocused();
 
   await expect(recipe.getByRole("list", { name: "Om receptet" }).getByRole("listitem")).toHaveText([
     "26 min",
@@ -365,7 +366,7 @@ test("ett recept har en egen adress som tål omladdning, Bakåt och Framåt", as
   await expect(drawer(page)).toHaveAccessibleName("Kycklingwok");
   await page.reload();
   await expect(drawer(page)).toHaveAccessibleName("Kycklingwok");
-  await expect(drawer(page).getByRole("button", { name: "Stäng" })).toBeFocused();
+  await expect(drawer(page).getByRole("heading", { level: 2, name: "Kycklingwok" })).toBeFocused();
 
   // Opened with the address, closing drops the parameter instead of leaving the page.
   await transitionsDone(page);

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import {
   assignSlot,
   DAYS,
@@ -15,6 +16,7 @@ import {
   totalPortions,
   type Plan,
   type SlotId,
+  weekDates,
 } from "@/lib/plan/plan";
 import {
   shoppingList,
@@ -176,7 +178,10 @@ function Summary({
 
 type Find = (id: string) => Recipe | undefined;
 
-/** Monday to Sunday, lunch and dinner: each slot picks one of the basket's lunchboxes. */
+/**
+ * The week as a calendar: Monday to Sunday side by side, this week's dates and today marked, lunch above
+ * dinner in each day. Each slot picks one of the basket's lunchboxes.
+ */
 function Calendar({
   plan,
   update,
@@ -186,6 +191,17 @@ function Calendar({
   update: Update;
   find: Find;
 }) {
+  const [today] = useState(() => new Date());
+  const dates = weekDates(today);
+  const daysRef = useRef<HTMLOListElement>(null);
+  // Where the week scrolls sideways (a phone), it opens on today, as a calendar does.
+  useEffect(() => {
+    const days = daysRef.current;
+    const current = days?.querySelector<HTMLElement>("[data-today]");
+    if (!days || !current) return;
+    const offset = current.getBoundingClientRect().left - days.getBoundingClientRect().left;
+    days.scrollLeft += offset - parseFloat(getComputedStyle(days).scrollPaddingInlineStart || "0");
+  }, []);
   const total = totalPortions(plan);
   const out = plan.items.reduce(
     (sum, item) => sum + placed(plan, item.recipeId),
@@ -203,16 +219,23 @@ function Calendar({
           {out} av {total} utlagda
         </span>
       </div>
-      <ol className={styles.days}>
-        {DAYS.map((day) => (
-          <li key={day.id} className={styles.day}>
-            <span className={styles.dayName}>{day.label}</span>
+      <ol className={styles.days} ref={daysRef}>
+        {DAYS.map((day, index) => (
+          <li
+            key={day.id}
+            className={styles.day}
+            data-today={sameDay(dates[index], today) ? "" : undefined}
+          >
+            <span className={styles.dayHead}>
+              <span className={styles.dayName}>{day.short}</span>
+              <span className={styles.date}>{dates[index].getDate()}</span>
+            </span>
             {MEALS.map((meal) => (
               <Slot
                 key={meal.id}
                 slot={`${day.id}-${meal.id}`}
                 label={`${day.label} ${meal.label.toLowerCase()}`}
-                placeholder={meal.label}
+                meal={meal.label}
                 plan={plan}
                 update={update}
                 find={find}
@@ -234,29 +257,79 @@ function Calendar({
   );
 }
 
+function sameDay(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
 interface SlotProps {
   slot: SlotId;
   label: string;
-  placeholder: string;
+  /** "Lunch" or "Middag", shown at the top of the slot. */
+  meal: string;
   plan: Plan;
   update: Update;
   find: Find;
 }
 
-/** A native select, so a phone shows its own picker. A recipe with no lunchbox left can't be picked. */
-function Slot({ slot, label, placeholder, plan, update, find }: SlotProps) {
+/**
+ * A calendar cell with the lunchbox's emoji and name. An invisible native select covers it, so a tap opens
+ * the phone's own picker and a screen reader hears a plain select. A recipe with no lunchbox left can't be
+ * picked.
+ */
+function Slot({ slot, label, meal, plan, update, find }: SlotProps) {
   const current = plan.slots[slot] ?? "";
+  const recipe = current ? find(current) : undefined;
+  return (
+    <span className={styles.slot} data-filled={current ? "" : undefined}>
+      <span className={styles.face} aria-hidden="true">
+        <span className={styles.meal}>{meal}</span>
+        {current ? (
+          <>
+            <span className={styles.emoji}>
+              {recipe ? recipeEmoji(recipe) : "🍱"}
+            </span>
+            <span className={styles.slotTitle}>
+              {recipe?.title ?? "Borttaget recept"}
+            </span>
+          </>
+        ) : (
+          <span className={styles.add}>+</span>
+        )}
+      </span>
+      <SlotPicker
+        slot={slot}
+        label={label}
+        current={current}
+        plan={plan}
+        update={update}
+        find={find}
+      />
+    </span>
+  );
+}
+
+function SlotPicker({
+  slot,
+  label,
+  current,
+  plan,
+  update,
+  find,
+}: Omit<SlotProps, "meal"> & { current: string }) {
   return (
     <select
-      className={styles.slot}
+      className={styles.picker}
       aria-label={label}
       value={current}
-      data-filled={current ? "" : undefined}
       onChange={(event) =>
         update((next) => assignSlot(next, slot, event.target.value || null))
       }
     >
-      <option value="">{placeholder}</option>
+      <option value="">Ingen matlåda</option>
       {plan.items.map(({ recipeId }) => {
         const recipe = find(recipeId);
         const left = remaining(plan, recipeId);

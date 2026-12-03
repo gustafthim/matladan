@@ -12,7 +12,30 @@ import {
   SLOTS,
   toggleChecked,
   totalPortions,
+  weekDates,
 } from "./plan";
+
+describe("weekDates", () => {
+  const day = (date: Date) => `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+
+  it("is Monday to Sunday of the week today is in, across a month's end", () => {
+    // Thursday 3 December 2026.
+    expect(weekDates(new Date(2026, 11, 3, 13, 30)).map(day)).toEqual([
+      "2026-11-30",
+      "2026-12-1",
+      "2026-12-2",
+      "2026-12-3",
+      "2026-12-4",
+      "2026-12-5",
+      "2026-12-6",
+    ]);
+  });
+
+  it("counts a Sunday as the last day of its week, not the first of the next", () => {
+    expect(day(weekDates(new Date(2026, 11, 6, 23, 59))[0])).toBe("2026-11-30");
+    expect(day(weekDates(new Date(2026, 11, 7, 0, 1))[0])).toBe("2026-12-7");
+  });
+});
 
 const withSoupAndWok = setPortions(setPortions(EMPTY_PLAN, "soppa", 3), "wok", 2);
 

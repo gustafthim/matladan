@@ -113,6 +113,8 @@ test("räknar om mängderna för 14 matlådor och planerar veckan med veckans er
   await expect(calendar.getByRole("status")).toHaveText("14 av 14 utlagda");
   await expect(calendar.getByRole("button", { name: "Fyll veckan" })).toHaveCount(0);
   await expect(calendar.getByLabel("Söndag middag")).toHaveValue("r1");
+  // A slot shows the lunchbox it eats, like an event in a calendar.
+  await expect(calendar.getByLabel("Söndag middag").locator("..")).toContainText("Kycklingwok");
 
   await openShopping(page);
   await expect(page.getByRole("status")).toHaveText("0 av 3 klara");
@@ -191,6 +193,36 @@ test("varukorgsknappen täcker aldrig innehållet längst ner", async ({ page })
     { x: button.x + button.width / 2, y: button.y + button.height / 2 },
   );
   expect(onTop).toBe(true);
+});
+
+test("kalendern har veckodagarna bredvid varandra, med veckans datum, och öppnar på i dag", async ({ page }) => {
+  // Thursday 3 December 2026: the week runs from Monday 30 November to Sunday 6 December.
+  await page.clock.setFixedTime(new Date(2026, 11, 3, 12));
+  await chooseLiveStore(page, [wok]);
+  await openFirstRecipe(page);
+  await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
+  await closeRecipe(page);
+  await openWeek(page);
+
+  const calendar = page.getByRole("region", { name: "Kalender" });
+  const days = calendar.getByRole("list").getByRole("listitem");
+  await expect(days).toHaveCount(7);
+  await expect(days.first()).toContainText("Mån30");
+  await expect(days.last()).toContainText("Sön6");
+
+  // Side by side: Monday to Sunday along one row, lunch above dinner in each.
+  const box = async (label: string) => (await calendar.getByLabel(label).boundingBox())!;
+  const [monday, tuesday, sunday, mondayDinner] = await Promise.all(
+    ["Måndag lunch", "Tisdag lunch", "Söndag lunch", "Måndag middag"].map(box),
+  );
+  expect(Math.round(tuesday.y)).toBe(Math.round(monday.y));
+  expect(tuesday.x).toBeGreaterThan(monday.x);
+  expect(sunday.x).toBeGreaterThan(tuesday.x);
+  expect(mondayDinner.y).toBeGreaterThan(monday.y);
+
+  // Today is marked, and in view where the week scrolls sideways.
+  await expect(days.nth(3)).toHaveAttribute("data-today", "");
+  await expect(calendar.getByLabel("Torsdag lunch")).toBeInViewport();
 });
 
 async function expectClear(page: Page, content: ReturnType<Page["locator"]>) {

@@ -77,12 +77,20 @@ the table).
     is a week view: Monday to Sunday side by side with this week's dates, today marked, and lunch above
     dinner. Each cell shows the lunchbox's emoji and name under an invisible native select, so a phone opens
     its own picker. On a phone the week scrolls sideways and opens on today.
-  - `/matlador/handla/`: the shopping list, with a checkbox per pack count and product, grouped by store
-    category. Swiping a row to the right, or ticking it, puts it in the cart: it slides away, with "Ångra"
-    in a floating bar for 5 seconds, into a closed "I korgen (N)" at the bottom. Swiping it to the left, or
-    "Hemma" in the row's details (for keyboard and screen reader), puts it in "Hemma (N)": it is at home
-    already and leaves the week's cost (`Plan.home`). In a section a swipe the other way puts the row back
-    (`src/components/useSwipeRow.ts`, `src/lib/swipe.ts`). A multi-buy ("3 för 10") counts only where the
+  - `/matlador/handla/`: the shopping list, a row per pack count and product, grouped by store category.
+    Under each row's text, on a line of its own so a long name never crowds them, are two big labelled
+    buttons with icons: "Hemma" (a house) and "I korgen" (a basket), quiet cream-shade with an ink-muted rim,
+    at least 48px tall, named with the product for a screen reader ("Fetaost: hemma"). No checkbox: the
+    buttons are the controls, and the chevron opens the row's details. "I korgen", or a swipe to the right,
+    puts the row in the cart: it slides away, with "Ångra" in a floating bar for 5 seconds, into a closed
+    "I korgen (N)" at the bottom. "Hemma", or a swipe to the left, puts it in "Hemma (N)": it is at home
+    already and leaves the week's cost (`Plan.home`). In a section each row has "Tillbaka till listan", as
+    does a swipe the other way, and with two rows or more "Alla tillbaka till listan" puts the whole section
+    back at once (`placeRows` in `src/lib/plan/plan.ts`), with no question first but an "Ångra" that puts
+    them back where they were. A row leaving with the focus hands it to the same button on the next row, and
+    an undo focuses what it brought back (`src/components/useSwipeRow.ts`, `src/lib/swipe.ts`). Rows clip
+    with `overflow: clip`, never `hidden`: a hidden overflow is a scroll container, and a focus inside a row
+    still sliding in once scrolled it sideways for good. A multi-buy ("3 för 10") counts only where the
     week reaches it, or where the whole bundle costs less than the packs needed (`src/lib/offers/multibuy.ts`,
     `purchase` in `src/lib/plan/shopping.ts`); the row says which. When every row is in the cart or at home,
     "Allt klart!" (a check that draws itself) links on to the next view.
@@ -164,10 +172,16 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   one sentence, and how the step moves on: "Nästa", a view opened (`until`), or something the visitor did
   (`on`), which the component sends with `tourEvent()` (a `CustomEvent("matladan:tour")`). The rules (which
   step shows where, skip, restart) are pure functions in `src/lib/tour/progress.ts`, unit tested.
+- On Handla the tour teaches "Hemma", then "I korgen" (the buttons and the swipe; doing either moves it on),
+  then the multi-buy, then waits on "Markera alla varor, hemma eller i korgen, så är du klar." by "N av M
+  klara" until the list is done. That step catches up (`catchUp`): the list sends `all-done` whenever it is
+  done and the tour moves on, so a list done before the step showed skips straight past it. Then "Se vad det
+  kostade", the klart view's "Laga mat", and Laga's step.
 - `useTour.ts` keeps the progress in localStorage: the main tour's step, `done` or `skipped` under
   `matladan:tour:v1`, and Handla's and Laga's first-visit intros under `matladan:tour:intros:v1`. It carries
-  across views and visits. Handla's three steps and Laga's one also show the first time those views open,
-  even when the tour was skipped; the main tour leaves out an intro's steps the visitor has seen.
+  across views and visits. Handla's four steps (ending when the list is done) and Laga's one also show the
+  first time those views open, even when the tour was skipped; the main tour leaves out an intro's steps the
+  visitor has seen.
 - `Tour.tsx` draws it: a tomato ring around the real element, a light `--tint` over the rest (never black),
   and a bubble of thick cream glass beside it with the sentence, "Nästa" where the step needs it ("Klar" on
   the last) and "Hoppa över guiden". Ring and bubble are manual popovers in the top layer; while the drawer

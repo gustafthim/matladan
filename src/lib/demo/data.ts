@@ -24,6 +24,9 @@ export interface DemoPrice {
   price: number;
   offer_price?: number;
   offer_label?: string;
+  /** A "2 för …" offer: the price of one when buying `multi_count`. */
+  multi_count?: number;
+  multi_price?: number;
   /** Days left of the offer, counted from the day the data is loaded. */
   offer_days_left?: number;
 }

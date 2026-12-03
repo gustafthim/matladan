@@ -19,6 +19,18 @@ describe("offerFacts", () => {
     expect(offerFacts(offer({ offer_valid_until: "2026-12-06T23:30:00Z" })).until).toBe("7 dec.");
   });
 
+  it("shows a multi-buy as the chain's text with the usual price per item, never as one item's price", () => {
+    const facts = offerFacts(offer({ price: 13.9, offer_price: 10, offer_label: "2 för 10" }));
+
+    expect(facts.price).toBe("2 för 10 kr");
+    expect(normalizeSpaces(facts.usualPrice)).toBe("13,90 kr/st");
+    expect(facts.label).toBeNull();
+  });
+
+  it("keeps the chain's text beside a plain offer price", () => {
+    expect(offerFacts(offer({ offer_label: "Veckans pris" })).label).toBe("Veckans pris");
+  });
+
   it("leaves out what Primat doesn't know", () => {
     const facts = offerFacts(offer({ price: null, offer_price: 15, offer_valid_until: null }));
 

@@ -7,7 +7,17 @@ export interface OfferRow {
   brand: string | null;
   category: string | null;
   price: number | null;
+  /** For a multi-buy it is unclear whether this is one item's price or the bundle's: `multiBuy` reads the offer. */
   offer_price: number | null;
+  /** The chain's own text: "Veckans pris", "3 för 10", "2 för 105,80", "3 för 2". */
   offer_label: string | null;
   offer_valid_until: string | null;
+  /**
+   * A multi-buy's count and price, when Primat has them. By Primat's docs the price is per item when buying the
+   * count (7 with 5 is "5 för 35"); PriceRow doesn't document them, so they are only a fallback to the label.
+   */
+  multi_count?: number | null;
+  multi_price?: number | null;
+  /** The members' price. Not used yet. */
+  member_price?: number | null;
 }

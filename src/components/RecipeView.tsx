@@ -312,7 +312,7 @@ function Ingredient({
 
 /** The proof of the discount: the product on offer, as Primat lists it for the store, and where to see it. */
 function Offer({ offer }: { offer: OfferRow }) {
-  const { price, usualPrice, until } = offerFacts(offer);
+  const { price, usualPrice, label, until } = offerFacts(offer);
   const link = offerLink(offer);
   return (
     <li className={styles.offer}>
@@ -323,9 +323,7 @@ function Offer({ offer }: { offer: OfferRow }) {
       <span>
         <span className={styles.tag}>På rea</span> {price}
         {usualPrice && <span className={styles.muted}> ord. {usualPrice}</span>}
-        {offer.offer_label && (
-          <span className={styles.muted}> · {offer.offer_label}</span>
-        )}
+        {label && <span className={styles.muted}> · {label}</span>}
       </span>
       {until && <span className={styles.muted}>t.o.m. {until}</span>}
       {link && (

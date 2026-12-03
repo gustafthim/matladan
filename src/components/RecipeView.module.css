@@ -1,32 +1,11 @@
 .recipe {
-  width: min(960px, 100%);
   display: grid;
   gap: 14px;
 }
 
-.status {
-  width: min(760px, 100%);
-  display: grid;
-  gap: 12px;
-  justify-items: start;
-  font-size: 1.1rem;
-}
-
-.back {
-  justify-self: start;
-  font-size: 1.05rem;
-  text-decoration: none;
-}
-
-.back:hover,
-.back:focus-visible {
-  text-decoration: underline;
-  outline: none;
-}
-
 .title {
-  font-size: clamp(2.2rem, 5.5vw, 4rem);
-  line-height: 0.95;
+  font-size: clamp(2rem, 6vw, 2.8rem);
+  line-height: 1;
   font-weight: 600;
   letter-spacing: var(--tracking-display);
 }
@@ -53,18 +32,12 @@
   border-radius: var(--radius);
 }
 
+/* The ingredients, then the steps: one column, as the drawer is too narrow for two. */
 .columns {
   margin-top: 8px;
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
-  align-items: start;
-}
-
-@media (max-width: 720px) {
-  .columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .card {
@@ -259,19 +232,19 @@
   outline-offset: 2px;
 }
 
-.button {
-  padding: 12px 18px;
-  font: inherit;
-  font-size: 1.15rem;
-  letter-spacing: inherit;
-  color: var(--ink);
-  background: var(--yellow);
-  border: none;
+/* Where the offer is from: the chain's own page for the product, a finger-sized link under the offer. */
+.source {
+  position: relative;
+  justify-self: start;
+  /* Inline, not flex: a flex box would drop the space between "Visa" and the hidden product name. */
+  display: inline-block;
+  padding: 8px 0;
+  font-weight: 500;
+  text-underline-offset: 3px;
   border-radius: var(--radius);
-  cursor: pointer;
 }
 
-.button:focus-visible {
+.source:focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 2px;
 }

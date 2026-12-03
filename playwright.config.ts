@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const port = 4173;
+const port = Number(process.env.E2E_PORT ?? 4173);
 const baseURL = `http://localhost:${port}/matladan/`;
 
 /** Runs against the static export in out/ — run `npm run build` first (`npm run test:e2e` does). */

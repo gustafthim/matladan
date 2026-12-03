@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useMemo, useRef, useState, type Ref } from "react";
 import type { Recipe } from "@/lib/recipes/client";
 import { recipeEmoji } from "@/lib/recipes/emoji";
 import { availableFilters, filterRecipes, type Filter } from "@/lib/recipes/filter";
@@ -9,10 +10,12 @@ import { kronor } from "@/lib/recipes/price";
 import { availableSorts, DEFAULT_SORT, sortRecipes, type Sort, type SortId } from "@/lib/recipes/sort";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { storeKey } from "@/lib/stores/types";
-import { recipeHref } from "@/lib/recipes/href";
+import { RECIPE_PARAM, recipeHref } from "@/lib/recipes/href";
 import { useStuck } from "@/lib/useStuck";
 import { useWeek, type WeekState } from "@/lib/useWeek";
+import type { Week } from "@/lib/week";
 import { FilterMenu } from "./FilterMenu";
+import { RecipeDrawer } from "./RecipeDrawer";
 import styles from "./WeeklyLunchboxes.module.css";
 
 /** Recipes shown at first, and added by each "Visa fler". */
@@ -32,7 +35,7 @@ function LunchboxIdeas({ store, onChangeStore }: WeeklyLunchboxesProps) {
   const { state, retry } = useWeek(store);
 
   return (
-    <section className={styles.section} aria-labelledby="lunchboxes-title" aria-busy={state.status === "loading"}>
+    <section className={styles.section} aria-labelledby="lunchboxes-title">
       <h1 id="lunchboxes-title" className={styles.title}>
         Veckans matlådor
       </h1>
@@ -42,19 +45,13 @@ function LunchboxIdeas({ store, onChangeStore }: WeeklyLunchboxesProps) {
           Byt butik
         </button>
       </div>
-      <WeekBody state={state} onRetry={retry} />
+      <WeekBody store={store} state={state} onRetry={retry} />
     </section>
   );
 }
 
-function WeekBody({ state, onRetry }: { state: WeekState; onRetry: () => void }) {
-  if (state.status === "loading") {
-    return (
-      <p className={styles.status} role="status">
-        Letar recept bland veckans erbjudanden…
-      </p>
-    );
-  }
+function WeekBody({ store, state, onRetry }: { store: SelectedStore; state: WeekState; onRetry: () => void }) {
+  if (state.status === "loading") return <WeekSkeleton />;
 
   if (state.status === "error") {
     return (
@@ -75,11 +72,79 @@ function WeekBody({ state, onRetry }: { state: WeekState; onRetry: () => void })
     );
   }
 
-  return <RecipeBrowser recipes={state.week.recipes} />;
+  return <RecipeBrowser store={store} week={state.week} />;
+}
+
+/** Bones of a skeleton, shaped like the toolbar and the cards, while the week loads. */
+const SKELETON_TITLES = ["72%", "58%", "80%", "64%", "52%", "76%"];
+
+/**
+ * The list's shape while the week loads: the toolbar and rows like the real cards, with a shimmer that stops
+ * under reduced motion. A week this page load already has shows at once, without it.
+ */
+function WeekSkeleton() {
+  return (
+    <>
+      <p className={styles.visuallyHidden} role="status">
+        Laddar veckans matlådor
+      </p>
+      <div className={styles.skeletonTools} aria-hidden="true">
+        <span className={styles.skeletonControl} />
+        <span className={styles.skeletonControls}>
+          <span className={styles.skeletonControl} />
+          <span className={styles.skeletonControl} />
+        </span>
+      </div>
+      <ol className={styles.list} aria-label="Matlådeidéer" aria-busy="true">
+        {SKELETON_TITLES.map((width) => (
+          <li key={width} className={styles.card} aria-hidden="true" data-skeleton="">
+            <span className={`${styles.thumb} ${styles.bone}`} />
+            <span className={styles.cardBody}>
+              <span className={`${styles.bone} ${styles.boneTitle}`} style={{ width }} />
+              <span className={`${styles.bone} ${styles.boneFacts}`} />
+            </span>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
+/**
+ * The week's recipes and the drawer that opens one. The recipe in the address (`?recept=`) is open, so
+ * a recipe's link can be shared and reloaded, and Back closes the drawer. Closing it goes back the step a
+ * card opened, or drops the parameter when the page was opened with it.
+ */
+function RecipeBrowser({ store, week }: { store: SelectedStore; week: Week }) {
+  const open = useSearchParams().get(RECIPE_PARAM);
+  const router = useRouter();
+  const openedHere = useRef(false);
+  const listRef = useRef<HTMLOListElement>(null);
+
+  const closed = (id: string, byVisitor: boolean) => {
+    if (byVisitor && openedHere.current) router.back();
+    else if (byVisitor) router.replace("/matlador/", { scroll: false });
+    openedHere.current = false;
+    listRef.current?.querySelector<HTMLElement>(`[data-recipe-id="${CSS.escape(id)}"]`)?.focus();
+  };
+
+  return (
+    <>
+      <RecipeList recipes={week.recipes} listRef={listRef} onOpen={() => (openedHere.current = true)} />
+      <RecipeDrawer store={store} week={week} id={open} onClosed={closed} />
+    </>
+  );
+}
+
+interface RecipeListProps {
+  recipes: Recipe[];
+  listRef: Ref<HTMLOListElement>;
+  /** A card opened its recipe, in this page. */
+  onOpen: () => void;
 }
 
 /** Search, a filter menu and a sort order over the week's recipes, shown PAGE_SIZE at a time. */
-function RecipeBrowser({ recipes }: { recipes: Recipe[] }) {
+function RecipeList({ recipes, listRef, onOpen }: RecipeListProps) {
   const [search, setSearch] = useState("");
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [sort, setSort] = useState<SortId>(DEFAULT_SORT.id);
@@ -148,9 +213,9 @@ function RecipeBrowser({ recipes }: { recipes: Recipe[] }) {
       {visible.length === 0 ? (
         <p className={styles.status}>Inga matlådor matchar.</p>
       ) : (
-        <ol className={styles.list} aria-label="Matlådeidéer">
+        <ol ref={listRef} className={styles.list} aria-label="Matlådeidéer">
           {visible.slice(0, shown).map((recipe) => (
-            <RecipeCard key={recipe.id} recipe={recipe} />
+            <RecipeCard key={recipe.id} recipe={recipe} onOpen={onOpen} />
           ))}
         </ol>
       )}
@@ -204,8 +269,11 @@ function ActiveFilters({ filters, onRemove }: { filters: Filter[]; onRemove: (id
   );
 }
 
-/** One recipe: an emoji, the title and one line of facts. The rest is one tap away, in the recipe view. */
-function RecipeCard({ recipe }: { recipe: Recipe }) {
+/**
+ * One recipe: an emoji, the title and one line of facts. The rest is one tap away, in the drawer, which opens
+ * over the list where it stands: no slide, no scroll to the top.
+ */
+function RecipeCard({ recipe, onOpen }: { recipe: Recipe; onOpen: () => void }) {
   const facts = [
     recipe.cost && `${kronor(recipe.cost.perServing)}/matlåda`,
     recipe.minutes.total && `${recipe.minutes.total} min`,
@@ -220,7 +288,13 @@ function RecipeCard({ recipe }: { recipe: Recipe }) {
         {recipeEmoji(recipe)}
       </span>
       <div className={styles.cardBody}>
-        <Link className={styles.cardTitle} href={recipeHref(recipe.id)} transitionTypes={["nav-forward"]}>
+        <Link
+          className={styles.cardTitle}
+          href={recipeHref(recipe.id)}
+          scroll={false}
+          onNavigate={onOpen}
+          data-recipe-id={recipe.id}
+        >
           {recipe.title}
         </Link>
         {(facts || onSale > 0) && (

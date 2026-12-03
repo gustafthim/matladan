@@ -20,7 +20,7 @@ const weeks = new Map<string, Promise<Week>>();
 const loaded = new Map<string, Week>();
 
 /**
- * The store's week, loaded once per page load and shared by the list and the recipe view, so opening a
+ * The store's week, loaded once per page load and shared by the list and the recipe drawer, so opening a
  * recipe costs no request. In demo mode it comes from the made-up demo data instead of the APIs.
  * A failed load is forgotten, so trying again asks again.
  */

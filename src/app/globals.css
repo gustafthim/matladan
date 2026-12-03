@@ -86,6 +86,11 @@ a {
   color: inherit;
 }
 
+/* The page under a modal (the recipe drawer) stays put; the gutter is kept, so nothing shifts sideways. */
+html:has(dialog:modal) {
+  overflow: hidden;
+}
+
 /* View transitions (ViewSlide): the old view slides out and fades, the new one follows in from the
    other side. The sky, header and footer are outside it and stay put, as if flying over the sky. */
 ::view-transition-old(.nav-forward),

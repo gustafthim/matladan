@@ -36,25 +36,37 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
 
 ### Views and transitions
 
-- Five views:
-  - `/`: the landing, with only the store search.
-  - `/matlador/`: Veckans matlådor, with search, a filter menu, a sort order and the recipe list.
-  - `/matlador/recept/?id=…`: one recipe, with its facts, a portion stepper ("− 14 matlådor +") that scales
-    every amount (`src/lib/recipes/quantity.ts`), "Lägg i varukorgen", the ingredients, the steps and a link
-    to the original.
-  - `/matlador/vecka/`: the week, with its cost and savings, a calendar with lunch and dinner each day, the
-    basket's recipes and their counts, and the products several recipes share.
+- Four views:
+  - `/`: the landing, with only the store search and the big wordmark as its `h1` (no header wordmark there).
+  - `/matlador/`: Veckans matlådor, with search, a filter menu, a sort order and the recipe list. While the
+    week loads it shows a skeleton of the list (`aria-busy`, a hidden "Laddar veckans matlådor" status, a
+    shimmer that stops under reduced motion); a week the page load already has shows at once.
+  - `/matlador/vecka/`: the week, with its cost and savings, a calendar, the basket's recipes and their
+    counts, and the products several recipes share. The calendar is a week view: Monday to Sunday side by
+    side with this week's dates, today marked, and lunch above dinner. Each cell shows the lunchbox's emoji
+    and name under an invisible native select, so a phone opens its own picker. On a phone the week scrolls
+    sideways and opens on today.
   - `/matlador/handla/`: the shopping list, with a checkbox per pack count and product, grouped by store
     category.
 
   Picking a store remembers it and opens `/matlador/`. Without a remembered store, every `/matlador/` view
   sends the visitor to `/`.
+- A recipe opens in a drawer over the list (`RecipeDrawer.tsx`, a native modal `<dialog>`): a side panel on
+  the right on a wide screen, with the list moving left beside it, and a full-height sheet from the bottom on
+  a phone. It shows `RecipeDetails` (`RecipeView.tsx`): the facts, a portion stepper ("− 14 matlådor +") that
+  scales every amount (`src/lib/recipes/quantity.ts`), "Lägg i varukorgen", the ingredients, the steps and a
+  link to the original. The address is `/matlador/?recept=…` (`recipeHref`), so reload, shared links and
+  Back/Forward work; Escape, ✕ or a tap outside close it, and focus goes back to the recipe's row. The old
+  address `/matlador/recept/?id=…` replaces itself with the new one.
+- Links that open a new tab use `ExternalLink.tsx`: `target="_blank" rel="noopener noreferrer"`, a new-tab
+  icon and "(öppnas i ny flik)" in the name. An offer links to the product search of its chain's own site
+  (`src/lib/offers/link.ts`), since Primat's rows have no URL.
 - The ingredient list is made to cook from: the amount, the food and a small "Rea" tag. A line with an offer
   or a product behind it is a `<details>`. Opening it shows the pack to look for (name, brand), its price,
   the offer's last day and what the line costs (progressive disclosure). Keep the closed list that plain.
 - The basket button (`BasketButton.tsx`) is a round yellow button in the bottom right corner, over
-  `/matlador/` and the recipe view, with how many lunchboxes the basket holds. Views it floats over leave
-  room at the bottom (`plan.spec.ts` checks that it never covers content).
+  `/matlador/`, with how many lunchboxes the basket holds. Views it floats over leave room at the bottom, and
+  the recipe drawer is in the top layer above it (`plan.spec.ts` checks that it never covers content).
 - The plan (basket, calendar, ticks) lives in `localStorage` per store and per mode (`src/lib/plan/`). In demo
   mode every product has a price, so the week's cost is exact. With real data only the offers have one, so
   the totals are the offers' and are marked "≈".
@@ -105,7 +117,7 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
 - No recipe images: they belong to their publishers. Link to the recipe instead. A card shows an emoji for
   the dish's main ingredient (`src/lib/recipes/emoji.ts`), drawn by the visitor's own system.
 - Recipe cards stay minimal: the emoji, the title and one line of facts (price, time, "N på rea"). The whole
-  card is the link, and it gives under the finger at once. Everything else belongs in the recipe view.
+  card is the link, and it gives under the finger at once. Everything else belongs in the recipe drawer.
 
 ## Working in this repo
 

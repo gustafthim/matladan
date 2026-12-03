@@ -68,6 +68,49 @@ export function isArmed(offset: number, width: number): boolean {
   return width > 0 && offset >= width * COMMIT_SHARE;
 }
 
+/** The way a row is swiped: "right" moves it to the right, showing the action at its left edge. */
+export type Side = "right" | "left";
+
+/** Which ways a row can be swiped. */
+export type Sides = Partial<Record<Side, unknown>>;
+
+/** +1 to the right, -1 to the left. */
+export function signOf(side: Side): 1 | -1 {
+  return side === "right" ? 1 : -1;
+}
+
+/** The way an offset points, or null at rest. */
+export function sideOf(offset: number): Side | null {
+  return offset > 0 ? "right" : offset < 0 ? "left" : null;
+}
+
+/** The way the swipe commits at release, if any: the way it was pulled, when the row has an action there. */
+export function commitSide(offset: number, velocity: number, width: number, sides: Sides): Side | null {
+  const side = sideOf(offset);
+  if (!side || !sides[side]) return null;
+  const sign = signOf(side);
+  return shouldCommit(offset * sign, velocity * sign, width) ? side : null;
+}
+
+/** Whether the row is pulled past the threshold toward an action it has. */
+export function armedSide(offset: number, width: number, sides: Sides): Side | null {
+  const side = sideOf(offset);
+  return side && sides[side] && isArmed(Math.abs(offset), width) ? side : null;
+}
+
+/**
+ * Where the row sits for a finger `offset` from where it was grabbed: 1:1 toward an action, resisting a way
+ * it has none, and past its own edge.
+ */
+export function follow(offset: number, width: number, sides: Sides): number {
+  const side = sideOf(offset);
+  if (!side) return 0;
+  if (!sides[side]) return rubberband(offset, width);
+  const sign = signOf(side);
+  const toward = offset * sign;
+  return toward > width ? sign * (width + rubberband(toward - width, width)) : offset;
+}
+
 /** Past a boundary the row follows less and less: it resists instead of stopping hard. */
 export function rubberband(overshoot: number, dimension: number, constant = 0.55): number {
   if (dimension <= 0) return 0;

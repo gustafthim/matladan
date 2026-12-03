@@ -2,6 +2,7 @@
   display: grid;
   align-content: start;
   justify-items: center;
-  /* Room at the bottom for the floating basket button, so it never covers the last row. */
-  padding: 40px 0 112px;
+  /* Room at the bottom for the Ångra bar over the tab bar, so it never covers the last row. The tab bar's own
+     room is the page's (shell.module.css). */
+  padding: 40px 0 72px;
 }

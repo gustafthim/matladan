@@ -39,3 +39,8 @@
     padding: 20px;
   }
 }
+
+/* Under the tab bar: the footer and the view's last row stay clear of it, and of the home indicator. */
+body:has([data-tab-bar]) .page {
+  padding-bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + 20px);
+}

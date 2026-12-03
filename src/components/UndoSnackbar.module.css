@@ -1,9 +1,9 @@
-/* Floats over the bottom of the view, clear of the home indicator. The view leaves room for it below its
-   last row (page.module.css, .main). */
+/* Floats over the bottom of the view, above the tab bar and clear of the home indicator. The view leaves room
+   for it below its last row (page.module.css, .main). */
 .snackbar {
   position: fixed;
   left: 50%;
-  bottom: max(18px, calc(env(safe-area-inset-bottom) + 12px));
+  bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + 12px);
   z-index: 5;
   width: min(480px, calc(100% - 36px));
   min-height: 56px;

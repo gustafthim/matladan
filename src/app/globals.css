@@ -14,6 +14,8 @@
   --tracking-display: -0.045em;
   --tracking-title: -0.025em;
   --tracking: -0.01em;
+  /* The tab bar's row of tabs (TabBar.module.css), without the home indicator's room under it. */
+  --tab-bar-height: 64px;
 }
 
 * {

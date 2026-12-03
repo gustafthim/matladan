@@ -2,9 +2,12 @@ import { expect, test, type Locator, type Page, type Route } from "@playwright/t
 import { tab, transitionsDone } from "./helpers";
 
 // Runs against the mocked API (scripts/e2e.mjs builds with https://api.e2e.test) and the mock offers of
-// src/lib/offers/mock.ts, where a lime is "3 för 10". No request leaves the test.
+// src/lib/offers/mock.ts, where a lime is "3 för 10" and paprika is on offer. No request leaves the test.
 const RECIPES = "https://api.e2e.test/recipes**";
 
+const line = (text: string, onSale: string[] = []) => ({ text, group: null, note: null, optional: false, onSale });
+
+// Four rows on the shopping list: the lime and the paprika on offer, the onion and the coriander without.
 const salsa = {
   id: "salsa",
   title: "Limesalsa",
@@ -16,9 +19,9 @@ const salsa = {
   rating: null,
   categories: ["Lunch"],
   diets: [],
-  matchedIngredients: ["lime"],
-  missingIngredients: [],
-  ingredients: [{ text: "1 lime", group: null, note: null, optional: false, onSale: ["lime"] }],
+  matchedIngredients: ["lime", "paprika"],
+  missingIngredients: ["rödlök", "koriander"],
+  ingredients: [line("1 lime", ["lime"]), line("1 paprika", ["paprika"]), line("1 rödlök"), line("1 kruka koriander")],
   steps: [{ text: "Pressa limen.", group: null }],
   notes: [],
 };
@@ -32,6 +35,8 @@ test.beforeEach(async ({ page }) => {
 
 const bubble = (page: Page) => page.getByRole("dialog", { name: "Guide" });
 const ideas = (page: Page) => page.getByRole("list", { name: "Matlådeidéer" }).getByRole("listitem");
+const progress = (page: Page) => page.getByRole("status").filter({ hasText: /klara$/ });
+const firstRow = (page: Page) => page.locator('li[data-side="list"]').first();
 
 /** The bubble shows this step, whole and inside the screen. */
 async function expectStep(page: Page, text: string | RegExp) {
@@ -83,14 +88,40 @@ async function open(page: Page, label: string, heading: string) {
   await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
 }
 
-test("turen går från startsidan till Laga med riktiga tryck, ett steg i taget", async ({ page }) => {
+/** Presses a row's button: "Hemma" or "I korgen" on the first row still on the list. */
+async function press(page: Page, choice: "hemma" | "i korgen") {
+  await transitionsDone(page);
+  await firstRow(page).getByRole("button", { name: new RegExp(`: ${choice}$`) }).click();
+}
+
+/** Drags the first row on the list sideways with the mouse, as a finger would: right to the cart, left home. */
+async function swipe(page: Page, way: "right" | "left") {
+  const row = firstRow(page);
+  await row.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await transitionsDone(page);
+  await row.hover({ trial: true });
+  const box = (await row.boundingBox())!;
+  const y = box.y + 28;
+  const share = way === "right" ? 0.7 : -0.7;
+  const x = share > 0 ? box.x + 40 : box.x + box.width * 0.7;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let step = 1; step <= 10; step++) {
+    await page.mouse.move(x + (box.width * share * step) / 10, y);
+    await page.waitForTimeout(16);
+  }
+  await page.mouse.up();
+}
+
+test("turen går från startsidan till Laga med riktiga tryck, och varje vara markeras på vägen", async ({ page }) => {
+  test.slow();
   await page.goto("./");
   await expectStep(page, "Sök på din butik.");
   // A step that waits for the visitor has no "Nästa": doing it is the way on.
   await expect(bubble(page).getByRole("button", { name: "Nästa" })).toHaveCount(0);
   await chooseStore(page);
 
-  await expectStep(page, "Det här är veckans matlådor från dina erbjudanden. Tryck på en.");
+  await expectStep(page, "Tryck på en av veckans matlådor, gjorda av dina erbjudanden.");
   await openRecipe(page);
 
   await expectStep(page, "Välj hur många matlådor.");
@@ -103,7 +134,7 @@ test("turen går från startsidan till Laga med riktiga tryck, ett steg i taget"
   await expectStep(page, "Lägg i varukorgen.");
   await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
 
-  await expectStep(page, "Här är veckan. Tryck för att se den.");
+  await expectStep(page, "Tryck här och se veckan.");
   await page.getByRole("link", { name: "Visa veckan" }).click();
   await expect(page.getByRole("heading", { name: "Veckan", exact: true })).toBeVisible();
 
@@ -113,15 +144,33 @@ test("turen går från startsidan till Laga med riktiga tryck, ett steg i taget"
   await expectStep(page, "Tryck Handla när du ska handla.");
   await open(page, "Handla", "Handla");
 
-  await expectStep(page, "svep åt vänster på det du redan har hemma");
-  await next(page);
-  await expectStep(page, "I butiken: svep åt höger när varan ligger i korgen.");
-  await next(page);
-  await expectStep(page, "Gäller ett erbjudande flera, till exempel 3 för 10, står det på raden.");
+  // Handla: each way to mark a row, by its button or by a swipe, moves the tour on.
+  await expectStep(page, "Tryck Hemma, eller svep åt vänster, på det du redan har hemma.");
+  await press(page, "hemma");
+  await expectStep(page, "Tryck I korgen, eller svep åt höger, när varan ligger i korgen.");
+  await swipe(page, "right");
+  await expectStep(page, "Erbjudanden som 3 för 10 står på raden, men kolla priset på hyllan.");
   await next(page);
 
-  await expectStep(page, "Tryck Laga när du ska laga mat.");
-  await open(page, "Laga", "Laga");
+  // Then every row must be marked: the step stays until the list is done.
+  await expectStep(page, "Markera alla varor, hemma eller i korgen, så är du klar.");
+  await expect(bubble(page).getByRole("button", { name: /^(Nästa|Klar)$/ })).toHaveCount(0);
+  await expect(progress(page)).toHaveText("2 av 4 klara");
+  await press(page, "i korgen");
+  await expectStep(page, "Markera alla varor");
+  await swipe(page, "left");
+  await expect(progress(page)).toHaveText("4 av 4 klara");
+  await expect(page.getByRole("heading", { name: "Allt klart!" })).toBeVisible();
+
+  await expectStep(page, "Tryck här och se vad veckan kostade.");
+  await transitionsDone(page);
+  await page.getByRole("link", { name: "Se vad det kostade" }).click();
+  await expect(page.getByRole("heading", { name: "Vad det kostade" })).toBeVisible();
+
+  await expectStep(page, "Tryck Laga mat när du ska laga matlådorna.");
+  await transitionsDone(page);
+  await page.getByRole("link", { name: "Laga mat" }).click();
+  await expect(page.getByRole("heading", { name: "Laga", exact: true })).toBeVisible();
 
   await expectStep(page, "Hemma hittar du recepten här.");
   await expect(bubble(page).getByRole("button", { name: "Klar" })).toBeVisible();
@@ -140,6 +189,26 @@ test("turen går från startsidan till Laga med riktiga tryck, ett steg i taget"
     await transitionsDone(page);
     await expect(bubble(page)).toHaveCount(0);
   }
+});
+
+test("en lista som blir klar redan under Hemma-steget går vidare till vad det kostade", async ({ page }) => {
+  await page.goto("./");
+  await bubble(page).getByRole("button", { name: "Hoppa över guiden" }).click();
+  await chooseStore(page);
+  await addSalsa(page);
+  // The tour where "Tryck Handla" waits, as a visitor who has taken it this far.
+  await page.evaluate(() => {
+    localStorage.setItem("matladan:tour:v1", "shop");
+    localStorage.setItem("matladan:tour:intros:v1", "{}");
+  });
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
+  await open(page, "Handla", "Handla");
+
+  await expectStep(page, "Tryck Hemma");
+  for (let left = 4; left > 0; left--) await press(page, "i korgen");
+  await expect(progress(page)).toHaveText("4 av 4 klara");
+  await expectStep(page, "Tryck här och se vad veckan kostade.");
 });
 
 test("Hoppa över stänger turen för gott, och Visa guiden startar den igen", async ({ page }) => {
@@ -196,14 +265,17 @@ test("Handlas steg visas första gången Handla öppnas, också när turen hoppa
   await expect(bubble(page)).toHaveCount(0);
 
   await open(page, "Handla", "Handla");
-  await expectStep(page, "svep åt vänster på det du redan har hemma");
+  await expectStep(page, "Tryck Hemma, eller svep åt vänster");
   await next(page);
-  await expectStep(page, "I butiken: svep åt höger när varan ligger i korgen.");
+  await expectStep(page, "Tryck I korgen, eller svep åt höger");
   // Doing it is a way on too: the row goes in the cart.
-  await page.getByRole("checkbox", { name: /Lime/ }).check();
-  await expectStep(page, "Kolla priset på hyllan.");
-  await expect(bubble(page).getByRole("button", { name: "Klar" })).toBeVisible();
+  await page.getByRole("button", { name: /^Lime.*: i korgen$/ }).click();
+  await expectStep(page, "kolla priset på hyllan.");
   await next(page);
+  // The intro ends with the list: when every row is marked, it is done.
+  await expectStep(page, "Markera alla varor, hemma eller i korgen, så är du klar.");
+  for (let left = 3; left > 0; left--) await press(page, "hemma");
+  await expect(page.getByRole("heading", { name: "Allt klart!" })).toBeVisible();
   await expect(bubble(page)).toHaveCount(0);
 
   await page.reload();

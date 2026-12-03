@@ -120,17 +120,37 @@ export function arrive(progress: Progress, view: View): Progress {
 
 /**
  * The tour after the visitor did something: the main tour's step when it waits for it (or goes back on it),
- * otherwise an intro's step that waits for it.
+ * otherwise an intro's step that waits for it. A later step of the same view that catches up is done by it too,
+ * with the steps before it.
  */
 export function receive(progress: Progress, event: TourEvent): Progress {
   const { main, intros } = progress;
   if (!isOver(main)) {
     const step = stepById(main);
-    if (step?.on === event) return advanceMain(progress);
+    const done = step && completedBy(step, event, STEPS);
+    if (done) return advanceMain({ ...progress, main: done.id });
     if (step?.back?.on === event) return { ...progress, main: step.back.to };
   }
-  const intro = INTROS.find((candidate) => introStep(candidate, intros)?.on === event);
-  return intro ? advanceIntro(progress, intro) : progress;
+  for (const intro of INTROS) {
+    const step = introStep(intro, intros);
+    const done = step && completedBy(step, event, introSteps(intro));
+    if (done) return advanceIntro({ ...progress, intros: { ...intros, [intro]: done.id } }, intro);
+  }
+  return progress;
+}
+
+/**
+ * The step the event completes while a track is at `step`: the step itself when it waits for it, or a later
+ * step of the same view that catches up ("Markera alla varor" done while the tour still shows "Hemma").
+ */
+function completedBy(step: Step, event: TourEvent, track: readonly Step[]): Step | null {
+  if (step.on === event) return step;
+  const later = track.slice(track.findIndex((candidate) => candidate.id === step.id) + 1);
+  for (const candidate of later) {
+    if (candidate.view !== step.view) return null;
+    if (candidate.on === event && candidate.catchUp) return candidate;
+  }
+  return null;
 }
 
 /** "Visa guiden": the whole tour from its first step, the intros with it. */

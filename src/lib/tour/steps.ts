@@ -5,7 +5,7 @@ export type View = "start" | "matlador" | "vecka" | "handla" | "laga" | "klart";
 export type Intro = "handla" | "laga";
 
 /** What a component tells the tour the visitor just did (`tourEvent`). */
-export type TourEvent = "recipe-opened" | "recipe-closed" | "added" | "home" | "cart";
+export type TourEvent = "recipe-opened" | "recipe-closed" | "added" | "home" | "cart" | "all-done";
 
 export type StepId =
   | "store"
@@ -18,7 +18,9 @@ export type StepId =
   | "home"
   | "cart"
   | "multibuy"
-  | "cook-tab"
+  | "all"
+  | "cost"
+  | "cook-link"
   | "cook";
 
 export interface Step {
@@ -33,6 +35,11 @@ export interface Step {
   next?: boolean;
   /** Doing this completes the step. */
   on?: TourEvent;
+  /**
+   * Doing this on an earlier step of the same view completes those steps too: a list marked done while the tour
+   * still teaches "Hemma" needs no more about it.
+   */
+  catchUp?: boolean;
   /** Opening this view completes the step. */
   until?: View;
   /** Doing this takes the tour back to an earlier step: the drawer closed before the recipe was added. */
@@ -60,7 +67,7 @@ export const STEPS: readonly Step[] = [
     id: "lunchboxes",
     view: "matlador",
     targets: ["recipe"],
-    text: "Det här är veckans matlådor från dina erbjudanden. Tryck på en.",
+    text: "Tryck på en av veckans matlådor, gjorda av dina erbjudanden.",
     on: "recipe-opened",
   },
   {
@@ -84,7 +91,7 @@ export const STEPS: readonly Step[] = [
     view: "matlador",
     // "Visa veckan" in the drawer, or the tab once the drawer is closed.
     targets: ["week-link", "tab-veckan"],
-    text: "Här är veckan. Tryck för att se den.",
+    text: "Tryck här och se veckan.",
     until: "vecka",
   },
   {
@@ -105,7 +112,7 @@ export const STEPS: readonly Step[] = [
     id: "home",
     view: "handla",
     targets: ["row"],
-    text: "Innan du går: svep åt vänster på det du redan har hemma, eller tryck på pilen och Hemma.",
+    text: "Tryck Hemma, eller svep åt vänster, på det du redan har hemma.",
     next: true,
     on: "home",
     peek: "left",
@@ -115,7 +122,7 @@ export const STEPS: readonly Step[] = [
     id: "cart",
     view: "handla",
     targets: ["row"],
-    text: "I butiken: svep åt höger när varan ligger i korgen.",
+    text: "Tryck I korgen, eller svep åt höger, när varan ligger i korgen.",
     next: true,
     on: "cart",
     peek: "right",
@@ -126,16 +133,33 @@ export const STEPS: readonly Step[] = [
     view: "handla",
     // A row with a multi-buy, or the total with its price warning when the week has none.
     targets: ["multibuy", "prices"],
-    text: "Gäller ett erbjudande flera, till exempel 3 för 10, står det på raden. Kolla priset på hyllan.",
+    text: "Erbjudanden som 3 för 10 står på raden, men kolla priset på hyllan.",
     next: true,
     intro: "handla",
   },
   {
-    id: "cook-tab",
+    id: "all",
     view: "handla",
-    targets: ["tab-laga"],
-    text: "Tryck Laga när du ska laga mat.",
-    next: true,
+    // "3 av 10 klara": what is left to mark.
+    targets: ["progress"],
+    text: "Markera alla varor, hemma eller i korgen, så är du klar.",
+    on: "all-done",
+    catchUp: true,
+    side: "above",
+    intro: "handla",
+  },
+  {
+    id: "cost",
+    view: "handla",
+    targets: ["cost"],
+    text: "Tryck här och se vad veckan kostade.",
+    until: "klart",
+  },
+  {
+    id: "cook-link",
+    view: "klart",
+    targets: ["cook-link"],
+    text: "Tryck Laga mat när du ska laga matlådorna.",
     until: "laga",
   },
   {

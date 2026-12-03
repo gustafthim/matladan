@@ -52,7 +52,7 @@ function Done({ store }: { store: SelectedStore }) {
           />
         ))}
       <div className={styles.actions}>
-        <Link className={styles.primary} href="/matlador/laga/" transitionTypes={["nav-forward"]}>
+        <Link className={styles.primary} href="/matlador/laga/" transitionTypes={["nav-forward"]} data-tour="cook-link">
           Laga mat
         </Link>
         <Link className={styles.secondary} href="/matlador/vecka/" transitionTypes={["nav-back"]}>

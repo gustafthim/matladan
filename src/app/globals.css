@@ -140,47 +140,70 @@ html:has(dialog:modal) {
   overflow: hidden;
 }
 
-/* View transitions (ViewSlide): the old view fades and drifts out, the new one settles in from the other side,
-   slowly and softly. The table, header and footer are outside it and stay put. */
-::view-transition-old(.nav-forward),
-::view-transition-old(.nav-back) {
-  animation:
-    220ms ease-in both fade reverse,
-    560ms var(--ease-calm) both slide reverse;
-}
-
-::view-transition-new(.nav-forward),
-::view-transition-new(.nav-back) {
-  animation:
-    380ms ease-out 160ms both fade,
-    560ms var(--ease-calm) both slide;
+/* View transitions (ViewSlide). The old view is gone before the new one shows, so two views never overlap: it
+   fades out fast, then the new one settles in, slowly and softly. A tab switch (`nav-tab`) is between peers, so
+   the new view only rises a little into place; a step deeper or back out (`nav-forward`, `nav-back`) drifts
+   out to one side and slides in from the other. The table, header and footer are outside it and stay put. */
+::view-transition-old(.nav-tab) {
+  animation: 140ms ease-out both fade-out;
 }
 
 ::view-transition-old(.nav-forward),
-::view-transition-new(.nav-back) {
-  --slide-offset: -48px;
-}
-
-::view-transition-new(.nav-forward),
 ::view-transition-old(.nav-back) {
-  --slide-offset: 48px;
+  animation:
+    140ms ease-out both fade-out,
+    140ms ease-in both slide-out;
 }
 
-@keyframes fade {
+::view-transition-new(.nav-tab),
+::view-transition-new(.nav-forward),
+::view-transition-new(.nav-back) {
+  animation:
+    300ms ease-out 120ms both fade-in,
+    500ms var(--ease-calm) 120ms both slide-in;
+}
+
+::view-transition-new(.nav-tab) {
+  --slide: 0 12px;
+}
+
+::view-transition-old(.nav-forward) {
+  --slide: -24px 0;
+}
+
+::view-transition-new(.nav-forward) {
+  --slide: 40px 0;
+}
+
+::view-transition-old(.nav-back) {
+  --slide: 24px 0;
+}
+
+::view-transition-new(.nav-back) {
+  --slide: -40px 0;
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-in {
   from {
     opacity: 0;
   }
+}
+
+@keyframes slide-out {
   to {
-    opacity: 1;
+    translate: var(--slide);
   }
 }
 
-@keyframes slide {
+@keyframes slide-in {
   from {
-    translate: var(--slide-offset) 0;
-  }
-  to {
-    translate: 0 0;
+    translate: var(--slide);
   }
 }
 
@@ -208,11 +231,11 @@ html:has(dialog:modal) {
 
 ::view-transition-old(tab-bar):only-child {
   display: block;
-  animation: 220ms ease-in both fade reverse;
+  animation: 140ms ease-out both fade-out;
 }
 
 ::view-transition-new(tab-bar):only-child {
-  animation: 380ms ease-out 160ms both fade;
+  animation: 300ms ease-out 120ms both fade-in;
 }
 
 /* Views swap without moving. */

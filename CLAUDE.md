@@ -121,8 +121,8 @@ the table).
   It is thick cream glass (solid cream under `prefers-reduced-transparency`) over the home indicator's room.
 - No back links ("← Veckan"): the tab bar is the way between views, and the browser's Back works as ever.
   The klart view ends with "Laga mat" (primary) and "Till veckan".
-  The tabs are a list in `TabBar.tsx`: a new view is one more entry, and a tab to the right navigates with
-  `nav-forward`, one to the left with `nav-back`. The views leave room for it at the bottom
+  The tabs are a list in `TabBar.tsx`: a new view is one more entry, and a tab navigates with `nav-tab`. The
+  views leave room for it at the bottom
   (`shell.module.css`, `--tab-bar-height`), and the recipe drawer is in the top layer above it
   (`tabs.spec.ts` checks that it never covers content).
 - The plan (basket, calendar, ticks) lives in `localStorage` per store and per mode (`src/lib/plan/`). It
@@ -136,10 +136,17 @@ the table).
   name. `scripts/flatten-segments.mjs` (part of `npm run build`) writes the dotted copies. Without them, a
   navigation in WebKit can stall on an empty page.
 - Every navigation between views animates: wrap each page's content in `ViewSlide` and navigate with
-  `transitionTypes: ["nav-forward"]` (deeper) or `["nav-back"]` (back out). The header, footer
-  and table live in the layout and stay put. The CSS is in `globals.css`: calm, not bouncy (the old view
-  fades in 220ms, the new one fades in 380ms after 160ms, both slide 48px over 560ms on `--ease-calm`). It
-  turns off under reduced motion, as does the table's fade between sharp and blurred.
+  `transitionTypes: ["nav-tab"]` (a tab), `["nav-forward"]` (deeper) or `["nav-back"]` (back out). The header,
+  footer and table live in the layout and stay put. The CSS is in `globals.css`: calm, not bouncy, and two
+  views never show at once. The old view fades out in 140ms (drifting 24px to the side on `nav-forward` and
+  `nav-back`); after 120ms the new one fades in over 300ms while it settles over 500ms on `--ease-calm`, rising
+  12px on a tab switch and sliding 40px in from the side on a step deeper or back. It turns off under reduced
+  motion, as does the table's fade between sharp and blurred.
+- The tab bar is its own layer in a transition (`view-transition-name: tab-bar`), above the views, still, and
+  without a cross-fade. Name layers in `globals.css`, never in a CSS module: CSS Modules hash the name, and the
+  rules for it stop matching (`src/app/transitions.test.ts`; `tabs.spec.ts` checks that a view comes in under
+  the bar). A layer's snapshot has no backdrop, so mid-transition the bar's glass shows what passes under it
+  unblurred, at its 6%.
 
 ### Minimalism
 

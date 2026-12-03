@@ -51,13 +51,14 @@ function Done({ store }: { store: SelectedStore }) {
             pantry={state.week.pantry}
           />
         ))}
-      <Link
-        className={styles.secondary}
-        href="/matlador/vecka/"
-        transitionTypes={["nav-back"]}
-      >
-        Till veckan
-      </Link>
+      <div className={styles.actions}>
+        <Link className={styles.primary} href="/matlador/laga/" transitionTypes={["nav-forward"]}>
+          Laga mat
+        </Link>
+        <Link className={styles.secondary} href="/matlador/vecka/" transitionTypes={["nav-back"]}>
+          Till veckan
+        </Link>
+      </div>
     </section>
   );
 }

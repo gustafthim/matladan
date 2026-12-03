@@ -458,8 +458,10 @@ function SwipeActions({ side }: { side: Side }) {
         data-icon={action.icon}
         aria-hidden="true"
       >
-        <ActionIcon icon={action.icon} />
-        {action.text}
+        <span className={styles.actionContent}>
+          <ActionIcon icon={action.icon} />
+          {action.text}
+        </span>
       </span>
     );
   });

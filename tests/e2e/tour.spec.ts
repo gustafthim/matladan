@@ -1,0 +1,219 @@
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import { tab, transitionsDone } from "./helpers";
+
+// Runs against the mocked API (scripts/e2e.mjs builds with https://api.e2e.test) and the mock offers of
+// src/lib/offers/mock.ts, where a lime is "3 för 10". No request leaves the test.
+const RECIPES = "https://api.e2e.test/recipes**";
+
+const salsa = {
+  id: "salsa",
+  title: "Limesalsa",
+  url: "https://example.test/recept/salsa",
+  source: "Exempelköket",
+  description: null,
+  servings: "4 portioner",
+  minutes: { prep: null, cook: null, total: 10 },
+  rating: null,
+  categories: ["Lunch"],
+  diets: [],
+  matchedIngredients: ["lime"],
+  missingIngredients: [],
+  ingredients: [{ text: "1 lime", group: null, note: null, optional: false, onSale: ["lime"] }],
+  steps: [{ text: "Pressa limen.", group: null }],
+  notes: [],
+};
+
+// These tests start like a first visit: without the "tour seen" the config seeds for every other test.
+test.use({ storageState: { cookies: [], origins: [] } });
+
+test.beforeEach(async ({ page }) => {
+  await page.route(RECIPES, (route: Route) => route.fulfill({ json: { recipes: [salsa] } }));
+});
+
+const bubble = (page: Page) => page.getByRole("dialog", { name: "Guide" });
+const ideas = (page: Page) => page.getByRole("list", { name: "Matlådeidéer" }).getByRole("listitem");
+
+/** The bubble shows this step, whole and inside the screen. */
+async function expectStep(page: Page, text: string | RegExp) {
+  await expect(bubble(page)).toContainText(text);
+  await transitionsDone(page);
+  await expectOnScreen(page, bubble(page));
+}
+
+async function expectOnScreen(page: Page, locator: Locator) {
+  const box = await locator.boundingBox();
+  const screen = page.viewportSize();
+  expect(box && screen).toBeTruthy();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(screen!.width);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(screen!.height);
+}
+
+async function next(page: Page) {
+  await bubble(page).getByRole("button", { name: /^(Nästa|Klar)$/ }).click();
+}
+
+async function chooseStore(page: Page) {
+  await page.getByLabel("Sök på butik, ort eller postnummer").fill("willys");
+  await page.getByRole("button", { name: /Willys Exempelcentrum/ }).click();
+  await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
+  await expect(ideas(page).first()).toBeVisible();
+  await transitionsDone(page);
+}
+
+async function openRecipe(page: Page) {
+  await transitionsDone(page);
+  await ideas(page).first().getByRole("link").click();
+  await expect(page.getByRole("dialog", { name: "Limesalsa" })).toBeVisible();
+}
+
+/** Puts the salsa in the basket without the tour, as a visitor who skipped it. */
+async function addSalsa(page: Page) {
+  await openRecipe(page);
+  await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
+  await transitionsDone(page);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Limesalsa" })).toBeHidden();
+}
+
+async function open(page: Page, label: string, heading: string) {
+  await transitionsDone(page);
+  await tab(page, label).click();
+  await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+}
+
+test("turen går från startsidan till Laga med riktiga tryck, ett steg i taget", async ({ page }) => {
+  await page.goto("./");
+  await expectStep(page, "Sök på din butik.");
+  // A step that waits for the visitor has no "Nästa": doing it is the way on.
+  await expect(bubble(page).getByRole("button", { name: "Nästa" })).toHaveCount(0);
+  await chooseStore(page);
+
+  await expectStep(page, "Det här är veckans matlådor från dina erbjudanden. Tryck på en.");
+  await openRecipe(page);
+
+  await expectStep(page, "Välj hur många matlådor.");
+  // The ring and the tint take no taps: the stepper under them works.
+  const stepper = page.getByRole("group", { name: "Antal matlådor" });
+  await stepper.getByRole("button", { name: "En matlåda till" }).click();
+  await expect(stepper).toContainText("5 matlådor");
+  await next(page);
+
+  await expectStep(page, "Lägg i varukorgen.");
+  await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
+
+  await expectStep(page, "Här är veckan. Tryck för att se den.");
+  await page.getByRole("link", { name: "Visa veckan" }).click();
+  await expect(page.getByRole("heading", { name: "Veckan", exact: true })).toBeVisible();
+
+  await expectStep(page, "Lägg matlådorna på dagar, eller tryck Fyll veckan.");
+  await next(page);
+
+  await expectStep(page, "Tryck Handla när du ska handla.");
+  await open(page, "Handla", "Handla");
+
+  await expectStep(page, "svep åt vänster på det du redan har hemma");
+  await next(page);
+  await expectStep(page, "I butiken: svep åt höger när varan ligger i korgen.");
+  await next(page);
+  await expectStep(page, "Gäller ett erbjudande flera, till exempel 3 för 10, står det på raden.");
+  await next(page);
+
+  await expectStep(page, "Tryck Laga när du ska laga mat.");
+  await open(page, "Laga", "Laga");
+
+  await expectStep(page, "Hemma hittar du recepten här.");
+  await expect(bubble(page).getByRole("button", { name: "Klar" })).toBeVisible();
+  await next(page);
+  await expect(bubble(page)).toHaveCount(0);
+
+  // Done for good: not after a reload, and not on any view.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Laga", exact: true })).toBeVisible();
+  for (const [label, heading] of [
+    ["Matlådor", "Veckans matlådor"],
+    ["Veckan", "Veckan"],
+    ["Handla", "Handla"],
+  ]) {
+    await open(page, label, heading);
+    await transitionsDone(page);
+    await expect(bubble(page)).toHaveCount(0);
+  }
+});
+
+test("Hoppa över stänger turen för gott, och Visa guiden startar den igen", async ({ page }) => {
+  await page.goto("./");
+  await expectStep(page, "Sök på din butik.");
+  await bubble(page).getByRole("button", { name: "Hoppa över guiden" }).click();
+  await expect(bubble(page)).toHaveCount(0);
+
+  await page.reload();
+  await chooseStore(page);
+  await expect(bubble(page)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Visa guiden" }).click();
+  await expect(page).toHaveURL(/\/matladan\/$/);
+  await expectStep(page, "Sök på din butik.");
+  // The bubble has the focus, and Escape ends the tour as "Hoppa över" does.
+  await expect(bubble(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(bubble(page)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "matlådan" })).toBeVisible();
+  await transitionsDone(page);
+  await expect(bubble(page)).toHaveCount(0);
+});
+
+test("bubblan ligger ovanför receptlådan, inom skärmen, och Escape där stänger bara turen", async ({ page }) => {
+  await page.goto("./");
+  await chooseStore(page);
+  await openRecipe(page);
+  await expectStep(page, "Välj hur många matlådor.");
+
+  // In the top layer above the modal drawer: the bubble is what is under its own middle, and it takes taps.
+  const onTop = await bubble(page).evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return element.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+  });
+  expect(onTop).toBe(true);
+  await next(page);
+  await expectStep(page, "Lägg i varukorgen.");
+
+  // Escape in the bubble skips the tour and leaves the drawer open.
+  await bubble(page).focus();
+  await page.keyboard.press("Escape");
+  await expect(bubble(page)).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Limesalsa" })).toBeVisible();
+});
+
+test("Handlas steg visas första gången Handla öppnas, också när turen hoppades över", async ({ page }) => {
+  await page.goto("./");
+  await bubble(page).getByRole("button", { name: "Hoppa över guiden" }).click();
+  await chooseStore(page);
+  await addSalsa(page);
+  await open(page, "Veckan", "Veckan");
+  await expect(bubble(page)).toHaveCount(0);
+
+  await open(page, "Handla", "Handla");
+  await expectStep(page, "svep åt vänster på det du redan har hemma");
+  await next(page);
+  await expectStep(page, "I butiken: svep åt höger när varan ligger i korgen.");
+  // Doing it is a way on too: the row goes in the cart.
+  await page.getByRole("checkbox", { name: /Lime/ }).check();
+  await expectStep(page, "Kolla priset på hyllan.");
+  await expect(bubble(page).getByRole("button", { name: "Klar" })).toBeVisible();
+  await next(page);
+  await expect(bubble(page)).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Handla" })).toBeVisible();
+  await transitionsDone(page);
+  await expect(bubble(page)).toHaveCount(0);
+
+  // Laga's step shows on its first visit too, once.
+  await open(page, "Laga", "Laga");
+  await expectStep(page, "Hemma hittar du recepten här.");
+  await next(page);
+  await expect(bubble(page)).toHaveCount(0);
+});

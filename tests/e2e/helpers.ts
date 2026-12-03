@@ -24,3 +24,12 @@ export async function transitionsDone(page: Page): Promise<void> {
 export function tab(page: Page, label: string): Locator {
   return page.getByRole("navigation", { name: "Flikar" }).getByRole("link", { name: new RegExp(`^${label}`) });
 }
+
+/**
+ * The tour as a visitor who has seen it all leaves it (src/lib/tour/useTour.ts), so it stays out of the way of
+ * every other test. playwright.config.ts seeds it for each test; tour.spec.ts starts from nothing instead.
+ */
+export const TOUR_DONE = [
+  { name: "matladan:tour:v1", value: "done" },
+  { name: "matladan:tour:intros:v1", value: JSON.stringify({ handla: "done", laga: "done" }) },
+];

@@ -12,7 +12,7 @@ interface Tab {
   href: string;
   label: string;
   icon: ReactNode;
-  /** A count on the tab: shown, and read out after the label, when it is above 0. */
+  /** A count on the tab: shown, and named after the label ("Veckan, 4 matlådor"), when it is above 0. */
   badge?: (plan: Plan) => { count: number; text: string };
 }
 
@@ -104,25 +104,26 @@ interface TabLinkProps {
 
 function TabLink({ tab, plan, current, direction }: TabLinkProps) {
   const badge = tab.badge?.(plan);
+  const counted = badge && badge.count > 0 ? badge : null;
   return (
     <Link
       href={tab.href}
       className={styles.tab}
       aria-current={current ? "page" : undefined}
+      aria-label={counted ? `${tab.label}, ${counted.text}` : undefined}
       transitionTypes={direction}
     >
       <span className={styles.iconWrap}>
         <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           {tab.icon}
         </svg>
-        {badge && badge.count > 0 && (
+        {counted && (
           <span className={styles.badge} aria-hidden="true">
-            {badge.count}
+            {counted.count}
           </span>
         )}
       </span>
       <span className={styles.label}>{tab.label}</span>
-      {badge && badge.count > 0 && <span className={styles.visuallyHidden}>, {badge.text}</span>}
     </Link>
   );
 }

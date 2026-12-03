@@ -137,6 +137,16 @@ html:has(dialog:modal) {
   }
 }
 
+/* The tab bar (TabBar.module.css) is its own layer: it stays put and solid while the views slide under it,
+   and the current tab changes at once instead of cross-fading two copies of the bar. */
+::view-transition-old(tab-bar) {
+  display: none;
+}
+
+::view-transition-new(tab-bar) {
+  animation: none;
+}
+
 /* Views swap without moving. */
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(*),

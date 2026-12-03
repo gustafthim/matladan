@@ -1,0 +1,197 @@
+import { describe, expect, it } from "vitest";
+import {
+  activeStep,
+  advance,
+  arrive,
+  parseIntros,
+  parseMain,
+  receive,
+  restart,
+  skip,
+  START,
+  type Progress,
+} from "./progress";
+import { introSteps, STEPS, viewOf } from "./steps";
+
+const at = (main: Progress["main"], intros: Progress["intros"] = {}): Progress => ({ main, intros });
+
+describe("the steps", () => {
+  it("each have a target and one short sentence, and a way on", () => {
+    for (const step of STEPS) {
+      expect(step.targets.length, step.id).toBeGreaterThan(0);
+      expect(step.text.split(/[.!?]\s/).length, step.id).toBeLessThanOrEqual(2);
+      expect(Boolean(step.next || step.on || step.until), step.id).toBe(true);
+    }
+  });
+
+  it("have unique ids, and a step that goes back goes to an earlier one", () => {
+    const ids = STEPS.map((step) => step.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const step of STEPS.filter((candidate) => candidate.back)) {
+      expect(ids.indexOf(step.back!.to)).toBeLessThan(ids.indexOf(step.id));
+    }
+  });
+
+  it("show Handla's intro on Handla and Laga's on Laga", () => {
+    expect(introSteps("handla").map((step) => step.id)).toEqual(["home", "cart", "multibuy"]);
+    expect(introSteps("laga").map((step) => step.id)).toEqual(["cook"]);
+    for (const step of STEPS.filter((candidate) => candidate.intro)) expect(step.view).toBe(step.intro);
+  });
+});
+
+describe("viewOf", () => {
+  it("names the views by their path, with or without the slash", () => {
+    expect(viewOf("/")).toBe("start");
+    expect(viewOf("/matlador")).toBe("matlador");
+    expect(viewOf("/matlador/vecka/")).toBe("vecka");
+    expect(viewOf("/matlador/handla")).toBe("handla");
+    expect(viewOf("/matlador/recept/")).toBeNull();
+  });
+});
+
+describe("activeStep", () => {
+  it("starts on the landing with the store search", () => {
+    expect(activeStep(START, "start")).toMatchObject({ step: { id: "store" }, track: "main", last: false });
+  });
+
+  it("shows the main tour's step only on its own view", () => {
+    expect(activeStep(at("fill"), "vecka")?.step.id).toBe("fill");
+    expect(activeStep(at("fill"), "matlador")).toBeNull();
+  });
+
+  it("shows Handla's intro on a first visit, also after the tour was skipped", () => {
+    expect(activeStep(at("skipped"), "handla")).toMatchObject({ step: { id: "home" }, track: "handla" });
+    expect(activeStep(at("skipped"), "laga")).toMatchObject({ step: { id: "cook" }, track: "laga", last: true });
+    expect(activeStep(at("skipped", { handla: "done" }), "handla")).toBeNull();
+  });
+
+  it("shows Handla's intro when the tour is waiting elsewhere", () => {
+    expect(activeStep(at("portions"), "handla")?.track).toBe("handla");
+  });
+
+  it("goes on with an intro where it stopped, and marks its last step", () => {
+    expect(activeStep(at("done", { handla: "multibuy" }), "handla")).toMatchObject({
+      step: { id: "multibuy" },
+      last: true,
+    });
+  });
+
+  it("marks the main tour's last step", () => {
+    expect(activeStep(at("cook"), "laga")).toMatchObject({ track: "main", last: true });
+    expect(activeStep(at("multibuy"), "handla")).toMatchObject({ track: "main", last: false });
+  });
+
+  it("shows nothing once everything is done", () => {
+    const done = at("done", { handla: "done", laga: "done" });
+    for (const view of ["start", "matlador", "vecka", "handla", "laga", "klart"] as const) {
+      expect(activeStep(done, view)).toBeNull();
+    }
+  });
+});
+
+describe("advance", () => {
+  it("goes through the whole tour step by step, and closes the intros on the way", () => {
+    let progress = START;
+    const seen: string[] = [];
+    while (progress.main !== "done") {
+      seen.push(progress.main);
+      progress = advance(progress, "main");
+    }
+    expect(seen).toEqual(STEPS.map((step) => step.id));
+    expect(progress.intros).toEqual({ handla: "done", laga: "done" });
+  });
+
+  it("closes Handla's intro once the tour has gone through its steps", () => {
+    expect(advance(at("multibuy"), "main")).toEqual(at("cook-tab", { handla: "done" }));
+    expect(advance(at("home"), "main")).toEqual(at("cart"));
+  });
+
+  it("leaves out the steps of an intro the visitor has done", () => {
+    expect(advance(at("shop", { handla: "done" }), "main").main).toBe("cook-tab");
+    expect(advance(at("cook-tab", { laga: "done" }), "main").main).toBe("done");
+  });
+
+  it("moves an intro on, and ends it after its last step", () => {
+    expect(advance(at("skipped"), "handla")).toEqual(at("skipped", { handla: "cart" }));
+    expect(advance(at("skipped", { handla: "multibuy" }), "handla")).toEqual(at("skipped", { handla: "done" }));
+    expect(advance(at("skipped"), "laga")).toEqual(at("skipped", { laga: "done" }));
+  });
+});
+
+describe("skip", () => {
+  it("ends the main tour for good", () => {
+    expect(skip(at("portions"), "main")).toEqual(at("skipped"));
+    expect(skip(at("done"), "main")).toEqual(at("done"));
+  });
+
+  it("closes the intro of the step it was skipped on, so it doesn't start over at once", () => {
+    expect(skip(at("cart"), "main")).toEqual(at("skipped", { handla: "done" }));
+  });
+
+  it("ends only the intro when it is skipped there", () => {
+    expect(skip(at("fill"), "handla")).toEqual(at("fill", { handla: "done" }));
+  });
+});
+
+describe("arrive", () => {
+  it("completes a step that waits for the view", () => {
+    expect(arrive(START, "matlador").main).toBe("lunchboxes");
+    expect(arrive(at("week"), "vecka").main).toBe("fill");
+    expect(arrive(at("shop"), "handla").main).toBe("home");
+    expect(arrive(at("cook-tab"), "laga").main).toBe("cook");
+  });
+
+  it("leaves every other step alone", () => {
+    expect(arrive(at("lunchboxes"), "handla")).toEqual(at("lunchboxes"));
+    expect(arrive(START, "start")).toEqual(START);
+    expect(arrive(at("skipped"), "matlador")).toEqual(at("skipped"));
+  });
+});
+
+describe("receive", () => {
+  it("completes the step that waits for what the visitor did", () => {
+    expect(receive(at("lunchboxes"), "recipe-opened").main).toBe("portions");
+    expect(receive(at("add"), "added").main).toBe("week");
+    expect(receive(at("home"), "home").main).toBe("cart");
+  });
+
+  it("goes back to the recipes when the drawer closes before the recipe is added", () => {
+    expect(receive(at("portions"), "recipe-closed").main).toBe("lunchboxes");
+    expect(receive(at("add"), "recipe-closed").main).toBe("lunchboxes");
+    expect(receive(at("week"), "recipe-closed").main).toBe("week");
+  });
+
+  it("ignores what no step waits for", () => {
+    expect(receive(at("portions"), "added")).toEqual(at("portions"));
+    expect(receive(at("done", { handla: "done" }), "cart")).toEqual(at("done", { handla: "done" }));
+  });
+
+  it("moves an intro on when the main tour doesn't wait for it", () => {
+    expect(receive(at("skipped"), "home")).toEqual(at("skipped", { handla: "cart" }));
+    expect(receive(at("fill", { handla: "cart" }), "cart")).toEqual(at("fill", { handla: "multibuy" }));
+  });
+});
+
+describe("restart", () => {
+  it("starts the whole tour over, intros too", () => {
+    expect(restart()).toEqual(START);
+  });
+});
+
+describe("parsing what is stored", () => {
+  it("reads the main tour's step, done or skipped, and starts over on anything else", () => {
+    expect(parseMain("fill")).toBe("fill");
+    expect(parseMain("done")).toBe("done");
+    expect(parseMain("skipped")).toBe("skipped");
+    expect(parseMain(null)).toBe("store");
+    expect(parseMain("a-step-from-the-future")).toBe("store");
+  });
+
+  it("reads the intros, and drops what doesn't belong", () => {
+    expect(parseIntros('{"handla":"cart","laga":"done"}')).toEqual({ handla: "cart", laga: "done" });
+    expect(parseIntros('{"handla":"cook","veckan":"done","laga":3}')).toEqual({});
+    expect(parseIntros("not json")).toEqual({});
+    expect(parseIntros("[]")).toEqual({});
+    expect(parseIntros(null)).toEqual({});
+  });
+});

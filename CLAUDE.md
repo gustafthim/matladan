@@ -14,25 +14,54 @@ the rules below win: they hold the owner's choices, like the palette, Geist and 
 
 ### Palette
 
-Only these three colours, defined as tokens in `src/app/globals.css`:
+A warm table: cream plates and an espresso ink on dark wood, with one tomato accent. The visitor may be 60,
+so contrast comes before looks. Only these tokens, defined in `src/app/globals.css`:
 
-| Token      | Value     | Use                                                   |
-| ---------- | --------- | ----------------------------------------------------- |
-| `--yellow` | `#FFD83D` | Primary accent: buttons, tags, highlighted cards      |
-| `--sky`    | `#87CEEB` | The sky background, hover/focus                       |
-| `--white`  | `#FFFFFF` | Clouds, boxes, dropdowns, the bottom of the sky       |
+| Token          | Value     | Use                                                                 |
+| -------------- | --------- | ------------------------------------------------------------------- |
+| `--cream`      | `#FFF1DE` | Cards, glass, the wordmark and view titles on the wood              |
+| `--ink`        | `#1A120B` | Text on cream, glass and tomato; borders; shadows                   |
+| `--tomato`     | `#D9531E` | The one accent: primary buttons, the current tab, tags, focus rings |
+| `--oat`        | `#B9A68C` | Small labels on the wood, chip borders, the "Hemma" swipe, scrollbars |
+| `--wood`       | `#2B1A10` | The table where the photo doesn't reach (and while it loads)        |
+| `--ink-muted`  | `#6B5743` | Secondary text on cream (oat darkened until it passes AA)           |
 
-- `--ink` (`#11110F`) and `--ink-muted` are for text, borders and outlines only, so text stays legible.
-  Never use ink as a surface (background) colour.
-- Text on yellow or sky is always ink, never white.
+Mixes of them, also tokens: `--ink-soft` (secondary text on thin glass), `--line` (separators),
+`--cream-shade` (quiet buttons, hover, thumbs) and `--sheen` (the one white: glass's top highlight).
+
+- Text on tomato is ink, never cream (cream on tomato is 3.6:1).
+- Every text pair passes WCAG AA (4.5:1; 3:1 for big text and controls). `src/app/palette.test.ts` checks
+  the pairs from the tokens in `globals.css`: add a line there when you put text on a new surface.
 - No new colours or hard-coded hex values in components: use the tokens.
 
 ### Background
 
-- The background is a sky: a sky-blue-to-white gradient on `<html>` and the `Sky` component's white clouds
-  drifting across it. The clouds are fixed, decorative (`aria-hidden`, no pointer events) and behind the page.
-- Animate only `transform`/`translate`, and freeze the motion under `prefers-reduced-motion: reduce`.
-- Surfaces on top of the sky are white or yellow, never sky blue, so they don't vanish into it.
+- The background is a dining table seen from above (`Table.tsx`): one photo, fixed behind the page,
+  decorative (`aria-hidden`, `alt=""`). On `/` it is sharp under a dark veil, so the cream wordmark reads; on
+  every other view it is the same table heavily blurred and darker, so cards and cream titles sit on a calm
+  surface. The blurred twin is a tiny 240px file the browser scales up; the sharp photo loads only once the
+  landing is shown, with `fetchpriority="high"` there.
+- The files come from `scripts/images.mjs` (sharp): a portrait and a landscape crop at 640, 1080, 1600 and
+  2400px wide as webp, each under about 250 kB, with the warm grade and vignette baked in, served with
+  `<picture>` and `srcset` under the base path. Never commit the source photo; credit is in
+  `public/images/CREDITS.md`. `tests/e2e/table.spec.ts` checks that every image comes from the site itself
+  and the table is hidden from screen readers.
+- No decoration on top of the table: no clouds, cards or grain. The photo is the decoration.
+
+### Glass
+
+Apple's materials, in cream: `backdrop-filter: var(--glass-filter)` (blur and saturate), a thin light edge
+(`--glass-border`) and `--glass-shadow` (a specular top line in `--sheen`, an inner shadow, a soft shadow on
+the table).
+
+- Thin glass (`--glass`, 80% cream) only for big controls over the photo: the landing search.
+- Thick glass (`--glass-thick`, 94% cream) for everything that holds lists or small text: the search
+  results, the filter menu, the stuck search bar, the tab bar, the undo bar, the Demo switch. Muted text
+  on glass is `--ink-soft` or `--ink-muted` on thick glass only, since thin glass without blur fails AA.
+- The drawer is `--cream-shade` glass over an espresso backdrop; on a phone it is solid.
+- Under `prefers-reduced-transparency: reduce` or `prefers-contrast: more` the glass tokens turn solid cream
+  in one place (`globals.css`), and more contrast also gives glass an ink edge. Windows WebKit draws no
+  blur: judge glass in Chromium or on a real iPhone.
 
 ### Views and transitions
 
@@ -87,8 +116,11 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
   the offer's last day and what the line costs (progressive disclosure). Keep the closed list that plain.
 - The tab bar (`TabBar.tsx`) is Apple's tab bar, fixed at the bottom of every `/matlador/` view while a store
   is chosen (not on `/`): Matlådor, Veckan (with a badge of how many lunchboxes the basket holds), Handla and
-  Laga, each an icon over an always visible label, the current one `aria-current="page"` on a yellow capsule.
-  It is frosted white glass (solid white under `prefers-reduced-transparency`) over the home indicator's room.
+  Laga, each an icon over an always visible label, the current one `aria-current="page"` on a tomato capsule
+  (`/matlador/klart/` has no tab of its own, so none is current there).
+  It is thick cream glass (solid cream under `prefers-reduced-transparency`) over the home indicator's room.
+- No back links ("← Veckan"): the tab bar is the way between views, and the browser's Back works as ever.
+  The klart view ends with "Laga mat" (primary) and "Till veckan".
   The tabs are a list in `TabBar.tsx`: a new view is one more entry, and a tab to the right navigates with
   `nav-forward`, one to the left with `nav-back`. The views leave room for it at the bottom
   (`shell.module.css`, `--tab-bar-height`), and the recipe drawer is in the top layer above it
@@ -105,7 +137,9 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
   navigation in WebKit can stall on an empty page.
 - Every navigation between views animates: wrap each page's content in `ViewSlide` and navigate with
   `transitionTypes: ["nav-forward"]` (deeper) or `["nav-back"]` (back out). The header, footer
-  and sky live in the layout and stay put. The CSS is in `globals.css`; it turns off under reduced motion.
+  and table live in the layout and stay put. The CSS is in `globals.css`: calm, not bouncy (the old view
+  fades in 220ms, the new one fades in 380ms after 160ms, both slide 48px over 560ms on `--ease-calm`). It
+  turns off under reduced motion, as does the table's fade between sharp and blurred.
 
 ### Minimalism
 
@@ -128,21 +162,26 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
 - Phones first: inputs and selects at least 16px (iOS zooms in on smaller ones),
   `appearance: none` on search fields and selects. The `iphone` Playwright project runs every test in WebKit.
 - Search, filter and sort sit in a sticky bar above the results (Apple's floating chrome): once stuck it
-  turns into frosted white glass (`backdrop-filter`) that the cards scroll under, with a soft fade
-  instead of a line at its edge, and solid white under `prefers-reduced-transparency`.
-- Layout reference: itsasidejob.com: a big wordmark, one centred white box, decorative cards around it.
+  turns into thick cream glass that the cards scroll under, with a soft shadow instead of a line at its
+  edge, and solid cream under `prefers-reduced-transparency`.
+- Layout reference: oryzo.ai, for its style only (never its images, fonts, text or code): one full-bleed
+  photo, a huge tight wordmark, one glass control in the middle, nothing else on the landing.
+- Cards on the inner views are solid cream with ink text; titles, summaries and figures above them sit
+  straight on the blurred table in cream, with small uppercase oat labels.
 
 ### Scrollbars
 
-- Custom everywhere: a rounded pill on a transparent track. White on the sky (the page), sky blue on white
-  (the search results), yellow under the pointer. `scrollbar-gutter: stable` keeps views from jumping.
+- Custom everywhere: a thin oat pill on a transparent track, tomato under the pointer, on the page and in
+  every panel that scrolls. `scrollbar-gutter: stable` keeps views from jumping.
 
 ### Type and shape
 
-- Geist (`next/font`). Weight builds the hierarchy: 400 for text, 500 for controls and card titles, 600 for
-  view titles and the wordmark.
-- Tracking by size, never one value for all: `--tracking-display` on big titles, `--tracking-title` on
-  card titles, `--tracking` (near zero) on text. Tight line height on big titles, 1.45 on text.
+- Geist (`next/font`, 400–800). Weight builds the hierarchy: 800 for the wordmark, 700 for view titles and
+  big figures, 600 for card titles, buttons and labels, 500 for controls, 400 for text.
+- Tracking by size, never one value for all: `--tracking-display` on big titles (tighter still on the
+  wordmark), `--tracking-title` on card titles, `--tracking` (near zero) on text, `--tracking-label` (wide)
+  on small uppercase labels. Tight line height on big titles, 1.45 on text, never under 16px.
+- Cream text on the photo carries `--text-on-wood-shadow`, and the table's veil keeps it at AA without it.
 - Corner radius `--radius` (3.6px), card shadow `--shadow-card`.
 - No recipe images: they belong to their publishers. Link to the recipe instead. A card shows an emoji for
   the dish's main ingredient (`src/lib/recipes/emoji.ts`), drawn by the visitor's own system.

@@ -12,7 +12,7 @@ export interface ShoppingRow {
   brand: string | null;
   /** The store's top category, which the list is grouped by. */
   category: string;
-  /** Packs to buy; null when neither the need nor the pack size is known. */
+  /** Packs to buy; null when the need or the pack size is unknown. */
   packs: number | null;
   /** The size of one pack ("500 g"), when known. */
   pack: string | null;
@@ -171,7 +171,8 @@ function toRow(need: Need): ShoppingRow {
     label: need.label,
     brand: need.brand,
     category: need.category,
-    packs: packs ?? (need.price !== null ? 1 : null),
+    // Without a known pack size the row shows what the week needs instead; the totals count one pack.
+    packs,
     // "Citron 1 st" says nothing a count of lemons doesn't.
     pack: need.pack && !(need.pack.unit === "st" && need.pack.amount === 1) ? amountText(need.pack.amount, need.pack.unit) : null,
     need: [...need.amounts].map(([unit, amount]) => amountText(amount, unit)).join(" + "),

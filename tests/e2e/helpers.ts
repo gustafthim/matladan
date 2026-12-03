@@ -11,7 +11,8 @@ export async function transitionsDone(page: Page): Promise<void> {
       document
         .getAnimations()
         .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
-        .map((animation) => animation.finished),
+        // Scrolling cancels some animations, which rejects `finished`: a cancelled animation is done too.
+        .map((animation) => animation.finished.catch(() => undefined)),
     ),
   );
 }

@@ -125,6 +125,14 @@ describe("shoppingList with real data", () => {
     expect(groups[0].rows[0]).toMatchObject({ label: "Kycklingbröstfilé Färsk ca 900g Guldfågeln", packs: 2, need: "1\u00a0200 g" });
   });
 
+  it("shows what the week needs of an offer whose pack size its name doesn't say, and counts one pack", () => {
+    const unsized = new Map([["kycklingbröstfilé", [offer({ name: "Kycklingfilé" })]]]);
+    const rows = shoppingList(setPortions(EMPTY_PLAN, "wok", 8), [wok], unsized)[0].rows;
+
+    expect(rows[0]).toMatchObject({ label: "Kycklingfilé", packs: null, pack: null, need: "1 200 g", price: 99 });
+    expect(weekTotals([{ category: "Kött", rows }])).toMatchObject({ cost: 99, saved: 30 });
+  });
+
   it("lists other food by name, adding up what can be added, without a price", () => {
     expect(groups.at(-1)).toEqual({
       category: "Övrigt",

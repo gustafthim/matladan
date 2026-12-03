@@ -36,12 +36,33 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
 
 ### Views and transitions
 
-- Three views: `/` (the landing: only the store search), `/matlador/` (Veckans matlådor: search, a filter
-  menu, a sort order and the recipe list) and `/matlador/recept/?id=…` (one recipe: facts, ingredients with the Primat
-  offer behind each discounted one, steps, a link to the original). Picking a store remembers it and opens
-  `/matlador/`; without a remembered store both `/matlador/` views send the visitor to `/`.
-- Both `/matlador/` views read one load of the store's week (`src/lib/week.ts`), so opening a recipe costs no
-  request. Search and filters run in the browser over the recipes the API returned.
+- Five views:
+  - `/`: the landing, with only the store search.
+  - `/matlador/`: Veckans matlådor, with search, a filter menu, a sort order and the recipe list.
+  - `/matlador/recept/?id=…`: one recipe, with its facts, a portion stepper ("− 14 matlådor +") that scales
+    every amount (`src/lib/recipes/quantity.ts`), "Lägg i varukorgen", the ingredients, the steps and a link
+    to the original.
+  - `/matlador/vecka/`: the week, with its cost and savings, a calendar with lunch and dinner each day, the
+    basket's recipes and their counts, and the products several recipes share.
+  - `/matlador/handla/`: the shopping list, with a checkbox per pack count and product, grouped by store
+    category.
+
+  Picking a store remembers it and opens `/matlador/`. Without a remembered store, every `/matlador/` view
+  sends the visitor to `/`.
+- The ingredient list is made to cook from: the amount, the food and a small "Rea" tag. A line with an offer
+  or a product behind it is a `<details>`. Opening it shows the pack to look for (name, brand), its price,
+  the offer's last day and what the line costs (progressive disclosure). Keep the closed list that plain.
+- The basket button (`BasketButton.tsx`) is a round yellow button in the bottom right corner, over
+  `/matlador/` and the recipe view, with how many lunchboxes the basket holds. Views it floats over leave
+  room at the bottom (`plan.spec.ts` checks that it never covers content).
+- The plan (basket, calendar, ticks) lives in `localStorage` per store and per mode (`src/lib/plan/`). In demo
+  mode every product has a price, so the week's cost is exact. With real data only the offers have one, so
+  the totals are the offers' and are marked "≈".
+- Every `/matlador/` view reads one load of the store's week (`src/lib/week.ts`), so opening a recipe, the
+  week or the list costs no request. Search and filters run in the browser over the recipes the API returned.
+- Next 16.5's export writes a nested page's prefetch segment under folders, while the router asks for a dotted
+  name. `scripts/flatten-segments.mjs` (part of `npm run build`) writes the dotted copies. Without them, a
+  navigation in WebKit can stall on an empty page.
 - Every navigation between views animates: wrap each page's content in `ViewSlide` and navigate with
   `transitionTypes: ["nav-forward"]` (deeper) or `["nav-back"]` (back out). The header, footer
   and sky live in the layout and stay put. The CSS is in `globals.css`; it turns off under reduced motion.

@@ -310,6 +310,26 @@ test.describe("inköpslistan", () => {
     await expect(undo(page)).toHaveCount(0);
   });
 
+  for (const [way, share] of [
+    ["I korgen", 0.7],
+    ["Hemma", -0.7],
+  ] as const)
+    test(`efter ett svep till ${way} kommer raden tillbaka hel, med Ångra och från ${way}`, async ({ page }) => {
+      await swipe(page, rowOf(page, chicken(page)), share);
+      await expect(chicken(page)).toHaveCount(0);
+      await transitionsDone(page);
+      await undo(page).click();
+      await expectRowAtRest(page, rowOf(page, chicken(page)));
+
+      // Back from its section with a swipe the other way.
+      await swipe(page, rowOf(page, chicken(page)), share);
+      await page.getByText(new RegExp(`^${way} \\(1\\)$`)).click();
+      await transitionsDone(page);
+      await swipe(page, rowOf(page, chicken(page)), -share);
+      await expect(page.getByText(new RegExp(`^${way} \\(1\\)$`))).toHaveCount(0);
+      await expectRowAtRest(page, rowOf(page, chicken(page)));
+    });
+
   test("en bock döljer raden, och under I korgen lägger en bock eller ett svep tillbaka den", async ({ page }) => {
     await chicken(page).click();
     await expect(snackbar(page)).toHaveText("Kycklingfilé i korgen");
@@ -383,6 +403,22 @@ test.describe("inköpslistan", () => {
     }
   });
 });
+
+/**
+ * The row sits where it belongs once its animations are done: not moved sideways, its checkbox and its whole
+ * text inside the card.
+ */
+async function expectRowAtRest(page: Page, row: Locator) {
+  await expect(row).toHaveAttribute("data-phase", "idle");
+  await transitionsDone(page);
+  const surface = row.locator("> div");
+  await expect.poll(() => surface.evaluate((element) => getComputedStyle(element).translate)).toMatch(/^(none|0px)$/);
+  const [rowBox, surfaceBox] = await Promise.all([row.boundingBox(), surface.boundingBox()]);
+  expect(Math.round(surfaceBox!.x)).toBe(Math.round(rowBox!.x));
+  const checkbox = row.getByRole("checkbox");
+  await expect(checkbox).toBeInViewport({ ratio: 1 });
+  expect((await checkbox.boundingBox())!.x).toBeGreaterThanOrEqual(rowBox!.x);
+}
 
 /**
  * Drags the row sideways with the mouse, as a finger would: down, a few moves, up. A positive share swipes

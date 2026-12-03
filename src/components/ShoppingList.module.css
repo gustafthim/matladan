@@ -97,11 +97,13 @@
 }
 
 /* A row made for a cart: the whole label is the tap target, and the details open beside it. It reaches the
-   card's edges, so the swipe action behind it fills the row's width. */
+   card's edges, so the swipe action behind it fills the row's width. Clipped, never hidden: hidden makes the row
+   a scroll container, and focusing its checkbox while the surface was still off to the side (Ångra) scrolled it
+   sideways for good. */
 .row {
   position: relative;
   margin: 0 -18px;
-  overflow: hidden;
+  overflow: clip;
 }
 
 .row + .row::before {

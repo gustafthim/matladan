@@ -161,7 +161,8 @@ export function useSwipeRow({ directions, travel, phase, alone, onLeft, onEntere
     const sign = signOf(side);
     void springTo(sign * width * PAST_EDGE, (now) => now.x * sign >= width).then(() => {
       if (!leaving.current) return;
-      element.style.overflow = "hidden";
+      // Clip, not hidden: a focus inside would scroll a hidden overflow sideways, and it would stay scrolled.
+      element.style.overflow = "clip";
       closing.current = element.animate([boxOf(element), closedBox(element === row)], {
         ...CLOSE,
         fill: "forwards",
@@ -205,7 +206,7 @@ export function useSwipeRow({ directions, travel, phase, alone, onLeft, onEntere
         motion.current = { x: signOf(latest.current.travel) * width * PAST_EDGE, v: 0 };
         place(motion.current.x);
       }
-      element.style.overflow = "hidden";
+      element.style.overflow = "clip";
       const opening = element.animate([from, boxOf(element)], CLOSE);
       const opened = opening.finished.then(
         () => (element.style.overflow = ""),

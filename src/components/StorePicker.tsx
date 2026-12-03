@@ -1,13 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { loadDemoData } from "@/lib/demo/data";
 import { useDemoMode } from "@/lib/demo/mode";
 import { searchStores } from "@/lib/stores/search";
 import { getStoreSource } from "@/lib/stores/source";
 import { chainLabel, storeKey, type Store } from "@/lib/stores/types";
 import { useSelectedStore } from "@/lib/stores/useSelectedStore";
+import { useSpaceBelow } from "@/lib/useSpaceBelow";
 import styles from "./StorePicker.module.css";
 
 type LoadState =
@@ -82,7 +83,7 @@ function StoreSearch({ state, onRetry, onSelect }: StoreSearchProps) {
     [state, query],
   );
 
-  const searchRef = useSpaceBelow(results.length > 0);
+  const searchRef = useSpaceBelow<HTMLDivElement>(results.length > 0, MIN_LIST_PX);
 
   if (state.status === "error") {
     return (
@@ -135,31 +136,6 @@ function StoreSearch({ state, onRetry, onSelect }: StoreSearchProps) {
   );
 }
 
-/** Room left under the search box, so the open list ends inside the window instead of growing the page. */
-function useSpaceBelow(open: boolean) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!open || !element) return;
-    // The visual viewport shrinks when a phone's keyboard opens; the window does not.
-    const viewport = window.visualViewport;
-    const measure = () => {
-      const bottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
-      const space = bottom - element.getBoundingClientRect().bottom - LIST_MARGIN_PX;
-      element.style.setProperty("--space-below", `${Math.max(space, MIN_LIST_PX)}px`);
-    };
-    measure();
-    const target = viewport ?? window;
-    target.addEventListener("resize", measure);
-    return () => target.removeEventListener("resize", measure);
-  }, [open]);
-
-  return ref;
-}
-
-/** The gap above and below the list. */
-const LIST_MARGIN_PX = 22;
 /** About one and a half results: the list never gets shorter than this. */
 const MIN_LIST_PX = 110;
 

@@ -53,7 +53,12 @@ const soup = recipe(2, {
   minutes: { prep: null, cook: null, total: 45 },
   matchedIngredients: ["kikärtor"],
 });
-const salad = recipe(3, { title: "Laxsallad", categories: ["Lunch"], matchedIngredients: ["laxfilé"] });
+const salad = recipe(3, {
+  title: "Laxsallad",
+  categories: ["Lunch"],
+  minutes: { prep: null, cook: null, total: 15 },
+  matchedIngredients: ["laxfilé"],
+});
 
 async function serve(page: Page, body: unknown) {
   await page.route(RECIPES, (route: Route) => route.fulfill({ json: body }));
@@ -66,6 +71,8 @@ async function chooseStore(page: Page) {
 }
 
 const ideas = (page: Page) => page.getByRole("list", { name: "Matlådeidéer" }).getByRole("listitem");
+const filterButton = (page: Page) => page.getByRole("button", { name: /^Filter/ });
+const filterPanel = (page: Page) => page.getByRole("group", { name: "Filter", exact: true });
 
 test("skickar till butiksväljaren när ingen butik är vald", async ({ page }) => {
   await page.goto("./matlador/");
@@ -132,8 +139,11 @@ test("söker och filtrerar bland veckans matlådor", async ({ page }) => {
   await expect(ideas(page).first()).toContainText("Kycklingwok");
 
   await search.fill("");
-  const filters = page.getByRole("group", { name: "Filter" });
-  await expect(filters.getByRole("button")).toHaveText(["Vegetariskt", "Högst 30 min", "Middag"]);
+  await expect(filterPanel(page)).toBeHidden();
+  await filterButton(page).click();
+  const filters = filterPanel(page);
+  await expect(filters.getByRole("group").getByRole("button")).toHaveText(["Vegetariskt", "Högst 30 min", "Middag"]);
+  await expect(filters.getByRole("group", { name: "Kost" })).toContainText("Vegetariskt");
 
   const dinner = filters.getByRole("button", { name: "Middag" });
   await dinner.click();
@@ -143,10 +153,76 @@ test("söker och filtrerar bland veckans matlådor", async ({ page }) => {
   await filters.getByRole("button", { name: "Vegetariskt" }).click();
   await expect(ideas(page)).toHaveCount(1);
   await expect(ideas(page).first()).toContainText("Linssoppa");
+  await expect(filterButton(page)).toHaveAccessibleName("Filter, 2 valda");
 
-  await search.fill("wok");
+  await filters.getByRole("button", { name: "Visa 1 matlåda" }).click();
+  await expect(filters).toBeHidden();
+  await expect(filterButton(page)).toBeFocused();
+
+  const chosen = page.getByRole("list", { name: "Valda filter" });
+  await expect(chosen.getByRole("listitem")).toHaveText(["Vegetariskt✕", "Middag✕"]);
+  await chosen.getByRole("button", { name: "Ta bort filter Vegetariskt" }).click();
+  await expect(ideas(page)).toHaveCount(2);
+
+  await search.fill("lax");
   await expect(page.getByText("Inga matlådor matchar.")).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("0 matlådor");
+});
+
+test("filtermenyn flyter över listan och stängs med Escape, utanför eller Rensa", async ({ page }) => {
+  await serve(page, { recipes: [wok, soup, salad] });
+  await chooseStore(page);
+  await expect(ideas(page)).toHaveCount(3);
+  // Let the view transition into the list finish (the drifting clouds never do), so only the menu can move it.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+        .map((animation) => animation.finished),
+    ),
+  );
+  const list = page.getByRole("list", { name: "Matlådeidéer" });
+  const before = await list.boundingBox();
+
+  await filterButton(page).click();
+  const panel = filterPanel(page);
+  await expect(panel).toBeVisible();
+  await expect(filterButton(page)).toHaveAttribute("aria-expanded", "true");
+  expect(await list.boundingBox()).toEqual(before);
+  const box = await panel.boundingBox();
+  expect(box!.y + box!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(filterButton(page)).toBeFocused();
+
+  await filterButton(page).click();
+  await panel.getByRole("button", { name: "Middag" }).click();
+  await expect(ideas(page)).toHaveCount(2);
+  await page.getByRole("heading", { name: "Veckans matlådor" }).click();
+  await expect(panel).toBeHidden();
+  await expect(ideas(page)).toHaveCount(2);
+
+  await filterButton(page).click();
+  await panel.getByRole("button", { name: "Rensa" }).click();
+  await expect(ideas(page)).toHaveCount(3);
+  await expect(panel.getByRole("button", { name: "Rensa" })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Valda filter" })).toHaveCount(0);
+});
+
+test("sorterar veckans matlådor efter det som skiljer dem åt", async ({ page }) => {
+  await serve(page, { recipes: [wok, soup, salad] });
+  await chooseStore(page);
+  const sort = page.getByLabel("Sortera");
+  await expect(sort.getByRole("option")).toHaveText(["Bäst matchning", "Snabbast först", "Mest på rea"]);
+  await expect(sort).toHaveValue("match");
+
+  await sort.selectOption({ label: "Snabbast först" });
+  await expect(ideas(page).getByRole("link")).toHaveText(["Laxsallad", "Kycklingwok", "Linssoppa"]);
+
+  await sort.selectOption({ label: "Bäst matchning" });
+  await expect(ideas(page).getByRole("link")).toHaveText(["Kycklingwok", "Linssoppa", "Laxsallad"]);
 });
 
 test("öppnar ett recept i en egen vy, med steg, detaljer och beviset på erbjudandet", async ({ page }) => {

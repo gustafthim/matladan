@@ -1,11 +1,23 @@
 import type { Recipe } from "./client";
 
-/** One filter chip: a diet, a time limit or a category found in the week's recipes. */
+/** The filter menu's sections, in order. */
+export type FilterGroup = "diet" | "price" | "effort" | "category";
+
+/** One filter chip: a diet, a price or time limit, or a category found in the week's recipes. */
 export interface Filter {
   id: string;
   label: string;
+  group: FilterGroup;
   matches: (recipe: Recipe) => boolean;
 }
+
+/** Accessible names of the filter menu's sections. */
+export const FILTER_GROUP_LABELS: Readonly<Record<FilterGroup, string>> = {
+  diet: "Kost",
+  price: "Pris",
+  effort: "Tid och inköp",
+  category: "Kategori",
+};
 
 const DIET_LABELS: ReadonlyArray<[diet: string, label: string]> = [
   ["vegetarian", "Vegetariskt"],
@@ -40,7 +52,7 @@ export const MAX_CATEGORY_FILTERS = 8;
 
 /** The chips worth showing for these recipes: filters some recipe passes and some doesn't, so each narrows. */
 export function availableFilters(recipes: readonly Recipe[]): Filter[] {
-  const candidates = [...dietFilters(), quickFilter(), fewToBuyFilter(), ...priceFilters(), ...categoryFilters(recipes)];
+  const candidates = [...dietFilters(), ...priceFilters(), quickFilter(), fewToBuyFilter(), ...categoryFilters(recipes)];
   const useful = candidates.filter((filter) => recipes.some(filter.matches) && !recipes.every(filter.matches));
   // A category named like a diet ("vegetariskt") would show the same chip twice; the diet, which is checked, wins.
   return useful.filter((filter, index) => useful.findIndex((other) => other.label === filter.label) === index);
@@ -50,6 +62,7 @@ function dietFilters(): Filter[] {
   return DIET_LABELS.map(([diet, label]) => ({
     id: `diet:${diet}`,
     label,
+    group: "diet",
     matches: (recipe) => recipe.diets.includes(diet),
   }));
 }
@@ -58,6 +71,7 @@ function quickFilter(): Filter {
   return {
     id: "time:quick",
     label: `Högst ${QUICK_MINUTES} min`,
+    group: "effort",
     matches: (recipe) => recipe.minutes.total !== null && recipe.minutes.total <= QUICK_MINUTES,
   };
 }
@@ -66,6 +80,7 @@ function fewToBuyFilter(): Filter {
   return {
     id: "buy:few",
     label: `Högst ${FEW_TO_BUY} varor att köpa`,
+    group: "effort",
     matches: (recipe) => recipe.missingIngredients.length <= FEW_TO_BUY,
   };
 }
@@ -74,6 +89,7 @@ function priceFilters(): Filter[] {
   return PRICE_LIMITS.map((limit) => ({
     id: `price:${limit}`,
     label: `Högst ${limit} kr/matlåda`,
+    group: "price",
     matches: (recipe) => recipe.cost !== undefined && recipe.cost.perServing <= limit,
   }));
 }
@@ -96,6 +112,7 @@ function categoryFilters(recipes: readonly Recipe[]): Filter[] {
     .map(([category, { label }]) => ({
       id: `category:${category}`,
       label: CATEGORY_LABELS[category] ?? capitalize(label.replaceAll("-", " ")),
+      group: "category" as const,
       matches: (recipe) => recipe.categories.some((raw) => normalize(raw) === category),
     }));
 }
@@ -111,18 +128,11 @@ export function filterRecipes(recipes: readonly Recipe[], search: string, filter
   );
 }
 
-/** Whether the recipes have prices to sort by (demo mode). */
-export function canSortByPrice(recipes: readonly Recipe[]): boolean {
-  return recipes.some((recipe) => recipe.cost !== undefined);
-}
-
-/** Cheapest lunchbox first; recipes without a price last, in their order. */
-export function cheapestFirst(recipes: readonly Recipe[]): Recipe[] {
-  const price = (recipe: Recipe) => recipe.cost?.perServing ?? Number.POSITIVE_INFINITY;
-  return recipes
-    .map((recipe, index) => ({ recipe, index }))
-    .sort((a, b) => price(a.recipe) - price(b.recipe) || a.index - b.index)
-    .map(({ recipe }) => recipe);
+/** The filters by menu section, in the sections' order, leaving out empty sections. */
+export function groupFilters(filters: readonly Filter[]): Array<{ group: FilterGroup; filters: Filter[] }> {
+  return (Object.keys(FILTER_GROUP_LABELS) as FilterGroup[])
+    .map((group) => ({ group, filters: filters.filter((filter) => filter.group === group) }))
+    .filter(({ filters: inGroup }) => inGroup.length > 0);
 }
 
 function matchesWords(recipe: Recipe, words: readonly string[]): boolean {

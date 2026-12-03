@@ -28,7 +28,7 @@ jobs:
       - run: npm test
 
       - name: Installera Playwright-webbläsare
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium webkit
 
       - name: Bygg och kör Playwright-tester
         run: npm run test:e2e

@@ -3,8 +3,12 @@ import { storeKey } from "@/lib/stores/types";
 import type { SelectedStore } from "@/lib/stores/selection";
 import type { OfferRow } from "./types";
 
-/** Primat pages offers with a cursor; a store's campaigns fit in a few pages, and this caps the rows spent. */
-export const MAX_OFFER_PAGES = 3;
+/**
+ * Primat pages offers with a cursor, 100 rows a page, and can't filter them by category: a hypermarket lists
+ * 1,500+ campaigns, mostly clothes, beauty and home. This caps the rows spent per store (the tryout key has
+ * 2,000 a day; the Worker caches each page a day).
+ */
+export const MAX_OFFER_PAGES = 10;
 
 interface PricesPage {
   data: OfferRow[];

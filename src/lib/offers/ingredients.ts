@@ -1,8 +1,5 @@
 import type { OfferRow } from "./types";
 
-/** The recipe API, like Tiny Plates' /pantry behind it, takes at most 20 ingredients per call. */
-export const MAX_INGREDIENTS = 20;
-
 /**
  * Top-level categories of things a lunchbox isn't cooked from. Primat passes on each chain's own tree
  * ("Hälsa & Skönhet", "Skönhet & Hygien", "Husdjur", "Kyld färdigmat"…), so this matches words, not names.
@@ -73,8 +70,9 @@ export type Pantry = ReadonlyMap<string, readonly OfferRow[]>;
 
 /**
  * The offers as a pantry: food that is still on offer, lunchbox staples first (offer order within each
- * group), names cleaned ("Kålrot Hel Sverige Klass 1" → "kålrot"), at most MAX_INGREDIENTS names. Offers
- * that clean to the same name ("Laxfilé 400 g", "Laxfilé 800 g") share it.
+ * group), names cleaned ("Kålrot Hel Sverige Klass 1" → "kålrot"). Offers that clean to the same name
+ * ("Laxfilé 400 g", "Laxfilé 800 g") share it. Every food on offer is kept, so any recipe line can show
+ * its offer; how many of them the recipe search sends is the search's own limit.
  */
 export function offersToPantry(offers: readonly OfferRow[], now: Date = new Date()): Pantry {
   const ranked = offers
@@ -89,7 +87,7 @@ export function offersToPantry(offers: readonly OfferRow[], now: Date = new Date
     if (!name) continue;
     const shared = pantry.get(name);
     if (shared) shared.push(offer);
-    else if (pantry.size < MAX_INGREDIENTS) pantry.set(name, [offer]);
+    else pantry.set(name, [offer]);
   }
   return pantry;
 }

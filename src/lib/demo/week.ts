@@ -1,6 +1,7 @@
 import { cleanProductName } from "@/lib/offers/ingredients";
 import type { OfferRow } from "@/lib/offers/types";
 import type { IngredientLine, Recipe } from "@/lib/recipes/client";
+import { byOfferShare } from "@/lib/recipes/onSale";
 import type { Week } from "@/lib/week";
 import type { DemoData, DemoPrice, DemoProduct, DemoRecipe } from "./data";
 
@@ -24,12 +25,11 @@ export function demoWeek(data: DemoData, store: { chain: string; store_id: strin
   const pantry = new Map<string, OfferRow[]>();
   for (const [id, offer] of offers) pantry.set(pantryName(products.get(id)!), [offer]);
 
-  const recipes = data.recipes
-    .map((recipe) => toRecipe(recipe, products, prices, offers))
-    .filter((recipe) => recipe.matchedIngredients.length > 0)
-    .map((recipe, index) => ({ recipe, index, share: onOfferShare(recipe) }))
-    .sort((a, b) => b.share - a.share || a.index - b.index)
-    .map(({ recipe }) => recipe);
+  const recipes = byOfferShare(
+    data.recipes
+      .map((recipe) => toRecipe(recipe, products, prices, offers))
+      .filter((recipe) => recipe.matchedIngredients.length > 0),
+  );
 
   return { pantry, recipes };
 }
@@ -117,11 +117,6 @@ function toRecipe(
 function lineCost(product: DemoProduct | undefined, price: DemoPrice | undefined, amount: number): number {
   if (!product || !price) return 0;
   return (amount / product.pack.amount) * (price.offer_price ?? price.price);
-}
-
-function onOfferShare(recipe: Recipe): number {
-  const counted = recipe.matchedIngredients.length + recipe.missingIngredients.length;
-  return counted === 0 ? 0 : recipe.matchedIngredients.length / counted;
 }
 
 function unique(values: string[]): string[] {

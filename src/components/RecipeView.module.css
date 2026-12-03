@@ -236,9 +236,9 @@
 .source {
   position: relative;
   justify-self: start;
-  min-height: 36px;
-  display: inline-flex;
-  align-items: center;
+  /* Inline, not flex: a flex box would drop the space between "Visa" and the hidden product name. */
+  display: inline-block;
+  padding: 8px 0;
   font-weight: 500;
   text-underline-offset: 3px;
   border-radius: var(--radius);

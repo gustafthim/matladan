@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import Link from "next/link";
+import { BasketButton } from "@/components/BasketButton";
 import { Credits, DemoToggle } from "@/components/DemoToggle";
 import { Sky } from "@/components/Sky";
 import "./globals.css";
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Credits />
           </footer>
         </div>
+        <BasketButton />
       </body>
     </html>
   );

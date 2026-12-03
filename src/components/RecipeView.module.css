@@ -87,23 +87,130 @@
   font-weight: 500;
 }
 
-.ingredients,
 .notes {
   list-style: none;
   display: grid;
   gap: 8px;
 }
 
-.onSale {
+/* Made to cook from: one line per ingredient, the amount set apart, room between lines. */
+.ingredients {
+  list-style: none;
+  display: grid;
+}
+
+.line + .line {
+  border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.lineRow {
+  min-height: 44px;
+  padding: 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.1rem;
+  line-height: 1.35;
+}
+
+.lineText {
+  flex: 1;
+}
+
+.amount {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.disclosure > summary {
+  list-style: none;
+  cursor: pointer;
+  border-radius: var(--radius);
+}
+
+.disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure > summary:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* A chevron that turns down when the line opens. */
+.chevron {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  margin-right: 4px;
+  border-right: 2px solid var(--ink-muted);
+  border-bottom: 2px solid var(--ink-muted);
+  rotate: -45deg;
+  transition: rotate 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.disclosure[open] .chevron {
+  rotate: 45deg;
+}
+
+.lineDetails {
+  padding: 0 0 12px;
   display: grid;
   gap: 6px;
+  font-size: 0.95rem;
+}
+
+.plan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.add {
+  min-height: 48px;
+  padding: 0 18px;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 500;
+  letter-spacing: inherit;
+  color: var(--ink);
+  background: var(--yellow);
+  border: none;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-row);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: scale 120ms ease-out;
+}
+
+.add:active:not(:disabled) {
+  scale: 0.97;
+}
+
+.add:disabled {
+  background: var(--white);
+  cursor: default;
+}
+
+.add:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron,
+  .add {
+    transition: none;
+  }
 }
 
 .steps {
   padding-left: 1.4em;
   display: grid;
-  gap: 10px;
-  line-height: 1.4;
+  gap: 14px;
+  font-size: 1.1rem;
+  line-height: 1.45;
 }
 
 .offers {
@@ -122,8 +229,11 @@
 }
 
 .tag {
+  flex: none;
   justify-self: start;
   padding: 1px 8px;
+  font-size: 0.9rem;
+  font-weight: 500;
   background: var(--yellow);
   border-radius: var(--radius);
 }

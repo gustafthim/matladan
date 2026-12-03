@@ -2,5 +2,6 @@
   display: grid;
   align-content: start;
   justify-items: center;
-  padding: 40px 0 56px;
+  /* Room at the bottom for the floating basket button, so it never covers the last row. */
+  padding: 40px 0 112px;
 }

@@ -30,6 +30,26 @@ const PLACES = [
   ["Västerås", "Centrum", "Stora Gatan 30", "722 12"],
 ];
 
+/**
+ * Made-up brands per top category, so the recipe view can say which pack to look for. Each product gets one,
+ * picked from its key, so every run gives the same brand.
+ */
+const BRANDS = {
+  "Kött, chark & fågel": ["Gårdsgott", "Ängsgården", "Bygdens"],
+  "Fisk & skaldjur": ["Havsbris", "Kustfångst"],
+  "Mejeri, ost & ägg": ["Ängsmejeriet", "Fjällmjölk"],
+  Vegetariskt: ["Gröna fältet"],
+  "Frukt & grönt": ["Odlarna", "Solgläntan"],
+  Fryst: ["Frostbiten"],
+  Skafferi: ["Skafferiet", "Kryddboden", "Vardagsvaror"],
+};
+
+function brandOf(key, category) {
+  const brands = BRANDS[category.split(">")[0].trim()] ?? ["Vardagsvaror"];
+  const hash = [...key].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+  return brands[hash % brands.length];
+}
+
 /** Products on offer per store. */
 const OFFERS_PER_STORE = 28;
 
@@ -125,7 +145,13 @@ const data = {
   attribution: "Påhittad demodata",
   chains: Object.fromEntries(Object.entries(CHAINS).map(([chain, { label }]) => [chain, label])),
   stores,
-  products: PRODUCTS.map(([id, name, category, amount, unit]) => ({ id, name, category, pack: { amount, unit } })),
+  products: PRODUCTS.map(([id, name, category, amount, unit]) => ({
+    id,
+    name,
+    brand: brandOf(id, category),
+    category,
+    pack: { amount, unit },
+  })),
   prices: Object.fromEntries(stores.map((store, index) => [`${store.chain}:${store.store_id}`, buildPrices(store, 7919 * (index + 1))])),
   recipes: buildRecipes(),
 };

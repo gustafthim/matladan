@@ -1,0 +1,157 @@
+/**
+ * The week's plan: the recipes in the basket with how many lunchboxes of each, which of them goes on which
+ * day, and what has been ticked off while shopping. Plain data and pure updates, kept in localStorage.
+ */
+
+export const DAYS = [
+  { id: "mon", label: "Måndag" },
+  { id: "tue", label: "Tisdag" },
+  { id: "wed", label: "Onsdag" },
+  { id: "thu", label: "Torsdag" },
+  { id: "fri", label: "Fredag" },
+  { id: "sat", label: "Lördag" },
+  { id: "sun", label: "Söndag" },
+] as const;
+
+export const MEALS = [
+  { id: "lunch", label: "Lunch" },
+  { id: "dinner", label: "Middag" },
+] as const;
+
+export type SlotId = `${(typeof DAYS)[number]["id"]}-${(typeof MEALS)[number]["id"]}`;
+
+/** Every slot of the week, Monday's lunch first. */
+export const SLOTS: SlotId[] = DAYS.flatMap((day) => MEALS.map((meal) => `${day.id}-${meal.id}` as SlotId));
+
+export interface PlanItem {
+  recipeId: string;
+  /** How many lunchboxes to cook. */
+  portions: number;
+}
+
+export interface Plan {
+  items: PlanItem[];
+  /** The recipe each slot eats, by slot. */
+  slots: Partial<Record<SlotId, string>>;
+  /** The shopping list rows ticked off, by key. */
+  checked: string[];
+}
+
+export const EMPTY_PLAN: Plan = { items: [], slots: {}, checked: [] };
+
+/** The most lunchboxes of one recipe; a hundred is past any week. */
+export const MAX_PORTIONS = 99;
+
+export function portionsOf(plan: Plan, recipeId: string): number {
+  return plan.items.find((item) => item.recipeId === recipeId)?.portions ?? 0;
+}
+
+export function totalPortions(plan: Plan): number {
+  return plan.items.reduce((sum, item) => sum + item.portions, 0);
+}
+
+/** How many of the recipe's lunchboxes are on a day. */
+export function placed(plan: Plan, recipeId: string): number {
+  return SLOTS.filter((slot) => plan.slots[slot] === recipeId).length;
+}
+
+/** How many of the recipe's lunchboxes are not on a day yet. */
+export function remaining(plan: Plan, recipeId: string): number {
+  return portionsOf(plan, recipeId) - placed(plan, recipeId);
+}
+
+/**
+ * The recipe with this many lunchboxes, added when new and removed at 0. With fewer lunchboxes than days it
+ * is on, the last days lose it.
+ */
+export function setPortions(plan: Plan, recipeId: string, portions: number): Plan {
+  const count = Math.min(MAX_PORTIONS, Math.max(0, Math.round(portions)));
+  if (count === 0) return removeItem(plan, recipeId);
+
+  const exists = plan.items.some((item) => item.recipeId === recipeId);
+  const items = exists
+    ? plan.items.map((item) => (item.recipeId === recipeId ? { ...item, portions: count } : item))
+    : [...plan.items, { recipeId, portions: count }];
+  return { ...plan, items, slots: keepPlaced(plan.slots, recipeId, count) };
+}
+
+export function removeItem(plan: Plan, recipeId: string): Plan {
+  return {
+    ...plan,
+    items: plan.items.filter((item) => item.recipeId !== recipeId),
+    slots: keepPlaced(plan.slots, recipeId, 0),
+  };
+}
+
+/** The slot eats the recipe, or nothing for null. A recipe with no lunchbox left can't take another slot. */
+export function assignSlot(plan: Plan, slot: SlotId, recipeId: string | null): Plan {
+  const slots = { ...plan.slots };
+  if (recipeId === null) {
+    delete slots[slot];
+    return { ...plan, slots };
+  }
+  if (plan.slots[slot] !== recipeId && remaining(plan, recipeId) <= 0) return plan;
+  slots[slot] = recipeId;
+  return { ...plan, slots };
+}
+
+/**
+ * Every empty slot, in order, gets the next recipe in turn that has lunchboxes left, so the week varies:
+ * soup for lunch, pasta for dinner, rather than a week of soup first.
+ */
+export function fillWeek(plan: Plan): Plan {
+  let next = plan;
+  let turn = 0;
+  for (const slot of SLOTS) {
+    if (next.slots[slot]) continue;
+    const left = next.items.filter((candidate) => remaining(next, candidate.recipeId) > 0);
+    if (left.length === 0) break;
+    next = assignSlot(next, slot, left[turn % left.length].recipeId);
+    turn++;
+  }
+  return next;
+}
+
+export function toggleChecked(plan: Plan, key: string): Plan {
+  const checked = plan.checked.includes(key) ? plan.checked.filter((other) => other !== key) : [...plan.checked, key];
+  return { ...plan, checked };
+}
+
+/** A stored plan, or the empty plan for anything else (an old shape, a hand-edited value). */
+export function parsePlan(raw: string | null): Plan {
+  if (!raw) return EMPTY_PLAN;
+  try {
+    const value = JSON.parse(raw) as Partial<Plan>;
+    const items = Array.isArray(value.items)
+      ? value.items.filter(
+          (item): item is PlanItem =>
+            typeof item?.recipeId === "string" && Number.isInteger(item.portions) && item.portions > 0,
+        )
+      : [];
+    const slots = Object.fromEntries(
+      Object.entries(value.slots ?? {}).filter(
+        ([slot, recipeId]) => SLOTS.includes(slot as SlotId) && items.some((item) => item.recipeId === recipeId),
+      ),
+    ) as Plan["slots"];
+    const checked = Array.isArray(value.checked) ? value.checked.filter((key) => typeof key === "string") : [];
+    return { items, slots, checked };
+  } catch {
+    return EMPTY_PLAN;
+  }
+}
+
+/** The slots that eat the recipe, the first `count` of them kept. */
+function keepPlaced(slots: Plan["slots"], recipeId: string, count: number): Plan["slots"] {
+  let kept = 0;
+  const next: Plan["slots"] = {};
+  for (const slot of SLOTS) {
+    const eats = slots[slot];
+    if (!eats) continue;
+    if (eats !== recipeId) next[slot] = eats;
+    else if (kept < count) {
+      next[slot] = eats;
+      kept++;
+    }
+  }
+  return next;
+}

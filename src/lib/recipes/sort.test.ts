@@ -6,7 +6,7 @@ import { availableSorts, sortRecipes } from "./sort";
 const ids = (recipes: { id: string }[]) => recipes.map((r) => r.id);
 const minutes = (total: number | null) => ({ prep: null, cook: null, total });
 const rated = (value: number, best: number | null = 5) => ({ value, best, count: 3 });
-const priced = (perServing: number) => ({ perServing, lines: [] });
+const priced = (perServing: number) => ({ perServing, lines: [], usualLines: [] });
 
 const boxes: Recipe[] = [
   recipe({ id: "dyr", cost: priced(52), minutes: minutes(20), rating: rated(3), matchedIngredients: ["a"] }),

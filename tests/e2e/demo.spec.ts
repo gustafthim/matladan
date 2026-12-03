@@ -71,7 +71,14 @@ test("receptvyn visar vad varje ingrediens kostar och priset per matlåda", asyn
   const ingredients = page.getByRole("region", { name: "Ingredienser" });
   await expect(ingredients).toContainText(/(≈ \d+|< 1) kr/);
   await expect(ingredients.getByText(/kr totalt/)).toBeVisible();
-  await expect(ingredients.getByRole("list", { name: /^Erbjudanden för/ }).first()).toContainText("På rea");
+  // A line on offer opens to the pack to look for, its brand, the offer and what the line costs.
+  const onSale = ingredients.locator("summary").filter({ hasText: "Rea" }).first();
+  await onSale.click();
+  const opened = onSale.locator("..");
+  await expect(opened.getByRole("list", { name: /^Erbjudanden för/ })).toContainText("På rea");
+  await expect(opened.getByRole("list", { name: /^Erbjudanden för/ })).toContainText(/ · \p{L}+/u);
+  await expect(opened).toContainText(/t\.o\.m\. \d+ \p{L}+/u);
+  await expect(opened).toContainText(/(≈ \d+|< 1) kr för /);
   await expect(page.getByRole("link", { name: /Originalreceptet/ })).toHaveCount(0);
 });
 

@@ -10,18 +10,23 @@ export interface OfferFacts {
   until: string | null;
 }
 
-export function offerFacts(offer: OfferRow): OfferFacts {
+export function offerFacts(offer: Pick<OfferRow, "price" | "offer_price" | "offer_valid_until">): OfferFacts {
   const price = offer.offer_price ?? offer.price;
   const usual = offer.price !== null && price !== null && offer.price > price ? offer.price : null;
   return {
     price: price === null ? null : PRICE.format(price),
     usualPrice: usual === null ? null : PRICE.format(usual),
-    until: lastDay(offer.offer_valid_until),
+    until: offerUntil(offer.offer_valid_until),
   };
 }
 
+/** "89,00 kr". */
+export function formatPrice(amount: number): string {
+  return PRICE.format(amount);
+}
+
 /** Primat gives the end as an instant ("2026-12-25T22:59:59Z"); shoppers think in Swedish days. */
-function lastDay(validUntil: string | null): string | null {
+export function offerUntil(validUntil: string | null): string | null {
   if (!validUntil) return null;
   const until = new Date(validUntil);
   return Number.isNaN(until.getTime()) ? null : DAY.format(until);

@@ -1,0 +1,288 @@
+.view {
+  width: min(760px, 100%);
+  display: grid;
+  gap: 14px;
+}
+
+.back {
+  justify-self: start;
+  font-size: 1.05rem;
+  text-decoration: none;
+}
+
+.back:hover,
+.back:focus-visible {
+  text-decoration: underline;
+  outline: none;
+}
+
+.title {
+  font-size: clamp(2.4rem, 6vw, 4.5rem);
+  line-height: 0.95;
+  font-weight: 600;
+  letter-spacing: var(--tracking-display);
+}
+
+.status {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  font-size: 1.1rem;
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+.strong {
+  font-weight: 500;
+}
+
+.card {
+  padding: 18px 20px;
+  background: var(--white);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  display: grid;
+  gap: 12px;
+}
+
+.cardHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.heading {
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: var(--tracking-title);
+}
+
+/* The week's cost: large figures, the yellow card the eye lands on first. */
+.summary {
+  padding: 18px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 32px;
+  background: var(--yellow);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+}
+
+.figure {
+  display: grid;
+  gap: 2px;
+}
+
+.big {
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-title);
+  font-variant-numeric: tabular-nums;
+}
+
+.days {
+  list-style: none;
+  display: grid;
+}
+
+.day {
+  padding: 8px 0;
+  display: grid;
+  grid-template-columns: 6.5em minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.day + .day {
+  border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.dayName {
+  font-weight: 500;
+}
+
+/* On a phone each slot gets the full width, so a recipe's name fits. */
+@media (max-width: 560px) {
+  .day {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.slot {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 1rem;
+  letter-spacing: inherit;
+  color: var(--ink-muted);
+  text-overflow: ellipsis;
+  background: color-mix(in srgb, var(--sky) 16%, var(--white));
+  border: none;
+  border-radius: var(--radius);
+  appearance: none;
+  cursor: pointer;
+}
+
+.slot[data-filled] {
+  font-weight: 500;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--yellow) 30%, var(--white));
+}
+
+.slot:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.items {
+  list-style: none;
+  display: grid;
+}
+
+.item {
+  padding: 10px 0;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.item + .item {
+  border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.thumb {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  font-size: 1.5rem;
+  background: color-mix(in srgb, var(--yellow) 22%, var(--white));
+  border-radius: var(--radius);
+}
+
+.itemTitle {
+  font-size: 1.1rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.itemTitle:hover,
+.itemTitle:focus-visible {
+  text-decoration: underline;
+}
+
+.itemControls {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.remove {
+  min-height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  letter-spacing: inherit;
+  color: var(--ink-muted);
+  background: none;
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.remove:hover,
+.remove:focus-visible {
+  color: var(--ink);
+  text-decoration: underline;
+  outline: none;
+}
+
+.disclosure > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+  cursor: pointer;
+}
+
+.disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure > summary:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+  border-radius: var(--radius);
+}
+
+.chevron {
+  width: 10px;
+  height: 10px;
+  border-right: 2px solid var(--ink-muted);
+  border-bottom: 2px solid var(--ink-muted);
+  rotate: -45deg;
+  transition: rotate 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.disclosure[open] .chevron {
+  rotate: 45deg;
+}
+
+.facts {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.primary,
+.secondary {
+  min-height: 48px;
+  padding: 0 22px;
+  display: inline-grid;
+  place-items: center;
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 500;
+  letter-spacing: inherit;
+  color: var(--ink);
+  text-decoration: none;
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.primary {
+  background: var(--yellow);
+  box-shadow: var(--shadow-row);
+}
+
+.secondary {
+  justify-self: start;
+  background: var(--white);
+}
+
+.primary:focus-visible,
+.secondary:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}

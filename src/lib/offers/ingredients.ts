@@ -130,3 +130,23 @@ function beforePackSize(name: string): string {
   const first = name.search(PACK_SIZE);
   return first > 0 && /\p{L}/u.test(name.slice(0, first)) ? name.slice(0, first) : name;
 }
+
+/** A food category's place in the shopping list: lunchbox staples first, as in the pantry. */
+export function categoryRank(category: string | null): number {
+  return rank(category) ?? PRIORITY.length + 1;
+}
+
+/**
+ * The pack size an offer's name states ("Falukorv 800g", "Krossade tomater 3x400 g", "Wienerkorv 15-pack"),
+ * in grams, millilitres or pieces; null when it states none.
+ */
+export function packSize(name: string): { amount: number; unit: "g" | "ml" | "st" } | null {
+  const match = /\b(\d+(?:[.,]\d+)?)(?:\s*x\s*(\d+))?[\s-]*(kg|g|hg|l|dl|cl|ml|st|pack|p)\b/i.exec(name);
+  if (!match) return null;
+  const [, number, times, unit] = match;
+  // "3x400 g" is three packs of 400 g: the first number counts packs, the second is the size.
+  const size = Number((times ?? number).replace(",", ".")) * (times ? Number(number) : 1);
+  const factor = { kg: 1000, g: 1, hg: 100, l: 1000, dl: 100, cl: 10, ml: 1, st: 1, pack: 1, p: 1 }[unit.toLowerCase()]!;
+  const base = /^(kg|g|hg)$/i.test(unit) ? "g" : /^(l|dl|cl|ml)$/i.test(unit) ? "ml" : "st";
+  return { amount: size * factor, unit: base };
+}

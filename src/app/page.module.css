@@ -19,6 +19,20 @@
   margin-right: -0.065em;
   color: var(--cream);
   text-shadow: var(--text-on-wood-shadow);
+  position: relative;
+}
+
+/* A soft shade on the table right behind the wordmark, so cream type keeps its contrast over a white plate
+   while the rest of the photo stays light. The label under it has one too (StorePicker.module.css). */
+.wordmark::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -0.2em -0.2em -0.12em;
+  border-radius: 0.3em;
+  background: color-mix(in srgb, var(--ink) 46%, transparent);
+  filter: blur(0.16em);
+  pointer-events: none;
 }
 
 /* Higher up on phones, so the results still have room above the on-screen keyboard. */

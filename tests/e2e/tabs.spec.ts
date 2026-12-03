@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import sharp from "sharp";
 import { tab, transitionsDone } from "./helpers";
 
 // Runs against the mocked API (scripts/e2e.mjs builds with https://api.e2e.test) and the mock offers of
@@ -143,6 +144,79 @@ test("Visa veckan i receptlådan går till veckan, och Bakåt därifrån till li
   await expect(page).toHaveURL(/\/matlador\/$/);
   await expect(page.getByRole("dialog")).toBeHidden();
 });
+
+test("en ny vy kommer in under flikfältet, aldrig över det", async ({ page, browserName }) => {
+  // Windows WebKit leaves a view transition's layers and fades out of a screenshot, so it can't show this.
+  test.skip(browserName === "webkit", "WebKit on Windows doesn't draw view transitions into screenshots");
+  await chooseStore(page, [wok, ...Array.from({ length: 12 }, (_, i) => filler(i + 2))]);
+  await goTo(page, "Veckan");
+  // Two tabs that stay the same, over the list that comes in under them.
+  const still = [tab(page, "Handla"), tab(page, "Laga")];
+
+  await freezeNextTransition(page);
+  await tab(page, "Matlådor").click();
+  await seekTransition(page, 400);
+  const during = await Promise.all(still.map((one) => one.screenshot()));
+  await seekTransition(page, null);
+  await expect(heading(page, "Veckans matlådor")).toBeVisible();
+  await transitionsDone(page);
+  const after = await Promise.all(still.map((one) => one.screenshot()));
+
+  // Mid-transition the list passes under the bar's glass, as it scrolls under it, so the tabs look as they do
+  // once it has settled. Painted over the bar, the list's text and cards would cover them.
+  for (const [index, image] of during.entries()) {
+    expect(await changedShare(image, after[index])).toBeLessThan(0.03);
+  }
+});
+
+/** Pauses every animation of the next view transition as soon as it starts. */
+async function freezeNextTransition(page: Page) {
+  await page.evaluate(() => {
+    const frozen = new Promise<void>((resolve) => {
+      const freeze = () => {
+        const animations = document.getAnimations().filter((animation) => {
+          return (animation.effect as KeyframeEffect | null)?.pseudoElement?.startsWith("::view-transition");
+        });
+        if (animations.length === 0) return requestAnimationFrame(freeze);
+        animations.forEach((animation) => animation.pause());
+        resolve();
+      };
+      requestAnimationFrame(freeze);
+    });
+    (window as Window & { frozen?: Promise<void> }).frozen = frozen;
+  });
+}
+
+/** Moves the frozen view transition to `time` ms after its start, or lets it play on from there with `null`. */
+async function seekTransition(page: Page, time: number | null) {
+  await page.evaluate(async (time) => {
+    await (window as Window & { frozen?: Promise<void> }).frozen;
+    for (const animation of document.getAnimations()) {
+      const effect = animation.effect as KeyframeEffect | null;
+      if (!effect?.pseudoElement?.startsWith("::view-transition")) continue;
+      if (time === null) animation.play();
+      else animation.currentTime = time;
+    }
+  }, time);
+  // Two frames, so the seeked state is on screen.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+/**
+ * The share of pixels that differ (by more than 24 of 255 in a channel) between two screenshots, softened first:
+ * a snapshot can sit a fraction of a pixel off the live bar, which only moves the edges of its glyphs.
+ */
+async function changedShare(one: Buffer, other: Buffer): Promise<number> {
+  const soft = (image: Buffer) => sharp(image).removeAlpha().blur(3).raw().toBuffer();
+  const [a, b] = await Promise.all([soft(one), soft(other)]);
+  expect(a.length).toBe(b.length);
+  let changed = 0;
+  for (let i = 0; i < a.length; i += 3) {
+    const difference = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]));
+    if (difference > 24) changed++;
+  }
+  return changed / (a.length / 3);
+}
 
 /** Scrolled to the end, the content and the footer under it sit wholly above the tab bar. */
 async function expectClearAtBottom(page: Page, content: Locator) {

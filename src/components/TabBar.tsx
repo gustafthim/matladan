@@ -17,8 +17,8 @@ interface Tab {
 }
 
 /**
- * The tabs, left to right. A navigation to a tab to the right slides forward, to the left back. A new view
- * is one more entry here.
+ * The tabs, left to right. Switching tabs fades one view into the next (`nav-tab`): they are peers, so no
+ * direction. A new view is one more entry here.
  */
 const TABS: readonly Tab[] = [
   {
@@ -70,6 +70,8 @@ const TABS: readonly Tab[] = [
 /** The views the tab bar is on: every view of a store's week, not the landing. */
 const SECTION = "/matlador/";
 
+const TAB_SWITCH = ["nav-tab"];
+
 /**
  * Apple's tab bar, fixed at the bottom of every /matlador/ view while a store is chosen: an icon and a label
  * per view, the current one marked. Views leave room for it at the bottom (shell.module.css), and the recipe
@@ -87,7 +89,7 @@ export function TabBar() {
       <ul className={styles.tabs}>
         {TABS.map((tab, index) => (
           <li key={tab.href}>
-            <TabLink tab={tab} plan={plan} current={index === current} direction={direction(current, index)} />
+            <TabLink tab={tab} plan={plan} current={index === current} />
           </li>
         ))}
       </ul>
@@ -99,10 +101,9 @@ interface TabLinkProps {
   tab: Tab;
   plan: Plan;
   current: boolean;
-  direction: string[] | undefined;
 }
 
-function TabLink({ tab, plan, current, direction }: TabLinkProps) {
+function TabLink({ tab, plan, current }: TabLinkProps) {
   const badge = tab.badge?.(plan);
   const counted = badge && badge.count > 0 ? badge : null;
   return (
@@ -111,7 +112,7 @@ function TabLink({ tab, plan, current, direction }: TabLinkProps) {
       className={styles.tab}
       aria-current={current ? "page" : undefined}
       aria-label={counted ? `${tab.label}, ${counted.text}` : undefined}
-      transitionTypes={direction}
+      transitionTypes={current ? undefined : TAB_SWITCH}
       data-tour={`tab-${tab.label.toLowerCase()}`}
     >
       <span className={styles.iconWrap}>
@@ -127,12 +128,6 @@ function TabLink({ tab, plan, current, direction }: TabLinkProps) {
       <span className={styles.label}>{tab.label}</span>
     </Link>
   );
-}
-
-/** Forward to a tab to the right, back to one to the left; from a view that isn't a tab, forward. */
-function direction(from: number, to: number): string[] | undefined {
-  if (from === to) return undefined;
-  return [from === -1 || to > from ? "nav-forward" : "nav-back"];
 }
 
 function withSlash(pathname: string): string {

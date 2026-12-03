@@ -15,6 +15,7 @@
 .blurred,
 .photo,
 .shade,
+.shade::before,
 .shade::after {
   position: absolute;
   inset: 0;
@@ -43,11 +44,35 @@
   opacity: 0;
 }
 
-/* The landing: a veil that is darkest at the top and through the band where the wordmark and the search stand,
-   so cream type keeps 3:1 even over a white plate, and lightest below, where the food shows. Darker towards
-   every edge, as if the light fell on the middle of the table. */
-.shade {
+/* The landing: a light veil, so the photo stays bright and warm, darker at the top behind the header and at the
+   bottom behind the footer, and darker towards every edge, as if the light fell on the middle of the table. The
+   wordmark and the label carry a soft shade of their own (page.module.css, StorePicker.module.css). */
+.shade::before {
+  content: "";
   background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ink) 50%, transparent) 0%,
+      color-mix(in srgb, var(--ink) 26%, transparent) 20%,
+      color-mix(in srgb, var(--ink) 20%, transparent) 50%,
+      color-mix(in srgb, var(--ink) 12%, transparent) 70%,
+      color-mix(in srgb, var(--ink) 8%, transparent) 80%,
+      color-mix(in srgb, var(--ink) 52%, transparent) 100%
+    ),
+    radial-gradient(120% 85% at 50% 48%, transparent 45%, color-mix(in srgb, var(--ink) 48%, transparent) 100%);
+  transition: opacity 900ms var(--ease-calm);
+}
+
+.table[data-view="inner"] .shade::before {
+  opacity: 0;
+}
+
+/* The other views: the blurred table under a deep espresso veil, darkest at the top and towards the edges, a
+   warm dark surface for cream type and cards. It takes over from the landing's veil as the photo blurs. */
+.shade::after {
+  content: "";
+  background:
+    linear-gradient(color-mix(in srgb, var(--ink) 50%, transparent), color-mix(in srgb, var(--ink) 50%, transparent)),
     linear-gradient(
       180deg,
       color-mix(in srgb, var(--ink) 74%, transparent) 0%,
@@ -58,12 +83,6 @@
       color-mix(in srgb, var(--ink) 48%, transparent) 100%
     ),
     radial-gradient(120% 85% at 50% 48%, transparent 40%, color-mix(in srgb, var(--ink) 62%, transparent) 100%);
-}
-
-/* The other views: the blurred table under an even espresso veil, a warm dark surface for cream type and cards. */
-.shade::after {
-  content: "";
-  background: color-mix(in srgb, var(--ink) 50%, transparent);
   opacity: 0;
   transition: opacity 900ms var(--ease-calm);
 }
@@ -74,6 +93,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .photo,
+  .shade::before,
   .shade::after {
     transition: none;
   }

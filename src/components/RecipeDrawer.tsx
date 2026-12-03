@@ -79,7 +79,14 @@ export function RecipeDrawer({ store, week, id, onClosed }: RecipeDrawerProps) {
           </button>
         </div>
         {recipe ? (
-          <RecipeDetails key={recipe.id} store={store} recipe={recipe} pantry={week.pantry} titleId={TITLE_ID} />
+          <RecipeDetails
+            key={recipe.id}
+            store={store}
+            recipe={recipe}
+            recipes={week.recipes}
+            pantry={week.pantry}
+            titleId={TITLE_ID}
+          />
         ) : (
           <p id={TITLE_ID} className={styles.missing}>
             Receptet finns inte bland veckans matlådor.

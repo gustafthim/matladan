@@ -209,6 +209,11 @@
   color: var(--ink-muted);
 }
 
+/* "använder din rest av nötfärs": in ink, so it reads apart from the muted price and time. */
+.rest {
+  color: var(--ink);
+}
+
 .tag {
   padding: 1px 8px;
   font-size: 0.85rem;

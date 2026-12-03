@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { formatPrice, offerFacts, offerUntil } from "@/lib/offers/format";
 import type { Pantry } from "@/lib/offers/ingredients";
 import { offerLink } from "@/lib/offers/link";
 import type { OfferRow } from "@/lib/offers/types";
+import { boxesText, portionHint, type PortionHint } from "@/lib/plan/leftovers";
 import { portionsOf, setPortions } from "@/lib/plan/plan";
 import { useStorePlan } from "@/lib/plan/usePlan";
 import type { IngredientLine, LineProduct, Recipe } from "@/lib/recipes/client";
@@ -18,6 +19,8 @@ import styles from "./RecipeView.module.css";
 interface RecipeDetailsProps {
   store: SelectedStore;
   recipe: Recipe;
+  /** The week's recipes, so the basket's leftovers count every recipe in it. */
+  recipes: readonly Recipe[];
   pantry: Pantry;
   /** The title's id, for the dialog or region the recipe is shown in to be named by it. */
   titleId: string;
@@ -28,7 +31,7 @@ interface RecipeDetailsProps {
  * the ingredients with the offer behind each discounted one, the steps and a link to the original.
  * The recipe drawer shows it (RecipeDrawer); give it a `key` per recipe, so the chosen count starts over.
  */
-export function RecipeDetails({ store, recipe, pantry, titleId }: RecipeDetailsProps) {
+export function RecipeDetails({ store, recipe, recipes, pantry, titleId }: RecipeDetailsProps) {
   const { plan, update } = useStorePlan(store);
   const servings = servingsCount(recipe.servings) ?? 1;
   const inBasket = portionsOf(plan, recipe.id);
@@ -36,6 +39,10 @@ export function RecipeDetails({ store, recipe, pantry, titleId }: RecipeDetailsP
   // The basket's count until the visitor picks another; storage is only read once hydrated.
   const portions = chosen ?? (inBasket || servings);
   const factor = portions / servings;
+  const hint = useMemo(
+    () => portionHint(plan, recipes, pantry, recipe, portions),
+    [plan, recipes, pantry, recipe, portions],
+  );
 
   return (
     <article className={styles.recipe}>
@@ -62,6 +69,7 @@ export function RecipeDetails({ store, recipe, pantry, titleId }: RecipeDetailsP
           }
         />
       </div>
+      {hint && <LeftoverHint hint={hint} onChoose={setChosen} />}
 
       <div className={styles.columns}>
         <section className={styles.card} aria-labelledby={`${titleId}-ingredients`}>
@@ -134,6 +142,27 @@ export function RecipeDetails({ store, recipe, pantry, titleId }: RecipeDetailsP
         </ExternalLink>
       )}
     </article>
+  );
+}
+
+/**
+ * What the chosen count leaves over of the pack worth the most, how many more lunchboxes it makes, and, when
+ * a few more use the pack up without another pack of anything, a tap that sets the stepper to that count.
+ */
+function LeftoverHint({ hint, onChoose }: { hint: PortionHint; onChoose: (count: number) => void }) {
+  const { leftover, covers, suggestion } = hint;
+  return (
+    <p className={styles.hint}>
+      <span>
+        {leftover.text} {leftover.name} blir över
+        {covers >= 0.5 && `, räcker till ${boxesText(covers)} till`}
+      </span>
+      {suggestion !== null && (
+        <button type="button" className={styles.hintAction} onClick={() => onChoose(suggestion)}>
+          Ändra till {suggestion} matlådor
+        </button>
+      )}
+    </p>
   );
 }
 

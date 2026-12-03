@@ -42,10 +42,11 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
     week loads it shows a skeleton of the list (`aria-busy`, a hidden "Laddar veckans matlådor" status, a
     shimmer that stops under reduced motion); a week the page load already has shows at once.
   - `/matlador/vecka/`: the week, with its cost and savings, a calendar, the basket's recipes and their
-    counts, and the products several recipes share. The calendar is a week view: Monday to Sunday side by
-    side with this week's dates, today marked, and lunch above dinner. Each cell shows the lunchbox's emoji
-    and name under an invisible native select, so a phone opens its own picker. On a phone the week scrolls
-    sideways and opens on today.
+    counts, and the products several recipes share with what is left of the packs (a leftover that makes a
+    few more lunchboxes of a basket recipe says how many, and adds the whole ones with a tap). The calendar
+    is a week view: Monday to Sunday side by side with this week's dates, today marked, and lunch above
+    dinner. Each cell shows the lunchbox's emoji and name under an invisible native select, so a phone opens
+    its own picker. On a phone the week scrolls sideways and opens on today.
   - `/matlador/handla/`: the shopping list, with a checkbox per pack count and product, grouped by store
     category.
 
@@ -54,8 +55,9 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
 - A recipe opens in a drawer over the list (`RecipeDrawer.tsx`, a native modal `<dialog>`): a side panel on
   the right on a wide screen, with the list moving left beside it, and a full-height sheet from the bottom on
   a phone. It shows `RecipeDetails` (`RecipeView.tsx`): the facts, a portion stepper ("− 14 matlådor +") that
-  scales every amount (`src/lib/recipes/quantity.ts`), "Lägg i varukorgen", the ingredients, the steps and a
-  link to the original. The address is `/matlador/?recept=…` (`recipeHref`), so reload, shared links and
+  scales every amount (`src/lib/recipes/quantity.ts`), "Lägg i varukorgen" with a quiet line under it on what
+  the count leaves over of a pack (and a tap to the count that uses it up, when one is near), the
+  ingredients, the steps and a link to the original. The address is `/matlador/?recept=…` (`recipeHref`), so reload, shared links and
   Back/Forward work; Escape, ✕ or a tap outside close it, and focus goes back to the recipe's row. The old
   address `/matlador/recept/?id=…` replaces itself with the new one.
 - Links that open a new tab use `ExternalLink.tsx`: `target="_blank" rel="noopener noreferrer"`, a new-tab
@@ -116,8 +118,10 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
 - Corner radius `--radius` (3.6px), card shadow `--shadow-card`.
 - No recipe images: they belong to their publishers. Link to the recipe instead. A card shows an emoji for
   the dish's main ingredient (`src/lib/recipes/emoji.ts`), drawn by the visitor's own system.
-- Recipe cards stay minimal: the emoji, the title and one line of facts (price, time, "N på rea"). The whole
-  card is the link, and it gives under the finger at once. Everything else belongs in the recipe drawer.
+- Recipe cards stay minimal: the emoji, the title and one line of facts (price, time, "N på rea", and
+  "använder din rest av …" when the basket leaves something it would use; the leftover logic is
+  `src/lib/plan/leftovers.ts`). The whole card is the link, and it gives under the finger at once.
+  Everything else belongs in the recipe drawer.
 
 ## Working in this repo
 

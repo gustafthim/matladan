@@ -9,6 +9,7 @@ import {
   fillWeek,
   MEALS,
   placed,
+  portionsOf,
   remaining,
   removeItem,
   setPortions,
@@ -18,6 +19,7 @@ import {
   type SlotId,
   weekDates,
 } from "@/lib/plan/plan";
+import { boxesText, leftoverUses, type LeftoverUse } from "@/lib/plan/leftovers";
 import {
   shoppingList,
   weekTotals,
@@ -25,6 +27,7 @@ import {
   type WeekTotals,
 } from "@/lib/plan/shopping";
 import { useStorePlan } from "@/lib/plan/usePlan";
+import type { Pantry } from "@/lib/offers/ingredients";
 import type { Recipe } from "@/lib/recipes/client";
 import { recipeEmoji } from "@/lib/recipes/emoji";
 import { recipeHref } from "@/lib/recipes/href";
@@ -79,6 +82,7 @@ function WeekPlan({ store }: { store: SelectedStore }) {
             plan={plan}
             update={update}
             recipes={state.week.recipes}
+            pantry={state.week.pantry}
             groups={shoppingList(plan, state.week.recipes, state.week.pantry)}
           />
         ))}
@@ -105,17 +109,22 @@ interface PlannedWeekProps {
   plan: Plan;
   update: Update;
   recipes: readonly Recipe[];
+  pantry: Pantry;
   groups: ShoppingGroup[];
 }
 
-function PlannedWeek({ plan, update, recipes, groups }: PlannedWeekProps) {
+function PlannedWeek({ plan, update, recipes, pantry, groups }: PlannedWeekProps) {
   const find = (id: string) => recipes.find((recipe) => recipe.id === id);
   return (
     <>
       <Summary totals={weekTotals(groups)} portions={totalPortions(plan)} />
       <Calendar plan={plan} update={update} find={find} />
       <Basket plan={plan} update={update} find={find} />
-      <Shared groups={groups} />
+      <Shared
+        groups={groups}
+        uses={leftoverUses(plan, recipes, pantry)}
+        update={update}
+      />
       <div className={styles.actions}>
         <Link
           className={styles.primary}
@@ -411,8 +420,19 @@ function Basket({
   );
 }
 
-/** Products that serve several of the week's recipes, and what is left of the packs: folded away. */
-function Shared({ groups }: { groups: ShoppingGroup[] }) {
+/**
+ * Products that serve several of the week's recipes, and what is left of the packs, each with how many more
+ * lunchboxes of a basket recipe it makes and a tap that adds the whole ones: folded away.
+ */
+function Shared({
+  groups,
+  uses,
+  update,
+}: {
+  groups: ShoppingGroup[];
+  uses: Map<string, LeftoverUse>;
+  update: Update;
+}) {
   const rows = groups.flatMap((group) => group.rows);
   const shared = rows.filter((row) => row.usedIn.length > 1);
   const left = rows.filter((row) => row.leftover);
@@ -431,12 +451,45 @@ function Shared({ groups }: { groups: ShoppingGroup[] }) {
             {listText(row.usedIn)}
           </li>
         ))}
-        {left.map((row) => (
-          <li key={`left-${row.key}`}>
-            <span className={styles.strong}>{row.leftover}</span>{" "}
-            {row.label.toLocaleLowerCase("sv-SE")} blir över
-          </li>
-        ))}
+        {left.map((row) => {
+          const use = uses.get(row.key);
+          if (!use) {
+            return (
+              <li key={`left-${row.key}`}>
+                <span className={styles.strong}>{row.leftover}</span>{" "}
+                {row.label.toLocaleLowerCase("sv-SE")} blir över
+              </li>
+            );
+          }
+          return (
+            <li key={`left-${row.key}`} className={styles.leftover}>
+              <span>
+                <span className={styles.strong}>{use.leftover.text}</span>{" "}
+                {use.leftover.name} blir över, räcker till{" "}
+                {boxesText(use.covers)} till av {use.title}
+              </span>
+              {use.add > 0 && (
+                <button
+                  type="button"
+                  className={styles.addMore}
+                  // Two leftovers can offer the same lunchboxes: the name says which rest it uses.
+                  aria-label={`Lägg till ${boxesText(use.add)} av ${use.title} för resten av ${use.leftover.name}`}
+                  onClick={() =>
+                    update((next) =>
+                      setPortions(
+                        next,
+                        use.recipeId,
+                        portionsOf(next, use.recipeId) + use.add,
+                      ),
+                    )
+                  }
+                >
+                  Lägg till {use.add}
+                </button>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </details>
   );

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Recipe } from "./client";
 import { recipe } from "./fixtures";
-import { availableSorts, sortRecipes } from "./sort";
+import { availableSorts, sortByValue, sortRecipes } from "./sort";
 
 const ids = (recipes: { id: string }[]) => recipes.map((r) => r.id);
 const minutes = (total: number | null) => ({ prep: null, cook: null, total });
@@ -59,5 +59,13 @@ describe("sortRecipes", () => {
     sortRecipes(boxes, "cheap");
 
     expect(boxes).toEqual(copy);
+  });
+});
+
+describe("sortByValue", () => {
+  it("orders by a value from outside the recipe, ties and recipes without one keeping their order", () => {
+    // As "Använder rester först" does: what each recipe would use of the basket's leftovers.
+    const used: Record<string, number> = { mellan: 12, okänd: 30, billig: 12 };
+    expect(ids(sortByValue(boxes, (box) => used[box.id] ?? null, -1))).toEqual(["okänd", "billig", "mellan", "dyr"]);
   });
 });

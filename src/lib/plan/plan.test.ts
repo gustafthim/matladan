@@ -10,7 +10,7 @@ import {
   removeItem,
   setPortions,
   SLOTS,
-  toggleChecked,
+  setChecked,
   totalPortions,
   weekDates,
 } from "./plan";
@@ -100,18 +100,25 @@ describe("removeItem", () => {
   });
 });
 
-describe("toggleChecked", () => {
+describe("setChecked", () => {
   it("ticks a row off and back on", () => {
-    const once = toggleChecked(EMPTY_PLAN, "notfars");
+    const once = setChecked(EMPTY_PLAN, "notfars", true);
 
     expect(once.checked).toEqual(["notfars"]);
-    expect(toggleChecked(once, "notfars").checked).toEqual([]);
+    expect(setChecked(once, "notfars", false).checked).toEqual([]);
+  });
+
+  it("changes nothing when the row already is that way", () => {
+    const once = setChecked(EMPTY_PLAN, "notfars", true);
+
+    expect(setChecked(once, "notfars", true)).toBe(once);
+    expect(setChecked(EMPTY_PLAN, "notfars", false)).toBe(EMPTY_PLAN);
   });
 });
 
 describe("parsePlan", () => {
   it("reads back what was stored", () => {
-    const plan = toggleChecked(fillWeek(withSoupAndWok), "notfars");
+    const plan = setChecked(fillWeek(withSoupAndWok), "notfars", true);
 
     expect(parsePlan(JSON.stringify(plan))).toEqual(plan);
   });

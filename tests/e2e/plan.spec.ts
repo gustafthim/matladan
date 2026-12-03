@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { transitionsDone } from "./helpers";
 
 // The live flow runs against the mocked API (scripts/e2e.mjs builds with https://api.e2e.test) and the mock offers of
@@ -32,6 +32,8 @@ const filler = (n: number) => ({ ...wok, id: `f${n}`, title: `Matlåda ${n}`, in
 
 const ideas = (page: Page) => page.getByRole("list", { name: "Matlådeidéer" }).getByRole("listitem");
 const basketButton = (page: Page) => page.getByRole("link", { name: /^Varukorg/ });
+const progress = (page: Page) => page.getByRole("status").filter({ hasText: /klara$/ });
+const handlat = (page: Page) => page.getByText(/^Handlat \(\d+\)$/);
 
 async function chooseLiveStore(page: Page, recipes: unknown[]) {
   await page.route(RECIPES, (route: Route) => route.fulfill({ json: { recipes } }));
@@ -117,16 +119,18 @@ test("räknar om mängderna för 14 matlådor och planerar veckan med veckans er
   await expect(calendar.getByLabel("Söndag middag").locator("..")).toContainText("Kycklingwok");
 
   await openShopping(page);
-  await expect(page.getByRole("status")).toHaveText("0 av 3 klara");
+  await expect(progress(page)).toHaveText("0 av 3 klara");
   const chicken = page.getByRole("checkbox", { name: /Kycklingfilé/ });
   await expect(page.getByRole("listitem").filter({ has: chicken })).toContainText("1 400 g");
-  await chicken.check();
-  await expect(page.getByRole("status")).toHaveText("1 av 3 klara");
+  await chicken.click();
+  await expect(progress(page)).toHaveText("1 av 3 klara");
   await expect(page.getByText(/Reavarorna ≈ 104 kr/)).toBeVisible();
 
+  // A bought row waits under "Handlat", also after a reload.
   await page.reload();
+  await expect(progress(page)).toHaveText("1 av 3 klara");
+  await handlat(page).click();
   await expect(page.getByRole("checkbox", { name: /Kycklingfilé/ })).toBeChecked();
-  await expect(page.getByRole("status")).toHaveText("1 av 3 klara");
 });
 
 test("demoläget räknar veckans kostnad, besparing och pris per matlåda exakt", async ({ page }) => {
@@ -146,13 +150,14 @@ test("demoläget räknar veckans kostnad, besparing och pris per matlåda exakt"
   await expect(page.getByRole("region", { name: "Kalender" }).getByRole("status")).toHaveText(/^(\d+) av \1 utlagda$/);
 
   await openShopping(page);
-  const first = page.getByRole("checkbox").first();
-  await first.check();
-  await expect(page.getByRole("status")).toHaveText(/^1 av \d+ klara$/);
+  await page.getByRole("checkbox").first().click();
+  await expect(progress(page)).toHaveText(/^1 av \d+ klara$/);
   await expect(page.getByText(/^Totalt \d+/)).toBeVisible();
 
   await page.reload();
-  await expect(page.getByRole("checkbox").first()).toBeChecked();
+  await expect(handlat(page)).toHaveText("Handlat (1)");
+  await handlat(page).click();
+  await expect(page.getByRole("group").getByRole("checkbox")).toBeChecked();
 });
 
 test("varukorgen är tom tills man lägger något i den, och man kan tömma den igen", async ({ page }) => {
@@ -235,4 +240,155 @@ async function expectClear(page: Page, content: ReturnType<Page["locator"]>) {
     box.y < button.y + button.height &&
     button.y < box.y + box.height;
   expect(overlaps).toBe(false);
+}
+
+test.describe("inköpslistan", () => {
+  const chicken = (page: Page) => page.getByRole("checkbox", { name: /Kycklingfilé/ });
+  const rowOf = (page: Page, checkbox: Locator) => page.getByRole("listitem").filter({ has: checkbox });
+  const snackbar = (page: Page) => page.getByRole("status").filter({ hasText: /handlad$/ });
+  const undo = (page: Page) => page.getByRole("button", { name: "Ångra" });
+  const keyOf = (checkbox: Locator) => checkbox.evaluate((box) => box.closest("li")!.dataset.key);
+
+  test.beforeEach(async ({ page }) => {
+    await chooseLiveStore(page, [wok]);
+    await openFirstRecipe(page);
+    await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
+    await closeRecipe(page);
+    await openWeek(page);
+    await openShopping(page);
+    await expect(progress(page)).toHaveText("0 av 3 klara");
+    await transitionsDone(page);
+  });
+
+  test("ett svep åt höger lägger raden under Handlat, och den stannar där efter en omladdning", async ({ page }) => {
+    await swipe(page, rowOf(page, chicken(page)), 0.7);
+
+    await expect(chicken(page)).toHaveCount(0);
+    await expect(progress(page)).toHaveText("1 av 3 klara");
+    await expect(snackbar(page)).toHaveText("Kycklingfilé handlad");
+    await expect(undo(page)).toBeVisible();
+    await expect(handlat(page)).toHaveText("Handlat (1)");
+
+    await page.reload();
+    await expect(progress(page)).toHaveText("1 av 3 klara");
+    await expect(chicken(page)).toHaveCount(0);
+    await handlat(page).click();
+    await expect(chicken(page)).toBeChecked();
+  });
+
+  test("ett kort svep fjädrar tillbaka", async ({ page }) => {
+    const row = rowOf(page, chicken(page));
+    await swipe(page, row, 0.2, { pause: 200 });
+
+    await expect.poll(() => row.evaluate((element) => element.style.getPropertyValue("--swipe-x"))).toBe("0px");
+    await expect(chicken(page)).not.toBeChecked();
+    await expect(progress(page)).toHaveText("0 av 3 klara");
+    await expect(undo(page)).toHaveCount(0);
+  });
+
+  test("Ångra tar tillbaka raden till listan", async ({ page }) => {
+    await swipe(page, rowOf(page, chicken(page)), 0.7);
+    await expect(handlat(page)).toHaveText("Handlat (1)");
+
+    await undo(page).click();
+    await expect(chicken(page)).toBeVisible();
+    await expect(chicken(page)).not.toBeChecked();
+    await expect(progress(page)).toHaveText("0 av 3 klara");
+    await expect(handlat(page)).toHaveCount(0);
+    await expect(undo(page)).toHaveCount(0);
+  });
+
+  test("en bock döljer raden, och under Handlat lägger en bock eller ett svep tillbaka den", async ({ page }) => {
+    await chicken(page).click();
+    await expect(snackbar(page)).toHaveText("Kycklingfilé handlad");
+    await expect(handlat(page)).toHaveText("Handlat (1)");
+    await expect(chicken(page)).toHaveCount(0);
+
+    await handlat(page).click();
+    await chicken(page).click();
+    await expect(handlat(page)).toHaveCount(0);
+    await expect(chicken(page)).not.toBeChecked();
+    await expect(progress(page)).toHaveText("0 av 3 klara");
+
+    await chicken(page).click();
+    await expect(handlat(page)).toHaveText("Handlat (1)");
+    await handlat(page).click();
+    await expect(chicken(page)).toBeChecked();
+    await transitionsDone(page);
+    await swipe(page, rowOf(page, chicken(page)), -0.7);
+    await expect(handlat(page)).toHaveCount(0);
+    await expect(chicken(page)).not.toBeChecked();
+    await expect(progress(page)).toHaveText("0 av 3 klara");
+  });
+
+  test("tangentbordet bockar av, fokus går vidare till nästa rad och Ctrl+Z ångrar", async ({ page }) => {
+    const boxes = page.getByRole("checkbox");
+    const next = await keyOf(boxes.nth(1));
+    await boxes.first().focus();
+    await page.keyboard.press("Space");
+    await expect(progress(page)).toHaveText("1 av 3 klara");
+    await expect(boxes).toHaveCount(2);
+    await expect(boxes.first()).toBeFocused();
+    expect(await keyOf(boxes.first())).toBe(next);
+
+    await page.keyboard.press("Control+z");
+    await expect(boxes).toHaveCount(3);
+    await expect(progress(page)).toHaveText("0 av 3 klara");
+  });
+
+  test("utan rörelser försvinner raden ändå, och Ångra tar tillbaka den", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await chicken(page).click();
+    await expect(chicken(page)).toHaveCount(0);
+    await undo(page).click();
+    await expect(chicken(page)).toBeVisible();
+  });
+
+  test("när allt är handlat säger listan det", async ({ page }) => {
+    for (let left = 2; left >= 0; left--) {
+      await page.getByRole("checkbox").first().click();
+      await expect(page.getByRole("checkbox")).toHaveCount(left);
+    }
+    await expect(progress(page)).toHaveText("3 av 3 klara");
+    await expect(page.getByText("Allt handlat")).toBeVisible();
+    await expect(handlat(page)).toHaveText("Handlat (3)");
+  });
+
+  test("Ångra-rutan täcker aldrig den sista raden", async ({ page }) => {
+    await swipe(page, rowOf(page, chicken(page)), 0.7);
+    await expect(undo(page)).toBeVisible();
+    await transitionsDone(page);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+
+    const bar = (await undo(page).locator("..").boundingBox())!;
+    for (const last of [page.getByRole("listitem").last(), handlat(page)]) {
+      await expect(last).toBeInViewport();
+      const box = (await last.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+    }
+  });
+});
+
+/**
+ * Drags the row sideways with the mouse, as a finger would: down, a few moves, up. A positive share swipes
+ * right, a negative one left. A pause before letting go drops the velocity, so only the distance counts.
+ */
+async function swipe(page: Page, row: Locator, share: number, { pause = 0 } = {}) {
+  // Clear of the Ångra bar, as a finger would be: the view only leaves room for it once scrolled to the end.
+  await row.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await transitionsDone(page);
+  // page.mouse skips the actionability checks: wait until the row itself, not a view transition's overlay,
+  // takes the pointer.
+  await row.hover({ trial: true });
+  const box = (await row.boundingBox())!;
+  const y = box.y + Math.min(28, box.height / 2);
+  const x = share > 0 ? box.x + 40 : box.x + box.width * 0.7;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let step = 1; step <= 10; step++) {
+    await page.mouse.move(x + (box.width * share * step) / 10, y);
+    await page.waitForTimeout(16);
+  }
+  if (pause) await page.waitForTimeout(pause);
+  await page.mouse.up();
 }

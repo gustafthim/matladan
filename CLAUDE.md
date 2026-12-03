@@ -48,7 +48,9 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
     dinner. Each cell shows the lunchbox's emoji and name under an invisible native select, so a phone opens
     its own picker. On a phone the week scrolls sideways and opens on today.
   - `/matlador/handla/`: the shopping list, with a checkbox per pack count and product, grouped by store
-    category.
+    category. Swiping a row to the right, or ticking it, marks it bought: it slides away, with "Ångra" in a
+    floating bar for 5 seconds, into a closed "Handlat (N)" at the bottom. There a tick or a swipe to the
+    left puts it back (`src/components/useSwipeRow.ts`, `src/lib/swipe.ts`).
 
   Picking a store remembers it and opens `/matlador/`. Without a remembered store, every `/matlador/` view
   sends the visitor to `/`.

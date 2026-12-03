@@ -275,7 +275,12 @@ test("öppnar ett recept i en egen vy, med steg, detaljer och beviset på erbjud
   await expect(ingredients).toContainText("2 msk soja, japansk");
   await expect(ingredients).toContainText("chili (valfritt)");
 
+  // Made to cook from: the offer behind a line stays folded away until the line is opened.
   const proof = ingredients.getByRole("list", { name: "Erbjudanden för 400 g kycklingfilé" });
+  await expect(proof).toBeHidden();
+  await expect(ingredients.getByText("400 g kycklingfilé").locator("..")).toContainText("Rea");
+  await ingredients.getByText("400 g kycklingfilé").click();
+  await ingredients.getByText("1 broccoli").click();
   await expect(proof).toContainText("Kycklingfilé");
   await expect(proof).toContainText(/89,00\skr/);
   await expect(proof).toContainText(/ord\. 119,00\skr/);

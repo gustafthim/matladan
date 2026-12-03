@@ -10,10 +10,10 @@ const data: DemoData = {
   chains: { torgboden: "Torgboden" },
   stores: [],
   products: [
-    { id: "linser", name: "Röda linser", category: "Skafferi > Pasta, ris & matgryn", pack: { amount: 500, unit: "g" } },
-    { id: "lok", name: "Gul lök", category: "Frukt & grönt > Grönsaker", pack: { amount: 1000, unit: "g" } },
-    { id: "salt", name: "Salt", category: "Skafferi > Kryddor", pack: { amount: 1000, unit: "g" } },
-    { id: "lax", name: "Laxfilé", category: "Fisk & skaldjur > Fisk", pack: { amount: 500, unit: "g" } },
+    { id: "linser", name: "Röda linser", brand: "Odlarna", category: "Skafferi > Pasta, ris & matgryn", pack: { amount: 500, unit: "g" } },
+    { id: "lok", name: "Gul lök", brand: "Odlarna", category: "Frukt & grönt > Grönsaker", pack: { amount: 1000, unit: "g" } },
+    { id: "salt", name: "Salt", brand: "Odlarna", category: "Skafferi > Kryddor", pack: { amount: 1000, unit: "g" } },
+    { id: "lax", name: "Laxfilé", brand: "Odlarna", category: "Fisk & skaldjur > Fisk", pack: { amount: 500, unit: "g" } },
   ],
   prices: {
     "torgboden:100": {
@@ -78,6 +78,21 @@ describe("demoWeek", () => {
     // Linser 250/500 × 18 = 9, lök 200/1000 × 15 = 3, salt 5/1000 × 12 = 0.06; four lunchboxes.
     expect(soup.cost?.lines).toEqual([9, 3, 0.06]);
     expect(soup.cost?.perServing).toBeCloseTo(3.015);
+  });
+
+  it("also prices each line without the offers, for what the week saves", () => {
+    // Linser 250/500 × 26 = 13 at the usual price.
+    expect(week.recipes[0].cost?.usualLines).toEqual([13, 3, 0.06]);
+  });
+
+  it("names the product, brand and pack behind each line, and the offer's last day", () => {
+    const [lentils, onion, salt] = week.recipes[0].ingredients.map((line) => line.product);
+
+    expect(lentils).toMatchObject({ id: "linser", brand: "Odlarna", pack: { amount: 500, unit: "g" }, amount: 250 });
+    expect(lentils).toMatchObject({ price: 26, offerPrice: 18, staple: false });
+    expect(new Date(lentils!.offerUntil!).getDate()).toBe(4);
+    expect(onion).toMatchObject({ offerPrice: null, offerUntil: null });
+    expect(salt?.staple).toBe(true);
   });
 
   it("names what is on offer and what to buy, leaving staples like salt out of the list", () => {

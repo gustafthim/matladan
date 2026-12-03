@@ -5,6 +5,11 @@ Välj din matbutik, så sätter Matlådan ihop veckans matlådor från det som �
 1. Sök fram och välj en butik. Valet sparas i webbläsaren (`localStorage`).
 2. Butikens erbjudanden blir en "pantry" som skickas till receptbackenden.
 3. Du får en lista med idéer (lunch eller huvudrätt) med länk till receptets källa, och kan visa fler.
+4. I receptet väljer du hur många matlådor du vill laga, och mängderna räknas om. Lägg receptet i
+   varukorgen (knappen nere till höger).
+5. I varukorgen lägger du ut matlådorna på veckans luncher och middagar. Där ser du veckans kostnad och
+   besparing, och vilka varor flera recept delar. Sedan bockar du av inköpslistan i butiken. Planen sparas i
+   webbläsaren per butik.
 
 Live: https://gustafthim.github.io/matladan/
 
@@ -67,6 +72,8 @@ Knappen "Demo" i sidhuvudet byter till påhittad data i `public/demo-data.json`:
 per butik med veckans erbjudanden och egna lunchrecept med mängder. Då anropas ingen API, och eftersom
 varje ingrediens har ett pris visas pris per matlåda (andelen av varje förpackning receptet använder, med
 reapriset när varan är på rea), filtren "Högst 30/40 kr/matlåda" och sorteringen "Billigast först".
+Varukorgen visar då exakt veckokostnad, besparing och pris per matlåda, och inköpslistan har märke och
+förpackning för varje vara. Med riktig data har bara reavarorna pris, så där visas reavarornas summa med "≈".
 Av som standard; valet sparas i webbläsaren. Byt data med `npm run demo-data` (`scripts/demo/`).
 
 ## Datakällor

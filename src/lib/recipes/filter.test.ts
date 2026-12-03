@@ -103,7 +103,7 @@ describe("filterRecipes", () => {
 });
 
 describe("prices", () => {
-  const priced = (id: string, perServing: number) => recipe({ id, cost: { perServing, lines: [] } });
+  const priced = (id: string, perServing: number) => recipe({ id, cost: { perServing, lines: [], usualLines: [] } });
   const boxes = [priced("dyr", 52), priced("billig", 18), recipe({ id: "okänd" }), priced("mellan", 34)];
 
   it("offers the price limits some recipe is under, in the price section", () => {

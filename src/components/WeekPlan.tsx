@@ -1,0 +1,376 @@
+"use client";
+
+import Link from "next/link";
+import {
+  assignSlot,
+  DAYS,
+  EMPTY_PLAN,
+  fillWeek,
+  MEALS,
+  placed,
+  remaining,
+  removeItem,
+  setPortions,
+  SLOTS,
+  totalPortions,
+  type Plan,
+  type SlotId,
+} from "@/lib/plan/plan";
+import {
+  shoppingList,
+  weekTotals,
+  type ShoppingGroup,
+  type WeekTotals,
+} from "@/lib/plan/shopping";
+import { useStorePlan } from "@/lib/plan/usePlan";
+import type { Recipe } from "@/lib/recipes/client";
+import { recipeEmoji } from "@/lib/recipes/emoji";
+import { recipeHref } from "@/lib/recipes/href";
+import type { SelectedStore } from "@/lib/stores/selection";
+import { useWeek } from "@/lib/useWeek";
+import { wholeKronor } from "@/lib/recipes/price";
+import { PortionStepper } from "./PortionStepper";
+import { StoreRequired } from "./StoreRequired";
+import styles from "./WeekPlan.module.css";
+
+type Update = (change: (plan: Plan) => Plan) => void;
+
+/** The week's plan: what it costs, the days, the basket, and the way to the shopping list. */
+export function WeekPlanView() {
+  return <StoreRequired>{(store) => <WeekPlan store={store} />}</StoreRequired>;
+}
+
+function WeekPlan({ store }: { store: SelectedStore }) {
+  const { state, retry } = useWeek(store);
+  const { plan, update } = useStorePlan(store);
+
+  return (
+    <section className={styles.view} aria-labelledby="week-title">
+      <Link
+        className={styles.back}
+        href="/matlador/"
+        transitionTypes={["nav-back"]}
+      >
+        ← Veckans matlådor
+      </Link>
+      <h1 id="week-title" className={styles.title}>
+        Veckan
+      </h1>
+      {state.status === "loading" && (
+        <p className={styles.status} role="status">
+          Hämtar veckan…
+        </p>
+      )}
+      {state.status === "error" && (
+        <div role="alert" className={styles.status}>
+          <p>Kunde inte hämta veckan. {state.message}</p>
+          <button type="button" className={styles.secondary} onClick={retry}>
+            Försök igen
+          </button>
+        </div>
+      )}
+      {state.status === "ready" &&
+        (plan.items.length === 0 ? (
+          <EmptyBasket />
+        ) : (
+          <PlannedWeek
+            plan={plan}
+            update={update}
+            recipes={state.week.recipes}
+            groups={shoppingList(plan, state.week.recipes, state.week.pantry)}
+          />
+        ))}
+    </section>
+  );
+}
+
+function EmptyBasket() {
+  return (
+    <div className={styles.status}>
+      <p>Varukorgen är tom.</p>
+      <Link
+        className={styles.primary}
+        href="/matlador/"
+        transitionTypes={["nav-back"]}
+      >
+        Välj matlådor
+      </Link>
+    </div>
+  );
+}
+
+interface PlannedWeekProps {
+  plan: Plan;
+  update: Update;
+  recipes: readonly Recipe[];
+  groups: ShoppingGroup[];
+}
+
+function PlannedWeek({ plan, update, recipes, groups }: PlannedWeekProps) {
+  const find = (id: string) => recipes.find((recipe) => recipe.id === id);
+  return (
+    <>
+      <Summary totals={weekTotals(groups)} portions={totalPortions(plan)} />
+      <Calendar plan={plan} update={update} find={find} />
+      <Basket plan={plan} update={update} find={find} />
+      <Shared groups={groups} />
+      <div className={styles.actions}>
+        <Link
+          className={styles.primary}
+          href="/matlador/handla/"
+          transitionTypes={["nav-forward"]}
+        >
+          Handla
+        </Link>
+        <button
+          type="button"
+          className={styles.secondary}
+          onClick={() =>
+            window.confirm("Töm veckan?") && update(() => EMPTY_PLAN)
+          }
+        >
+          Töm veckan
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** What the week costs and saves: exact in demo mode, the offers alone with real data. */
+function Summary({
+  totals,
+  portions,
+}: {
+  totals: WeekTotals;
+  portions: number;
+}) {
+  if (totals.cost === 0) return null;
+  const about = totals.exact ? "" : "≈ ";
+  return (
+    <dl className={styles.summary} aria-label="Veckans kostnad">
+      <div className={styles.figure}>
+        <dt>{totals.exact ? "Veckan kostar" : "Reavarorna kostar"}</dt>
+        <dd className={styles.big}>
+          {about}
+          {wholeKronor(totals.cost)}
+        </dd>
+      </div>
+      {totals.saved >= 1 && (
+        <div className={styles.figure}>
+          <dt>Du sparar</dt>
+          <dd className={styles.big}>
+            {about}
+            {wholeKronor(totals.saved)}
+          </dd>
+        </div>
+      )}
+      {totals.exact && (
+        <div className={styles.figure}>
+          <dt>Per matlåda</dt>
+          <dd className={styles.big}>{wholeKronor(totals.cost / portions)}</dd>
+        </div>
+      )}
+    </dl>
+  );
+}
+
+type Find = (id: string) => Recipe | undefined;
+
+/** Monday to Sunday, lunch and dinner: each slot picks one of the basket's lunchboxes. */
+function Calendar({
+  plan,
+  update,
+  find,
+}: {
+  plan: Plan;
+  update: Update;
+  find: Find;
+}) {
+  const total = totalPortions(plan);
+  const out = plan.items.reduce(
+    (sum, item) => sum + placed(plan, item.recipeId),
+    0,
+  );
+  const canFill = out < total && SLOTS.some((slot) => !plan.slots[slot]);
+
+  return (
+    <section className={styles.card} aria-labelledby="calendar-title">
+      <div className={styles.cardHead}>
+        <h2 id="calendar-title" className={styles.heading}>
+          Kalender
+        </h2>
+        <span className={styles.muted} role="status">
+          {out} av {total} utlagda
+        </span>
+      </div>
+      <ol className={styles.days}>
+        {DAYS.map((day) => (
+          <li key={day.id} className={styles.day}>
+            <span className={styles.dayName}>{day.label}</span>
+            {MEALS.map((meal) => (
+              <Slot
+                key={meal.id}
+                slot={`${day.id}-${meal.id}`}
+                label={`${day.label} ${meal.label.toLowerCase()}`}
+                placeholder={meal.label}
+                plan={plan}
+                update={update}
+                find={find}
+              />
+            ))}
+          </li>
+        ))}
+      </ol>
+      {canFill && (
+        <button
+          type="button"
+          className={styles.secondary}
+          onClick={() => update(fillWeek)}
+        >
+          Fyll veckan
+        </button>
+      )}
+    </section>
+  );
+}
+
+interface SlotProps {
+  slot: SlotId;
+  label: string;
+  placeholder: string;
+  plan: Plan;
+  update: Update;
+  find: Find;
+}
+
+/** A native select, so a phone shows its own picker. A recipe with no lunchbox left can't be picked. */
+function Slot({ slot, label, placeholder, plan, update, find }: SlotProps) {
+  const current = plan.slots[slot] ?? "";
+  return (
+    <select
+      className={styles.slot}
+      aria-label={label}
+      value={current}
+      data-filled={current ? "" : undefined}
+      onChange={(event) =>
+        update((next) => assignSlot(next, slot, event.target.value || null))
+      }
+    >
+      <option value="">{placeholder}</option>
+      {plan.items.map(({ recipeId }) => {
+        const recipe = find(recipeId);
+        const left = remaining(plan, recipeId);
+        const mine = recipeId === current;
+        return (
+          <option key={recipeId} value={recipeId} disabled={!mine && left <= 0}>
+            {recipe
+              ? `${recipeEmoji(recipe)} ${recipe.title}`
+              : "Borttaget recept"}
+            {mine ? "" : ` (${left} kvar)`}
+          </option>
+        );
+      })}
+    </select>
+  );
+}
+
+function Basket({
+  plan,
+  update,
+  find,
+}: {
+  plan: Plan;
+  update: Update;
+  find: Find;
+}) {
+  return (
+    <section className={styles.card} aria-labelledby="basket-title">
+      <h2 id="basket-title" className={styles.heading}>
+        Varukorgen
+      </h2>
+      <ul className={styles.items}>
+        {plan.items.map(({ recipeId, portions }) => {
+          const recipe = find(recipeId);
+          const title = recipe?.title ?? "Receptet finns inte längre i veckan";
+          return (
+            <li key={recipeId} className={styles.item}>
+              <span className={styles.thumb} aria-hidden="true">
+                {recipe ? recipeEmoji(recipe) : "🍱"}
+              </span>
+              {recipe ? (
+                <Link
+                  className={styles.itemTitle}
+                  href={recipeHref(recipeId)}
+                  transitionTypes={["nav-forward"]}
+                >
+                  {title}
+                </Link>
+              ) : (
+                <span className={`${styles.itemTitle} ${styles.muted}`}>
+                  {title}
+                </span>
+              )}
+              <div className={styles.itemControls}>
+                {recipe && (
+                  <PortionStepper
+                    value={portions}
+                    onChange={(count) =>
+                      update((next) => setPortions(next, recipeId, count))
+                    }
+                    label={`Antal matlådor av ${title}`}
+                  />
+                )}
+                <button
+                  type="button"
+                  className={styles.remove}
+                  aria-label={`Ta bort ${title}`}
+                  onClick={() => update((next) => removeItem(next, recipeId))}
+                >
+                  Ta bort
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** Products that serve several of the week's recipes, and what is left of the packs: folded away. */
+function Shared({ groups }: { groups: ShoppingGroup[] }) {
+  const rows = groups.flatMap((group) => group.rows);
+  const shared = rows.filter((row) => row.usedIn.length > 1);
+  const left = rows.filter((row) => row.leftover);
+  if (shared.length === 0 && left.length === 0) return null;
+
+  return (
+    <details className={`${styles.card} ${styles.disclosure}`}>
+      <summary className={styles.heading}>
+        Delade varor och rester
+        <span className={styles.chevron} aria-hidden="true" />
+      </summary>
+      <ul className={styles.facts}>
+        {shared.map((row) => (
+          <li key={`shared-${row.key}`}>
+            <span className={styles.strong}>{row.label}</span> räcker till{" "}
+            {listText(row.usedIn)}
+          </li>
+        ))}
+        {left.map((row) => (
+          <li key={`left-${row.key}`}>
+            <span className={styles.strong}>{row.leftover}</span>{" "}
+            {row.label.toLocaleLowerCase("sv-SE")} blir över
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** "A", "A och B", "A, B och C". */
+function listText(items: readonly string[]): string {
+  return items.length < 2
+    ? items.join("")
+    : `${items.slice(0, -1).join(", ")} och ${items.at(-1)}`;
+}

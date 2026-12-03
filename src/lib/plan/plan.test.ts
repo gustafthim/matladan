@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import {
+  assignSlot,
+  EMPTY_PLAN,
+  fillWeek,
+  MAX_PORTIONS,
+  parsePlan,
+  placed,
+  remaining,
+  removeItem,
+  setPortions,
+  SLOTS,
+  toggleChecked,
+  totalPortions,
+} from "./plan";
+
+const withSoupAndWok = setPortions(setPortions(EMPTY_PLAN, "soppa", 3), "wok", 2);
+
+describe("setPortions", () => {
+  it("adds a recipe, changes its count and removes it at 0", () => {
+    expect(withSoupAndWok.items).toEqual([
+      { recipeId: "soppa", portions: 3 },
+      { recipeId: "wok", portions: 2 },
+    ]);
+    expect(totalPortions(withSoupAndWok)).toBe(5);
+    expect(setPortions(withSoupAndWok, "soppa", 0).items).toEqual([{ recipeId: "wok", portions: 2 }]);
+    expect(setPortions(EMPTY_PLAN, "soppa", 500).items[0].portions).toBe(MAX_PORTIONS);
+  });
+
+  it("takes the recipe off the last days when there are fewer lunchboxes than days", () => {
+    const placedThree = fillWeek(setPortions(EMPTY_PLAN, "soppa", 3));
+
+    const fewer = setPortions(placedThree, "soppa", 1);
+
+    expect(fewer.slots).toEqual({ "mon-lunch": "soppa" });
+  });
+});
+
+describe("assignSlot", () => {
+  it("puts a lunchbox on a day, and not one more than there are", () => {
+    let plan = assignSlot(withSoupAndWok, "mon-lunch", "wok");
+    plan = assignSlot(plan, "mon-dinner", "wok");
+    plan = assignSlot(plan, "tue-lunch", "wok");
+
+    expect(placed(plan, "wok")).toBe(2);
+    expect(remaining(plan, "wok")).toBe(0);
+    expect(plan.slots["tue-lunch"]).toBeUndefined();
+  });
+
+  it("empties a slot", () => {
+    const plan = assignSlot(assignSlot(withSoupAndWok, "mon-lunch", "wok"), "mon-lunch", null);
+
+    expect(plan.slots).toEqual({});
+  });
+});
+
+describe("fillWeek", () => {
+  it("fills the empty slots in order, the recipes taking turns, and keeps what is already placed", () => {
+    const plan = fillWeek(assignSlot(withSoupAndWok, "mon-lunch", "wok"));
+
+    expect(SLOTS.slice(0, 6).map((slot) => plan.slots[slot] ?? null)).toEqual([
+      "wok",
+      "soppa",
+      "wok",
+      "soppa",
+      "soppa",
+      null,
+    ]);
+  });
+});
+
+describe("removeItem", () => {
+  it("also takes the recipe off every day", () => {
+    const plan = removeItem(fillWeek(withSoupAndWok), "soppa");
+
+    expect(Object.values(plan.slots)).toEqual(["wok", "wok"]);
+  });
+});
+
+describe("toggleChecked", () => {
+  it("ticks a row off and back on", () => {
+    const once = toggleChecked(EMPTY_PLAN, "notfars");
+
+    expect(once.checked).toEqual(["notfars"]);
+    expect(toggleChecked(once, "notfars").checked).toEqual([]);
+  });
+});
+
+describe("parsePlan", () => {
+  it("reads back what was stored", () => {
+    const plan = toggleChecked(fillWeek(withSoupAndWok), "notfars");
+
+    expect(parsePlan(JSON.stringify(plan))).toEqual(plan);
+  });
+
+  it("drops what doesn't fit the shape, and reads nothing as the empty plan", () => {
+    const stored = JSON.stringify({
+      items: [{ recipeId: "soppa", portions: 2 }, { recipeId: "wok", portions: -1 }, { portions: 3 }],
+      slots: { "mon-lunch": "soppa", "tue-lunch": "wok", "xyz-lunch": "soppa" },
+      checked: ["a", 3],
+    });
+
+    expect(parsePlan(stored)).toEqual({
+      items: [{ recipeId: "soppa", portions: 2 }],
+      slots: { "mon-lunch": "soppa" },
+      checked: ["a"],
+    });
+    expect(parsePlan("{")).toEqual(EMPTY_PLAN);
+    expect(parsePlan(null)).toEqual(EMPTY_PLAN);
+  });
+});

@@ -9,6 +9,25 @@ export interface IngredientLine {
   optional: boolean;
   /** The pantry names (cleaned offer names) that cover this line; empty when nothing on offer does. */
   onSale: string[];
+  /** Only in demo mode: the product the line is bought as, and how much of it the recipe uses. */
+  product?: LineProduct;
+}
+
+/** A product of the store's price list, as one recipe line uses it. */
+export interface LineProduct {
+  id: string;
+  name: string;
+  brand: string | null;
+  category: string;
+  pack: { amount: number; unit: "g" | "ml" | "st" };
+  /** How much of the pack the recipe uses, in the pack's unit, for the recipe's own servings. */
+  amount: number;
+  price: number;
+  offerPrice: number | null;
+  /** The offer's last day, as `OfferRow.offer_valid_until`. */
+  offerUntil: string | null;
+  /** A kitchen staple (salt, oil, flour): counted in the price, but not bought each week. */
+  staple: boolean;
 }
 
 export interface Step {
@@ -42,6 +61,8 @@ export interface RecipeCost {
   perServing: number;
   /** What each line's share of its pack costs, in `ingredients` order. */
   lines: number[];
+  /** The same at the usual price, without the week's offers. */
+  usualLines: number[];
 }
 
 export class RecipesError extends Error {

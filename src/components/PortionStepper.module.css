@@ -1,0 +1,53 @@
+.stepper {
+  display: inline-grid;
+  grid-template-columns: 48px auto 48px;
+  align-items: center;
+  background: var(--white);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-row);
+}
+
+.step {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  font: inherit;
+  font-size: 1.5rem;
+  font-weight: 500;
+  color: var(--ink);
+  background: none;
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: scale 120ms ease-out;
+}
+
+.step:active:not(:disabled) {
+  scale: 0.9;
+}
+
+.step:disabled {
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.step:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: -3px;
+}
+
+.value {
+  min-width: 7.5em;
+  text-align: center;
+  font-size: 1.05rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step {
+    transition: none;
+  }
+}

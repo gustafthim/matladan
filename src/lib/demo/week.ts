@@ -1,6 +1,6 @@
 import { cleanProductName } from "@/lib/offers/ingredients";
 import type { OfferRow } from "@/lib/offers/types";
-import type { IngredientLine, Recipe } from "@/lib/recipes/client";
+import type { IngredientLine, LineProduct, Recipe } from "@/lib/recipes/client";
 import { byOfferShare } from "@/lib/recipes/onSale";
 import type { Week } from "@/lib/week";
 import type { DemoData, DemoPrice, DemoProduct, DemoRecipe } from "./data";
@@ -49,7 +49,7 @@ function offersAt(
       store_id: store.store_id,
       product_id: product.id,
       name: product.name,
-      brand: null,
+      brand: product.brand,
       category: product.category,
       price: price.price,
       offer_price: price.offer_price,
@@ -78,12 +78,16 @@ function toRecipe(
   offers: Map<string, OfferRow>,
 ): Recipe {
   const lineCosts = recipe.ingredients.map(({ product, amount }) => lineCost(products.get(product), prices[product], amount));
-  const ingredients: IngredientLine[] = recipe.ingredients.map(({ product, text, group }) => ({
+  const usualLines = recipe.ingredients.map(({ product, amount }) =>
+    lineCost(products.get(product), prices[product], amount, false),
+  );
+  const ingredients: IngredientLine[] = recipe.ingredients.map(({ product, amount, text, group }) => ({
     text,
     group,
     note: null,
     optional: false,
     onSale: offers.has(product) ? [pantryName(products.get(product)!)] : [],
+    product: lineProduct(products.get(product)!, prices[product], amount, offers.get(product)),
   }));
   const names = (onOffer: boolean) =>
     unique(
@@ -109,14 +113,29 @@ function toRecipe(
     ingredients,
     steps: recipe.steps.map((text) => ({ text, group: null })),
     notes: recipe.notes,
-    cost: { perServing: total / recipe.servings, lines: lineCosts },
+    cost: { perServing: total / recipe.servings, lines: lineCosts, usualLines },
   };
 }
 
 /** What the recipe's share of the pack costs at this store, at the offer price when there is one. */
-function lineCost(product: DemoProduct | undefined, price: DemoPrice | undefined, amount: number): number {
+function lineCost(product: DemoProduct | undefined, price: DemoPrice | undefined, amount: number, withOffer = true): number {
   if (!product || !price) return 0;
-  return (amount / product.pack.amount) * (price.offer_price ?? price.price);
+  return (amount / product.pack.amount) * ((withOffer ? price.offer_price : undefined) ?? price.price);
+}
+
+function lineProduct(product: DemoProduct, price: DemoPrice | undefined, amount: number, offer: OfferRow | undefined): LineProduct {
+  return {
+    id: product.id,
+    name: product.name,
+    brand: product.brand,
+    category: product.category,
+    pack: product.pack,
+    amount,
+    price: price?.price ?? 0,
+    offerPrice: offer?.offer_price ?? null,
+    offerUntil: offer?.offer_valid_until ?? null,
+    staple: STAPLES.has(product.id),
+  };
 }
 
 function unique(values: string[]): string[] {

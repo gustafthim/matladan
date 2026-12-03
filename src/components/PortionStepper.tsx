@@ -1,0 +1,42 @@
+"use client";
+
+import { MAX_PORTIONS } from "@/lib/plan/plan";
+import styles from "./PortionStepper.module.css";
+
+interface PortionStepperProps {
+  value: number;
+  onChange: (value: number) => void;
+  /** What the count is of, for screen readers: "Antal matlådor" or "Antal matlådor av Linssoppa". */
+  label: string;
+  /** The lowest count; 0 lets the stepper take a recipe out of the basket. */
+  min?: number;
+}
+
+/** − 14 matlådor +: Apple's stepper, with the count between the buttons. */
+export function PortionStepper({ value, onChange, label, min = 1 }: PortionStepperProps) {
+  return (
+    <div className={styles.stepper} role="group" aria-label={label}>
+      <button
+        type="button"
+        className={styles.step}
+        aria-label="En matlåda färre"
+        disabled={value <= min}
+        onClick={() => onChange(value - 1)}
+      >
+        <span aria-hidden="true">−</span>
+      </button>
+      <output className={styles.value} aria-live="polite">
+        {value} {value === 1 ? "matlåda" : "matlådor"}
+      </output>
+      <button
+        type="button"
+        className={styles.step}
+        aria-label="En matlåda till"
+        disabled={value >= MAX_PORTIONS}
+        onClick={() => onChange(value + 1)}
+      >
+        <span aria-hidden="true">+</span>
+      </button>
+    </div>
+  );
+}

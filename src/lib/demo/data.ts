@@ -14,6 +14,8 @@ export interface DemoData {
 export interface DemoProduct {
   id: string;
   name: string;
+  /** Made up, like everything in the demo. */
+  brand: string;
   category: string;
   pack: { amount: number; unit: "g" | "ml" | "st" };
 }

@@ -171,6 +171,37 @@
   outline-offset: 2px;
 }
 
+/* The way on to the week, beside the basket button once the recipe is in the basket: yellow when it is the next
+   step ("I varukorgen"), white beside "Uppdatera varukorgen". */
+.week {
+  min-height: 48px;
+  padding: 0 18px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--white);
+  border-radius: var(--radius);
+  touch-action: manipulation;
+  transition: scale 120ms ease-out;
+}
+
+.week[data-primary] {
+  background: var(--yellow);
+  box-shadow: var(--shadow-row);
+}
+
+.week:active {
+  scale: 0.97;
+}
+
+.week:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
 /* What the chosen count leaves over: quiet text under the stepper, and a plain white tap to use it up. */
 .hint {
   display: flex;
@@ -206,7 +237,9 @@
 @media (prefers-reduced-motion: reduce) {
   .hintAction,
   .chevron,
-  .add {
+  .add,
+  .week,
+  .cookNumber {
     transition: none;
   }
 }
@@ -217,6 +250,79 @@
   gap: 14px;
   font-size: 1.1rem;
   line-height: 1.45;
+}
+
+/* Cooking: the steps in large type, read from across the kitchen. The whole step is the tap target, and a
+   ticked one steps back (muted) without striking the text through, so it stays legible. */
+.cookSteps {
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.cookStep {
+  position: relative;
+  min-height: 44px;
+  padding: 10px 4px;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  font-size: 1.35rem;
+  line-height: 1.4;
+  border-radius: var(--radius);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.cookStep[data-done] .cookText {
+  color: var(--ink-muted);
+}
+
+/* The native checkbox stays for keyboards and screen readers, under the number that shows it. */
+.cookCheck {
+  position: absolute;
+  inset: 10px auto auto 4px;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.cookStep:has(.cookCheck:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.cookNumber {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  font-size: 1.1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  background: var(--yellow);
+  border: 2px solid var(--yellow);
+  border-radius: 50%;
+  /* It shows the checkbox under it, which takes the tap. */
+  pointer-events: none;
+  transition:
+    background-color 160ms ease-out,
+    scale 120ms ease-out;
+}
+
+.cookStep:active .cookNumber {
+  scale: 0.9;
+}
+
+.cookStep[data-done] .cookNumber {
+  background: var(--white);
 }
 
 .offers {

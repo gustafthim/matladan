@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useMemo, useState, type ReactNode } from "react";
 import { formatPrice, offerFacts, offerUntil } from "@/lib/offers/format";
 import type { Pantry } from "@/lib/offers/ingredients";
 import { offerLink } from "@/lib/offers/link";
@@ -10,7 +11,7 @@ import { portionsOf, setPortions } from "@/lib/plan/plan";
 import { useStorePlan } from "@/lib/plan/usePlan";
 import type { IngredientLine, LineProduct, Recipe } from "@/lib/recipes/client";
 import { kronor } from "@/lib/recipes/price";
-import { scaleParts, servingsCount } from "@/lib/recipes/quantity";
+import { scaleLine, scaleParts, servingsCount } from "@/lib/recipes/quantity";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { ExternalLink } from "./ExternalLink";
 import { PortionStepper } from "./PortionStepper";
@@ -27,9 +28,10 @@ interface RecipeDetailsProps {
 }
 
 /**
- * One recipe of the store's week, made to cook from: facts, the portion stepper and "Lägg i varukorgen",
- * the ingredients with the offer behind each discounted one, the steps and a link to the original.
- * The recipe drawer shows it (RecipeDrawer); give it a `key` per recipe, so the chosen count starts over.
+ * One recipe of the store's week, to shop for: facts, the portion stepper and "Lägg i varukorgen" (and
+ * "Visa veckan" once it is in the basket), the ingredients with the offer behind each discounted one, the
+ * steps and a link to the original. The recipe drawer shows it (RecipeDrawer); give it a `key` per recipe,
+ * so the chosen count starts over. CookingRecipe is the same recipe made to cook from.
  */
 export function RecipeDetails({ store, recipe, recipes, pantry, titleId }: RecipeDetailsProps) {
   const { plan, update } = useStorePlan(store);
@@ -46,14 +48,16 @@ export function RecipeDetails({ store, recipe, recipes, pantry, titleId }: Recip
 
   return (
     <article className={styles.recipe}>
-      <h2 id={titleId} className={styles.title} tabIndex={-1}>
-        {recipe.title}
-      </h2>
-      {recipe.source && <p className={styles.muted}>Från {recipe.source}</p>}
-      <Facts recipe={recipe} />
-      {recipe.description && (
-        <p className={styles.description}>{recipe.description}</p>
-      )}
+      <RecipeHead
+        recipe={recipe}
+        titleId={titleId}
+        facts={[
+          recipe.cost && `${kronor(recipe.cost.perServing)}/matlåda`,
+          timeText(recipe.minutes),
+          recipe.servings,
+          recipe.rating && ratingText(recipe.rating),
+        ]}
+      />
 
       <div className={styles.plan}>
         <PortionStepper
@@ -68,36 +72,23 @@ export function RecipeDetails({ store, recipe, recipes, pantry, titleId }: Recip
             update((current) => setPortions(current, recipe.id, portions, recipe))
           }
         />
+        {inBasket > 0 && (
+          <Link
+            className={styles.week}
+            href="/matlador/vecka/"
+            // In place of the drawer's step: Back from the week goes to the list, not into the drawer again.
+            replace
+            transitionTypes={["nav-forward"]}
+            data-primary={inBasket === portions || undefined}
+          >
+            Visa veckan
+          </Link>
+        )}
       </div>
       {hint && <LeftoverHint hint={hint} onChoose={setChosen} />}
 
       <div className={styles.columns}>
-        <section className={styles.card} aria-labelledby={`${titleId}-ingredients`}>
-          <h3 id={`${titleId}-ingredients`} className={styles.heading}>
-            Ingredienser
-          </h3>
-          {groupBy(
-            recipe.ingredients.map((item, index) => ({
-              item,
-              index,
-              group: item.group,
-            })),
-          ).map(({ group, items }, index) => (
-            <div key={index}>
-              {group && <h4 className={styles.group}>{group}</h4>}
-              <ul className={styles.ingredients}>
-                {items.map(({ item: line, index: lineIndex }) => (
-                  <Ingredient
-                    key={lineIndex}
-                    line={line}
-                    factor={factor}
-                    pantry={pantry}
-                    cost={recipe.cost && recipe.cost.lines[lineIndex] * factor}
-                  />
-                ))}
-              </ul>
-            </div>
-          ))}
+        <Ingredients recipe={recipe} factor={factor} pantry={pantry} titleId={titleId}>
           {recipe.cost && (
             <p className={styles.total}>
               {kronor(recipe.cost.perServing)}/matlåda
@@ -107,8 +98,7 @@ export function RecipeDetails({ store, recipe, recipes, pantry, titleId }: Recip
               </span>
             </p>
           )}
-        </section>
-
+        </Ingredients>
         <section className={styles.card} aria-labelledby={`${titleId}-steps`}>
           <h3 id={`${titleId}-steps`} className={styles.heading}>
             Gör så här
@@ -123,25 +113,195 @@ export function RecipeDetails({ store, recipe, recipes, pantry, titleId }: Recip
               </ol>
             </div>
           ))}
-          {recipe.notes.length > 0 && (
-            <>
-              <h4 className={styles.group}>Tips</h4>
-              <ul className={styles.notes}>
-                {recipe.notes.map((note, index) => (
-                  <li key={index}>{note}</li>
-                ))}
-              </ul>
-            </>
-          )}
+          <Notes notes={recipe.notes} />
         </section>
       </div>
 
-      {recipe.url && (
-        <ExternalLink className={styles.original} href={recipe.url}>
-          Originalreceptet{recipe.source ? ` hos ${recipe.source}` : ""}
-        </ExternalLink>
-      )}
+      <Original recipe={recipe} />
     </article>
+  );
+}
+
+interface CookingRecipeProps {
+  recipe: Recipe;
+  /** The lunchboxes the basket cooks: every amount is scaled to them. */
+  portions: number;
+  titleId: string;
+}
+
+/**
+ * A basket recipe made to cook from, in the Laga view: the amounts for the basket's lunchboxes, and the steps
+ * in large type, each ticked off with a tap. Nothing to buy, so no stepper, no basket and no offers. Give it
+ * a `key` per recipe, so the ticks start over.
+ */
+export function CookingRecipe({ recipe, portions, titleId }: CookingRecipeProps) {
+  const factor = portions / (servingsCount(recipe.servings) ?? 1);
+  return (
+    <article className={styles.recipe}>
+      <RecipeHead
+        recipe={recipe}
+        titleId={titleId}
+        facts={[`${portions} ${portions === 1 ? "matlåda" : "matlådor"}`, timeText(recipe.minutes)]}
+      />
+      <div className={styles.columns}>
+        <Ingredients recipe={recipe} factor={factor} pantry={null} titleId={titleId} />
+        <CookingSteps recipe={recipe} titleId={titleId} />
+      </div>
+      <Original recipe={recipe} />
+    </article>
+  );
+}
+
+/** The title, where it is from, the facts and the description. */
+function RecipeHead({
+  recipe,
+  titleId,
+  facts,
+}: {
+  recipe: Recipe;
+  titleId: string;
+  facts: ReadonlyArray<string | null | undefined | 0 | false>;
+}) {
+  return (
+    <>
+      <h2 id={titleId} className={styles.title} tabIndex={-1}>
+        {recipe.title}
+      </h2>
+      {recipe.source && <p className={styles.muted}>Från {recipe.source}</p>}
+      <Facts facts={facts} />
+      {recipe.description && (
+        <p className={styles.description}>{recipe.description}</p>
+      )}
+    </>
+  );
+}
+
+/**
+ * The ingredient list, scaled by `factor`. With the week's pantry each line can open to the offer or product
+ * behind it; without (cooking) the lines are plain.
+ */
+function Ingredients({
+  recipe,
+  factor,
+  pantry,
+  titleId,
+  children,
+}: {
+  recipe: Recipe;
+  factor: number;
+  pantry: Pantry | null;
+  titleId: string;
+  children?: ReactNode;
+}) {
+  return (
+    <section className={styles.card} aria-labelledby={`${titleId}-ingredients`}>
+      <h3 id={`${titleId}-ingredients`} className={styles.heading}>
+        Ingredienser
+      </h3>
+      {groupBy(
+        recipe.ingredients.map((item, index) => ({
+          item,
+          index,
+          group: item.group,
+        })),
+      ).map(({ group, items }, index) => (
+        <div key={index}>
+          {group && <h4 className={styles.group}>{group}</h4>}
+          <ul className={styles.ingredients}>
+            {items.map(({ item: line, index: lineIndex }) =>
+              pantry ? (
+                <Ingredient
+                  key={lineIndex}
+                  line={line}
+                  factor={factor}
+                  pantry={pantry}
+                  cost={recipe.cost && recipe.cost.lines[lineIndex] * factor}
+                />
+              ) : (
+                <li key={lineIndex} className={styles.line}>
+                  <span className={styles.lineRow}>
+                    <LineText line={line} factor={factor} />
+                  </span>
+                </li>
+              ),
+            )}
+          </ul>
+        </div>
+      ))}
+      {children}
+    </section>
+  );
+}
+
+/**
+ * The steps to cook from: numbered across the recipe's sections, in large type, each a checkbox that a tap
+ * anywhere on it ticks off. The ticks last while the recipe is open; nothing is saved.
+ */
+function CookingSteps({ recipe, titleId }: { recipe: Recipe; titleId: string }) {
+  const [done, setDone] = useState<ReadonlySet<number>>(new Set());
+  const toggle = (index: number) => {
+    const next = new Set(done);
+    if (!next.delete(index)) next.add(index);
+    setDone(next);
+  };
+  const numbered = recipe.steps.map((step, index) => ({ ...step, index }));
+
+  return (
+    <section className={styles.card} aria-labelledby={`${titleId}-steps`}>
+      <h3 id={`${titleId}-steps`} className={styles.heading}>
+        Gör så här
+      </h3>
+      {groupBy(numbered).map(({ group, items }, groupIndex) => (
+        <div key={groupIndex}>
+          {group && <h4 className={styles.group}>{group}</h4>}
+          <ol className={styles.cookSteps}>
+            {items.map((step) => (
+              <li key={step.index}>
+                <label className={styles.cookStep} data-done={done.has(step.index) || undefined}>
+                  <input
+                    type="checkbox"
+                    className={styles.cookCheck}
+                    checked={done.has(step.index)}
+                    onChange={() => toggle(step.index)}
+                  />
+                  <span className={styles.cookNumber} aria-hidden="true">
+                    {done.has(step.index) ? "✓" : step.index + 1}
+                  </span>
+                  <span className={styles.cookText}>
+                    <span className={styles.visuallyHidden}>Steg {step.index + 1}: </span>
+                    {step.text}
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
+      <Notes notes={recipe.notes} />
+    </section>
+  );
+}
+
+function Notes({ notes }: { notes: readonly string[] }) {
+  if (notes.length === 0) return null;
+  return (
+    <>
+      <h4 className={styles.group}>Tips</h4>
+      <ul className={styles.notes}>
+        {notes.map((note, index) => (
+          <li key={index}>{note}</li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function Original({ recipe }: { recipe: Recipe }) {
+  if (!recipe.url) return null;
+  return (
+    <ExternalLink className={styles.original} href={recipe.url}>
+      Originalreceptet{recipe.source ? ` hos ${recipe.source}` : ""}
+    </ExternalLink>
   );
 }
 
@@ -202,13 +362,9 @@ function AddToBasket({
   );
 }
 
-function Facts({ recipe }: { recipe: Recipe }) {
-  const facts = [
-    recipe.cost && `${kronor(recipe.cost.perServing)}/matlåda`,
-    timeText(recipe.minutes),
-    recipe.servings,
-    recipe.rating && ratingText(recipe.rating),
-  ].filter((fact): fact is string => Boolean(fact));
+/** The recipe's facts as chips; the empty ones are left out. */
+function Facts({ facts: candidates }: { facts: ReadonlyArray<string | null | undefined | 0 | false> }) {
+  const facts = candidates.filter((fact): fact is string => Boolean(fact));
 
   if (facts.length === 0) return null;
   return (
@@ -258,16 +414,10 @@ function Ingredient({
   const offers = uniqueOffers(
     line.onSale.flatMap((name) => pantry.get(name) ?? []),
   );
-  const { amount, rest } = scaleParts(line.text, factor);
-  const text = `${amount ?? ""}${rest}`.trim();
+  const text = scaleLine(line.text, factor).trim();
   const content = (
     <>
-      <span className={styles.lineText}>
-        {amount && <span className={styles.amount}>{amount}</span>}
-        {rest}
-        {line.note && <span className={styles.muted}>, {line.note}</span>}
-        {line.optional && <span className={styles.muted}> (valfritt)</span>}
-      </span>
+      <LineText line={line} factor={factor} />
       {offers.length > 0 && <span className={styles.tag}>Rea</span>}
     </>
   );
@@ -357,6 +507,19 @@ function Product({ product }: { product: LineProduct }) {
         )}
       </span>
     </p>
+  );
+}
+
+/** The line's amount for the lunchboxes chosen, set apart, then the food and its note. */
+function LineText({ line, factor }: { line: IngredientLine; factor: number }) {
+  const { amount, rest } = scaleParts(line.text, factor);
+  return (
+    <span className={styles.lineText}>
+      {amount && <span className={styles.amount}>{amount}</span>}
+      {rest}
+      {line.note && <span className={styles.muted}>, {line.note}</span>}
+      {line.optional && <span className={styles.muted}> (valfritt)</span>}
+    </span>
   );
 }
 

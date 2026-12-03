@@ -93,7 +93,7 @@ function Costs({
   return (
     <>
       {totals.cost > 0 && (
-        <dl className={styles.summary} aria-label="Veckans kostnad">
+        <dl className={styles.summary} aria-label="Vad veckan kostade">
           <div className={styles.figure}>
             <dt>{totals.exact ? "Totalt" : "Reavarorna"}</dt>
             <dd className={styles.big}>

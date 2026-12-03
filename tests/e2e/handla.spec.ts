@@ -110,6 +110,10 @@ test("ett flerköp som veckan inte når räknas till ordinarie pris, och föresl
 test("när allt är klart visar en egen vy vad det kostade, exakt i demoläget och utan det som fanns hemma", async ({
   page,
 }) => {
+  // A demo week is many rows to tick: slow WebKit on CI needs the time. Under reduced motion each row fades
+  // instead of sliding and closing, and the check is there without drawing.
+  test.slow();
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await chooseDemoStore(page);
   await addFirstRecipe(page);
   await openWeek(page);
@@ -132,7 +136,7 @@ test("när allt är klart visar en egen vy vad det kostade, exakt i demoläget o
   await page.getByRole("link", { name: "Se vad det kostade" }).click();
   await expect(page.getByRole("heading", { name: "Vad det kostade" })).toBeVisible();
   await expect(page).toHaveURL(/\/matlador\/klart\/$/);
-  const summary = page.getByLabel("Veckans kostnad");
+  const summary = page.getByLabel("Vad veckan kostade");
   await expect(summary).toContainText(`Totalt${total}`);
   await expect(summary).toContainText("Per matlåda");
   await expect(summary).not.toContainText("≈");
@@ -146,6 +150,7 @@ test("när allt är klart visar en egen vy vad det kostade, exakt i demoläget o
   // The week counts the same, without what was at home.
   await transitionsDone(page);
   await page.getByRole("link", { name: "Till veckan" }).click();
+  await expect(page.getByRole("heading", { name: "Veckan", exact: true })).toBeVisible();
   const week = page.getByLabel("Veckans kostnad");
   await expect(week).toContainText(`Veckan kostar${total}`);
   await expect(week).toContainText(`Per matlåda${perBox}`);

@@ -11,6 +11,7 @@ import {
   setPortions,
   SLOTS,
   setChecked,
+  setHome,
   totalPortions,
   weekDates,
 } from "./plan";
@@ -114,11 +115,33 @@ describe("setChecked", () => {
     expect(setChecked(once, "notfars", true)).toBe(once);
     expect(setChecked(EMPTY_PLAN, "notfars", false)).toBe(EMPTY_PLAN);
   });
+
+  it("takes a row in the cart off Hemma", () => {
+    const plan = setChecked(setHome(EMPTY_PLAN, "lime", true), "lime", true);
+
+    expect(plan).toMatchObject({ checked: ["lime"], home: [] });
+  });
+});
+
+describe("setHome", () => {
+  it("puts a row at home and back on the list", () => {
+    const once = setHome(EMPTY_PLAN, "fetaost", true);
+
+    expect(once).toMatchObject({ checked: [], home: ["fetaost"] });
+    expect(setHome(once, "fetaost", false).home).toEqual([]);
+    expect(setHome(once, "fetaost", true)).toBe(once);
+  });
+
+  it("takes a row at home out of the cart", () => {
+    const plan = setHome(setChecked(EMPTY_PLAN, "fetaost", true), "fetaost", true);
+
+    expect(plan).toMatchObject({ checked: [], home: ["fetaost"] });
+  });
 });
 
 describe("parsePlan", () => {
   it("reads back what was stored", () => {
-    const plan = setChecked(fillWeek(withSoupAndWok), "notfars", true);
+    const plan = setHome(setChecked(fillWeek(withSoupAndWok), "notfars", true), "lime", true);
 
     expect(parsePlan(JSON.stringify(plan))).toEqual(plan);
   });
@@ -134,7 +157,9 @@ describe("parsePlan", () => {
       items: [{ recipeId: "soppa", portions: 2 }],
       slots: { "mon-lunch": "soppa" },
       checked: ["a"],
+      home: [],
     });
+    expect(parsePlan(JSON.stringify({ checked: ["a"], home: ["a", "b", null] })).home).toEqual(["b"]);
     expect(parsePlan("{")).toEqual(EMPTY_PLAN);
     expect(parsePlan(null)).toEqual(EMPTY_PLAN);
   });

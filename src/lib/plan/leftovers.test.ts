@@ -4,6 +4,7 @@ import type { IngredientLine, LineProduct, Recipe } from "@/lib/recipes/client";
 import { recipe } from "@/lib/recipes/fixtures";
 import { basketLeftovers, boxesText, leftoverMatches, leftoverUses, portionHint } from "./leftovers";
 import { EMPTY_PLAN, setPortions, type Plan } from "./plan";
+import { shoppingList } from "./shopping";
 
 const product = (overrides: Partial<LineProduct>): LineProduct => ({
   id: "notfars",
@@ -78,6 +79,26 @@ describe("basketLeftovers", () => {
 
   it("is empty when the packs come out even", () => {
     expect(basketLeftovers(plan(["tacos", 8]), recipes, new Map())).toEqual([]);
+  });
+
+  it("counts the spare of a multi-buy bought whole, as the shopping list buys it", () => {
+    // Two limes at 6 kr cost more than "3 för 10": the list buys three, and one is left.
+    const lime = product({
+      id: "lime",
+      name: "Lime",
+      category: "Frukt & grönt > Frukt",
+      pack: { amount: 1, unit: "st" },
+      amount: 1,
+      price: 6,
+      offerPrice: 3.33,
+      multiBuy: { count: 3, total: 10, label: "3 för 10 kr" },
+    });
+    const salsa = recipe({ id: "salsa", servings: "4 portioner", ingredients: [line("1 lime", { product: lime })] });
+
+    expect(shoppingList(plan(["salsa", 8]), [salsa], new Map())[0].rows[0]).toMatchObject({ packs: 3, leftover: "1 st" });
+    expect(basketLeftovers(plan(["salsa", 8]), [salsa], new Map())).toEqual([
+      expect.objectContaining({ key: "product:lime", amount: 1, text: "1 st" }),
+    ]);
   });
 });
 

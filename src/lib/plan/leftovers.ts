@@ -2,7 +2,7 @@ import { cleanProductName, type Pantry } from "@/lib/offers/ingredients";
 import type { Recipe } from "@/lib/recipes/client";
 import { servingsCount } from "@/lib/recipes/quantity";
 import { MAX_PORTIONS, portionsOf, setPortions, type Plan } from "./plan";
-import { lineUse, shoppingList } from "./shopping";
+import { lineUse, purchase, shoppingList, type LineUse } from "./shopping";
 
 /**
  * What the week's packs leave over, and what to do about it: a lunchbox count that uses a pack up, how many
@@ -70,18 +70,17 @@ export interface LeftoverMatch {
   perServing: number | null;
 }
 
-interface Stock {
-  pack: { amount: number; unit: string };
-  price: number | null;
+/** How a product is bought, as the shopping list buys it. */
+type Bought = Pick<LineUse, "price" | "usualPrice" | "offer"> & { pack: { amount: number; unit: string } };
+
+interface Stock extends Bought {
   /** What the basket uses, in the pack's unit. */
   need: number;
 }
 
-interface Use {
+interface Use extends Bought {
   /** What the recipe's own servings use, in the pack's unit. */
   amount: number;
-  pack: { amount: number; unit: string };
-  price: number | null;
 }
 
 /** The basket's leftovers, worth the most first; ties, and real data's shares, keep the shopping list's order. */
@@ -239,7 +238,7 @@ function stockOf(plan: Plan, recipes: readonly Recipe[], pantry: Pantry): Map<st
     if (!recipe) continue;
     const factor = item.portions / servingsOf(recipe);
     for (const [key, use] of usesOf(recipe, pantry)) {
-      const product = stock.get(key) ?? { pack: use.pack, price: use.price, need: 0 };
+      const product = stock.get(key) ?? { pack: use.pack, price: use.price, usualPrice: use.usualPrice, offer: use.offer, need: 0 };
       product.need += use.amount * factor;
       stock.set(key, product);
     }
@@ -258,7 +257,10 @@ function usesOf(recipe: Recipe, pantry: Pantry): Map<string, Use> {
     if (!use?.pack || !use.amount || use.amount.unit !== use.pack.unit) continue;
     const known = uses.get(use.key);
     if (known) known.amount += use.amount.amount;
-    else uses.set(use.key, { amount: use.amount.amount, pack: use.pack, price: use.price });
+    else {
+      const { pack, price, usualPrice, offer } = use;
+      uses.set(use.key, { amount: use.amount.amount, pack, price, usualPrice, offer });
+    }
   }
   return uses;
 }
@@ -267,9 +269,10 @@ function servingsOf(recipe: Recipe): number {
   return servingsCount(recipe.servings) ?? 1;
 }
 
-/** Whole packs, as the shopping list buys them. */
+/** Whole packs, as the shopping list buys them: a whole multi-buy when it costs less than the packs needed. */
 function packsOf(product: Stock): number {
-  return Math.max(1, Math.ceil(product.need / product.pack.amount - 1e-9));
+  const needed = Math.max(1, Math.ceil(product.need / product.pack.amount - 1e-9));
+  return purchase(needed, product.price, product.usualPrice, product.offer).packs ?? needed;
 }
 
 function leftOf(product: Stock): number {

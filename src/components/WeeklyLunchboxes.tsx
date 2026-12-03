@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState, type Ref } from "react";
 import type { Recipe } from "@/lib/recipes/client";
 import { recipeEmoji } from "@/lib/recipes/emoji";
@@ -20,12 +19,13 @@ import {
 } from "@/lib/recipes/sort";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { storeKey } from "@/lib/stores/types";
-import { RECIPE_PARAM, recipeHref } from "@/lib/recipes/href";
+import { recipeHref } from "@/lib/recipes/href";
 import { useStuck } from "@/lib/useStuck";
 import { useWeek, type WeekState } from "@/lib/useWeek";
 import type { Week } from "@/lib/week";
 import { FilterMenu } from "./FilterMenu";
 import { RecipeDrawer } from "./RecipeDrawer";
+import { useDrawerAddress } from "./useDrawerAddress";
 import styles from "./WeeklyLunchboxes.module.css";
 
 /** Recipes shown at first, and added by each "Visa fler". */
@@ -120,34 +120,21 @@ function WeekSkeleton() {
   );
 }
 
-/**
- * The week's recipes and the drawer that opens one. The recipe in the address (`?recept=`) is open, so
- * a recipe's link can be shared and reloaded, and Back closes the drawer. Closing it goes back the step a
- * card opened, or drops the parameter when the page was opened with it.
- */
+/** The week's recipes and the drawer that opens one, for the recipe in the address (useDrawerAddress). */
 function RecipeBrowser({ store, week }: { store: SelectedStore; week: Week }) {
-  const open = useSearchParams().get(RECIPE_PARAM);
-  const router = useRouter();
-  const openedHere = useRef(false);
+  const { open, opened, closed: closeAddress } = useDrawerAddress("/matlador/");
   const listRef = useRef<HTMLOListElement>(null);
   const { plan } = useStorePlan(store);
   const matches = useMemo(() => leftoverMatches(plan, week.recipes, week.pantry), [plan, week]);
 
   const closed = (id: string, byVisitor: boolean) => {
-    if (byVisitor && openedHere.current) router.back();
-    else if (byVisitor) router.replace("/matlador/", { scroll: false });
-    openedHere.current = false;
+    closeAddress(byVisitor);
     listRef.current?.querySelector<HTMLElement>(`[data-recipe-id="${CSS.escape(id)}"]`)?.focus();
   };
 
   return (
     <>
-      <RecipeList
-        recipes={week.recipes}
-        matches={matches}
-        listRef={listRef}
-        onOpen={() => (openedHere.current = true)}
-      />
+      <RecipeList recipes={week.recipes} matches={matches} listRef={listRef} onOpen={opened} />
       <RecipeDrawer store={store} week={week} id={open} onClosed={closed} />
     </>
   );

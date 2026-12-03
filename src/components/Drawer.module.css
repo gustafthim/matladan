@@ -1,6 +1,6 @@
 /* A pane of frosted sky over the list: a side panel on a wide screen, slid in from the right and out the same
    way. The white cards inside sit on it as on the page. It scrolls on its own; the page under it stays put.
-   It is in the top layer, so the basket button and everything else on the page stay under it. */
+   It is in the top layer, so the tab bar and everything else on the page stay under it. */
 .drawer {
   --drawer-ease: cubic-bezier(0.32, 0.72, 0, 1);
   --drawer-time: 380ms;

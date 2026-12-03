@@ -3,7 +3,7 @@ import type { OfferRow } from "@/lib/offers/types";
 import type { IngredientLine, LineProduct } from "@/lib/recipes/client";
 import { recipe } from "@/lib/recipes/fixtures";
 import { EMPTY_PLAN, setPortions } from "./plan";
-import { shoppingList, weekTotals } from "./shopping";
+import { arrangeList, shoppingList, weekTotals, type ShoppingGroup, type ShoppingRow } from "./shopping";
 
 const product = (overrides: Partial<LineProduct>): LineProduct => ({
   id: "kycklingfile",
@@ -144,5 +144,62 @@ describe("shoppingList with real data", () => {
 
   it("totals only the offers, and says so", () => {
     expect(weekTotals(groups)).toEqual({ cost: 198, usual: 258, saved: 60, exact: false });
+  });
+});
+
+describe("arrangeList", () => {
+  const row = (key: string, category: string): ShoppingRow => ({
+    key,
+    label: key,
+    brand: null,
+    category,
+    packs: 1,
+    pack: null,
+    need: "1 st",
+    leftover: null,
+    price: null,
+    usualPrice: null,
+    until: null,
+    usedIn: [],
+  });
+  const groups: ShoppingGroup[] = [
+    { category: "Kött", rows: [row("notfars", "Kött"), row("kyckling", "Kött")] },
+    { category: "Frukt & grönt", rows: [row("lok", "Frukt & grönt")] },
+  ];
+  const keys = (rows: readonly ShoppingRow[]) => rows.map((each) => each.key);
+
+  it("moves bought rows out of their category into Handlat, in the list's order, and counts them", () => {
+    const list = arrangeList(groups, ["lok", "notfars"]);
+
+    expect(list.open).toEqual([{ category: "Kött", rows: [groups[0].rows[1]] }]);
+    expect(keys(list.bought)).toEqual(["notfars", "lok"]);
+    expect(list).toMatchObject({ done: 2, total: 3 });
+  });
+
+  it("keeps a bought row in its category while it slides away, but counts it at once", () => {
+    const list = arrangeList(groups, ["notfars"], new Map([["notfars", "list"]]));
+
+    expect(keys(list.open[0].rows)).toEqual(["notfars", "kyckling"]);
+    expect(list.bought).toEqual([]);
+    expect(list.done).toBe(1);
+  });
+
+  it("keeps a restored row in Handlat while it slides away, then back in its category", () => {
+    const leaving = arrangeList(groups, [], new Map([["lok", "bought"]]));
+    expect(keys(leaving.bought)).toEqual(["lok"]);
+    expect(leaving.open.map((group) => group.category)).toEqual(["Kött"]);
+
+    expect(arrangeList(groups, []).open).toEqual(groups);
+  });
+
+  it("ignores ticks of rows no longer in the week", () => {
+    expect(arrangeList(groups, ["gone"])).toMatchObject({ done: 0, total: 3, bought: [] });
+  });
+
+  it("has nothing open once everything is bought", () => {
+    const list = arrangeList(groups, ["notfars", "kyckling", "lok"]);
+
+    expect(list.open).toEqual([]);
+    expect(list.done).toBe(list.total);
   });
 });

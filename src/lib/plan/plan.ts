@@ -112,9 +112,13 @@ export function fillWeek(plan: Plan): Plan {
   return next;
 }
 
-export function toggleChecked(plan: Plan, key: string): Plan {
-  const checked = plan.checked.includes(key) ? plan.checked.filter((other) => other !== key) : [...plan.checked, key];
-  return { ...plan, checked };
+/** The row ticked off (bought) or back on the list. Ticking a ticked row again changes nothing. */
+export function setChecked(plan: Plan, key: string, checked: boolean): Plan {
+  if (plan.checked.includes(key) === checked) return plan;
+  return {
+    ...plan,
+    checked: checked ? [...plan.checked, key] : plan.checked.filter((other) => other !== key),
+  };
 }
 
 /** A stored plan, or the empty plan for anything else (an old shape, a hand-edited value). */

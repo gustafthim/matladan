@@ -88,6 +88,43 @@ export function shoppingList(plan: Plan, recipes: readonly Recipe[], pantry: Pan
     .sort((a, b) => rankOf(a.category) - rankOf(b.category));
 }
 
+/** Where a row is shown while it animates out: the list it is leaving. */
+export type Leaving = ReadonlyMap<string, "list" | "bought">;
+
+export interface ArrangedList {
+  /** The rows still to buy, by category; a category with none left is gone. */
+  open: ShoppingGroup[];
+  /** The rows bought ("Handlat"), in the list's order. */
+  bought: ShoppingRow[];
+  /** How many rows are bought, counted the moment they are ticked. */
+  done: number;
+  total: number;
+}
+
+/**
+ * The list split into what is left to buy and what is bought. A row on its way out stays in the list it is
+ * leaving until its animation ends, so it can slide away from where it was.
+ */
+export function arrangeList(
+  groups: readonly ShoppingGroup[],
+  checked: readonly string[],
+  leaving: Leaving = new Map(),
+): ArrangedList {
+  const ticked = new Set(checked);
+  const inBought = (row: ShoppingRow) => leaving.get(row.key) === "bought" || (ticked.has(row.key) && !leaving.has(row.key));
+  const inOpen = (row: ShoppingRow) => leaving.get(row.key) === "list" || (!ticked.has(row.key) && !leaving.has(row.key));
+
+  const rows = groups.flatMap((group) => group.rows);
+  return {
+    open: groups
+      .map((group) => ({ ...group, rows: group.rows.filter(inOpen) }))
+      .filter((group) => group.rows.length > 0),
+    bought: rows.filter(inBought),
+    done: rows.filter((row) => ticked.has(row.key)).length,
+    total: rows.length,
+  };
+}
+
 export function weekTotals(groups: readonly ShoppingGroup[]): WeekTotals {
   const rows = groups.flatMap((group) => group.rows);
   const priced = rows.filter((row) => row.price !== null);

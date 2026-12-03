@@ -45,7 +45,9 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
   - `/matlador/vecka/`: the week, with its cost and savings, a calendar with lunch and dinner each day, the
     basket's recipes and their counts, and the products several recipes share.
   - `/matlador/handla/`: the shopping list, with a checkbox per pack count and product, grouped by store
-    category.
+    category. Swiping a row to the right, or ticking it, marks it bought: it slides away, with "Ångra" in a
+    floating bar for 5 seconds, into a closed "Handlat (N)" at the bottom. There a tick or a swipe to the
+    left puts it back (`src/components/useSwipeRow.ts`, `src/lib/swipe.ts`).
 
   Picking a store remembers it and opens `/matlador/`. Without a remembered store, every `/matlador/` view
   sends the visitor to `/`.

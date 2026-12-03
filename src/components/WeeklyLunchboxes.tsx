@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { Recipe } from "@/lib/recipes/client";
+import { recipeEmoji } from "@/lib/recipes/emoji";
 import { availableFilters, filterRecipes, type Filter } from "@/lib/recipes/filter";
 import { kronor } from "@/lib/recipes/price";
 import { availableSorts, DEFAULT_SORT, sortRecipes, type Sort, type SortId } from "@/lib/recipes/sort";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { storeKey } from "@/lib/stores/types";
 import { recipeHref } from "@/lib/recipes/href";
+import { useStuck } from "@/lib/useStuck";
 import { useWeek, type WeekState } from "@/lib/useWeek";
 import { FilterMenu } from "./FilterMenu";
 import styles from "./WeeklyLunchboxes.module.css";
@@ -82,6 +84,7 @@ function RecipeBrowser({ recipes }: { recipes: Recipe[] }) {
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [sort, setSort] = useState<SortId>(DEFAULT_SORT.id);
   const [shown, setShown] = useState(PAGE_SIZE);
+  const { sentinelRef, stuck } = useStuck<HTMLDivElement>();
 
   const filters = useMemo(() => availableFilters(recipes), [recipes]);
   const sorts = useMemo(() => availableSorts(recipes), [recipes]);
@@ -100,7 +103,8 @@ function RecipeBrowser({ recipes }: { recipes: Recipe[] }) {
 
   return (
     <>
-      <div className={styles.tools}>
+      <div ref={sentinelRef} className={styles.sentinel} aria-hidden="true" />
+      <div className={styles.tools} data-stuck={stuck || undefined}>
         <input
           type="search"
           className={styles.search}
@@ -136,8 +140,8 @@ function RecipeBrowser({ recipes }: { recipes: Recipe[] }) {
             )}
           </div>
         )}
-        {active.length > 0 && <ActiveFilters filters={active} onRemove={toggle} />}
       </div>
+      {active.length > 0 && <ActiveFilters filters={active} onRemove={toggle} />}
       <p className={styles.visuallyHidden} role="status">
         {visible.length === 1 ? "1 matlåda" : `${visible.length} matlådor`}
       </p>
@@ -200,29 +204,32 @@ function ActiveFilters({ filters, onRemove }: { filters: Filter[]; onRemove: (id
   );
 }
 
+/** One recipe: an emoji, the title and one line of facts. The rest is one tap away, in the recipe view. */
 function RecipeCard({ recipe }: { recipe: Recipe }) {
-  const byline = [
+  const facts = [
     recipe.cost && `${kronor(recipe.cost.perServing)}/matlåda`,
-    recipe.source && `Från ${recipe.source}`,
     recipe.minutes.total && `${recipe.minutes.total} min`,
   ]
     .filter(Boolean)
     .join(" · ");
+  const onSale = recipe.matchedIngredients.length;
 
   return (
     <li className={styles.card}>
-      <Link className={styles.cardTitle} href={recipeHref(recipe.id)} transitionTypes={["nav-forward"]}>
-        {recipe.title}
-      </Link>
-      {byline && <p className={styles.source}>{byline}</p>}
-      {recipe.matchedIngredients.length > 0 && (
-        <p className={styles.matched}>
-          <span className={styles.tag}>På rea</span> {recipe.matchedIngredients.join(", ")}
-        </p>
-      )}
-      {recipe.missingIngredients.length > 0 && (
-        <p className={styles.missing}>Behöver även: {recipe.missingIngredients.join(", ")}</p>
-      )}
+      <span className={styles.thumb} aria-hidden="true">
+        {recipeEmoji(recipe)}
+      </span>
+      <div className={styles.cardBody}>
+        <Link className={styles.cardTitle} href={recipeHref(recipe.id)} transitionTypes={["nav-forward"]}>
+          {recipe.title}
+        </Link>
+        {(facts || onSale > 0) && (
+          <p className={styles.facts}>
+            {facts && <span>{facts}</span>}
+            {onSale > 0 && <span className={styles.tag}>{onSale} på rea</span>}
+          </p>
+        )}
+      </div>
     </li>
   );
 }

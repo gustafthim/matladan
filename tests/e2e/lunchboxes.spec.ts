@@ -96,15 +96,36 @@ test("skickar butikens erbjudanden och listar recept", async ({ page }) => {
   await expect(ideas(page)).toHaveCount(2);
   const first = ideas(page).first();
   await expect(first.getByRole("link", { name: "Kycklingwok" })).toHaveAttribute("href", /\/matlador\/recept\/\?id=r1$/);
-  await expect(first).toContainText("Från Exempelköket · 26 min");
-  await expect(first).toContainText("På rea kycklingfilé, broccoli");
-  await expect(first).toContainText("Behöver även: soja");
+  await expect(first.getByRole("paragraph")).toHaveText("26 min2 på rea");
+  await expect(first).not.toContainText("soja");
   await expect(page.getByRole("button", { name: "Visa fler" })).toHaveCount(0);
 
   expect(requested).toHaveLength(1);
   expect(requested[0].searchParams.get("ingredients")?.split(",")).toEqual(
     expect.arrayContaining(["kycklingfilé", "laxfilé", "broccoli"]),
   );
+});
+
+test("sök, filter och sortering stannar ovanför resultaten när man scrollar", async ({ page }) => {
+  const varied = Array.from({ length: 13 }, (_, i) =>
+    recipe(i + 1, { minutes: { prep: null, cook: null, total: i % 2 ? 20 : 45 }, categories: [i % 2 ? "Middag" : "Lunch"] }),
+  );
+  await serve(page, { recipes: varied });
+  await chooseStore(page);
+  await expect(ideas(page)).toHaveCount(10);
+  await transitionsDone(page);
+
+  await page.getByRole("button", { name: "Visa fler" }).scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+  for (const control of [page.getByLabel("Sök bland matlådorna"), filterButton(page), page.getByLabel("Sortera")]) {
+    const box = await control.boundingBox();
+    expect(box!.y).toBeGreaterThanOrEqual(0);
+    expect(box!.y).toBeLessThan(140);
+  }
+
+  await filterButton(page).click();
+  const panel = await filterPanel(page).boundingBox();
+  expect(panel!.y + panel!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
 });
 
 test("visar tio i taget och fler med Visa fler, utan nytt anrop", async ({ page }) => {
@@ -222,6 +243,7 @@ test("öppnar ett recept i en egen vy, med steg, detaljer och beviset på erbjud
   await serve(page, { recipes: [wok, soup] });
   await chooseStore(page);
   await expect(ideas(page)).toHaveCount(2);
+  await transitionsDone(page);
 
   await page.evaluate(() => {
     const original = document.startViewTransition.bind(document);

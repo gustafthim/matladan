@@ -13,13 +13,14 @@
   gap: 8px;
   font: inherit;
   font-size: 1.05rem;
+  font-weight: 500;
   letter-spacing: inherit;
   text-align: left;
   color: var(--ink);
   background: var(--white);
   border: none;
   border-radius: var(--radius);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-row);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }

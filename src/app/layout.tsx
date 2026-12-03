@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
-import { Inter_Tight } from "next/font/google";
+import { Geist } from "next/font/google";
 import Link from "next/link";
 import { Credits, DemoToggle } from "@/components/DemoToggle";
 import { Sky } from "@/components/Sky";
 import "./globals.css";
 import styles from "./shell.module.css";
 
-const grotesk = Inter_Tight({
+const grotesk = Geist({
   variable: "--font-grotesk",
   subsets: ["latin"],
-  weight: ["400", "500"],
+  weight: ["400", "500", "600"],
 });
 
 export const metadata: Metadata = {

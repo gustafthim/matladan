@@ -59,6 +59,9 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
   `tests/e2e/store-picker.spec.ts` guards this for the store search, `lunchboxes.spec.ts` for the filter menu.
 - Phones first: inputs and selects at least 16px (iOS zooms in on smaller ones),
   `appearance: none` on search fields and selects. The `iphone` Playwright project runs every test in WebKit.
+- Search, filter and sort sit in a sticky bar above the results (Apple's floating chrome): once stuck it
+  turns into frosted white glass (`backdrop-filter`) that the cards scroll under, with a soft fade
+  instead of a line at its edge, and solid white under `prefers-reduced-transparency`.
 - Layout reference: itsasidejob.com: a big wordmark, one centred white box, decorative cards around it.
 
 ### Scrollbars
@@ -68,9 +71,15 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
 
 ### Type and shape
 
-- Inter Tight, weight 400/500, tight tracking (`--tracking`).
+- Geist (`next/font`). Weight builds the hierarchy: 400 for text, 500 for controls and card titles, 600 for
+  view titles and the wordmark.
+- Tracking by size, never one value for all: `--tracking-display` on big titles, `--tracking-title` on
+  card titles, `--tracking` (near zero) on text. Tight line height on big titles, 1.45 on text.
 - Corner radius `--radius` (3.6px), card shadow `--shadow-card`.
-- No recipe images: they belong to their publishers. Link to the recipe instead.
+- No recipe images: they belong to their publishers. Link to the recipe instead. A card shows an emoji for
+  the dish's main ingredient (`src/lib/recipes/emoji.ts`), drawn by the visitor's own system.
+- Recipe cards stay minimal: the emoji, the title and one line of facts (price, time, "N på rea"). The whole
+  card is the link, and it gives under the finger at once. Everything else belongs in the recipe view.
 
 ## Working in this repo
 

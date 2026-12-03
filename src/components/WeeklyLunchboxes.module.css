@@ -5,8 +5,8 @@
 .title {
   font-size: clamp(2.4rem, 6vw, 4.5rem);
   line-height: 0.95;
-  font-weight: 500;
-  letter-spacing: -0.06em;
+  font-weight: 600;
+  letter-spacing: var(--tracking-display);
 }
 
 .store {
@@ -45,46 +45,91 @@
 
 .list {
   list-style: none;
-  margin-top: 24px;
+  margin-top: 16px;
   display: grid;
-  gap: 12px;
+  gap: 10px;
 }
 
+/* A row you tap anywhere on: the title's link covers the card, and the card gives under the finger at once. */
 .card {
-  padding: 20px 22px;
+  position: relative;
+  padding: 12px 16px 12px 12px;
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  align-items: center;
+  gap: 14px;
   background: var(--white);
   border-radius: var(--radius);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-row);
+  transition: transform 120ms ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.card:has(.cardTitle:active) {
+  transform: scale(0.98);
+}
+
+.card:has(.cardTitle:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.thumb {
+  width: 56px;
+  height: 56px;
   display: grid;
-  gap: 8px;
+  place-items: center;
+  font-size: 1.9rem;
+  line-height: 1;
+  background: color-mix(in srgb, var(--yellow) 22%, var(--white));
+  border-radius: var(--radius);
+}
+
+.cardBody {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
 }
 
 .cardTitle {
-  font-size: 1.6rem;
-  line-height: 1.05;
+  font-size: 1.15rem;
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: var(--tracking-title);
   text-decoration: none;
-}
-
-.cardTitle:hover,
-.cardTitle:focus-visible {
-  text-decoration: underline;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   outline: none;
 }
 
-.source,
-.missing {
-  font-size: 1rem;
+.cardTitle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+@media (hover: hover) {
+  .card:has(.cardTitle:hover) .cardTitle {
+    text-decoration: underline;
+  }
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 0.95rem;
   color: var(--ink-muted);
 }
 
-.matched {
-  font-size: 1.05rem;
-}
-
 .tag {
-  display: inline-block;
   padding: 1px 8px;
-  margin-right: 4px;
+  font-size: 0.85rem;
+  color: var(--ink);
   background: var(--yellow);
   border-radius: var(--radius);
 }
@@ -128,23 +173,82 @@
   white-space: nowrap;
 }
 
+/* Marks where the toolbar starts, so useStuck can tell when it has stuck. */
+.sentinel {
+  height: 1px;
+  margin: 24px 0 -1px;
+}
+
+/* Search, filter and sort stay above the results. Once stuck, the bar turns into frosted glass that the
+   cards scroll under, and its lower edge fades out instead of ending in a line. */
 .tools {
-  margin-top: 24px;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  margin: 0 -12px;
+  padding: 12px;
   display: grid;
-  gap: 12px;
+  gap: 10px;
+  border-radius: 0 0 var(--radius) var(--radius);
+  transition:
+    background-color 200ms ease-out,
+    backdrop-filter 200ms ease-out,
+    -webkit-backdrop-filter 200ms ease-out;
+}
+
+.tools[data-stuck] {
+  background: color-mix(in srgb, var(--white) 72%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+}
+
+.tools[data-stuck]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 14px;
+  background: linear-gradient(color-mix(in srgb, var(--white) 40%, transparent), transparent);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .tools[data-stuck] {
+    background: var(--white);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tools,
+  .card {
+    transition: none;
+  }
+}
+
+@media (max-width: 600px) {
+  /* Edge to edge on a phone, like an iOS bar. */
+  .tools {
+    margin: 0 -20px;
+    padding: 10px 20px;
+    border-radius: 0;
+  }
 }
 
 .search {
   width: 100%;
-  padding: 14px 18px;
+  min-height: 48px;
+  padding: 12px 16px;
   font: inherit;
-  font-size: 1.15rem;
+  font-size: 1.1rem;
   letter-spacing: inherit;
   color: var(--ink);
   background: var(--white);
   border: none;
   border-radius: var(--radius);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-row);
   /* Safari otherwise draws its own inset, rounded search field. */
   appearance: none;
 }
@@ -158,13 +262,21 @@
   outline-offset: 2px;
 }
 
-/* The filter button and the sort order side by side; the filter panel floats under the whole row. */
+/* The filter button and the sort order side by side, the sort wider for its longer labels; the filter panel
+   floats under the whole row. */
 .controls {
   position: relative;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
+  display: flex;
   gap: 12px;
+}
+
+.controls > * {
+  flex: 2 1 0;
+  min-width: 0;
+}
+
+.controls > .sort {
+  flex-grow: 3;
 }
 
 /* The anchor for the select's chevron. */
@@ -195,12 +307,13 @@
   padding: 12px 44px 12px 16px;
   font: inherit;
   font-size: 1.05rem;
+  font-weight: 500;
   letter-spacing: inherit;
   color: var(--ink);
   background: var(--white);
   border: none;
   border-radius: var(--radius);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-row);
   appearance: none;
   text-overflow: ellipsis;
   cursor: pointer;
@@ -213,6 +326,7 @@
 
 .active {
   list-style: none;
+  margin-top: 12px;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;

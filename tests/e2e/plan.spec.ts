@@ -308,8 +308,10 @@ test.describe("inköpslistan", () => {
   });
 
   test("under Hemma lägger ett svep åt höger tillbaka raden, och knappen Hemma gör som svepet", async ({ page }) => {
+    // From the keyboard, as the button is there for: Safari doesn't focus a button it clicks.
     await page.getByRole("button", { name: "Mer om Kycklingfilé" }).click();
-    await page.getByRole("button", { name: "Hemma", exact: true }).click();
+    await page.getByRole("button", { name: "Hemma", exact: true }).focus();
+    await page.keyboard.press("Enter");
     await expect(snackbar(page)).toHaveText("Kycklingfilé hemma");
     await expect(atHome(page)).toHaveText("Hemma (1)");
     // The focus moves on to the next row, so the keyboard stays in the list.

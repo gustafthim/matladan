@@ -36,7 +36,7 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
 
 ### Views and transitions
 
-- Four views:
+- Five views:
   - `/`: the landing, with only the store search and the big wordmark as its `h1` (no header wordmark there).
   - `/matlador/`: Veckans matlådor, with search, a filter menu, a sort order and the recipe list. While the
     week loads it shows a skeleton of the list (`aria-busy`, a hidden "Laddar veckans matlådor" status, a
@@ -51,14 +51,23 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
     category. Swiping a row to the right, or ticking it, marks it bought: it slides away, with "Ångra" in a
     floating bar for 5 seconds, into a closed "Handlat (N)" at the bottom. There a tick or a swipe to the
     left puts it back (`src/components/useSwipeRow.ts`, `src/lib/swipe.ts`).
+  - `/matlador/laga/`: Laga, the basket's recipes to cook at home (emoji, title, "8 matlådor"), or "Inga
+    recept än" with a way to the lunchboxes. A recipe opens in the drawer to cook from (`CookingRecipe` in
+    `RecipeView.tsx`): no stepper and no basket, the amounts for the basket's lunchboxes, the steps in large
+    type that a tap ticks off (not saved), and the screen kept on while it is open (`src/lib/useWakeLock.ts`).
+    It reads only the plan's recipe snapshots, never the week, so it works offline and after the week has
+    moved on.
 
   Picking a store remembers it and opens `/matlador/`. Without a remembered store, every `/matlador/` view
   sends the visitor to `/`.
-- A recipe opens in a drawer over the list (`RecipeDrawer.tsx`, a native modal `<dialog>`): a side panel on
+- A recipe opens in a drawer over the list (`Drawer.tsx`, a native modal `<dialog>`; `RecipeDrawer.tsx` and
+  Laga use it, with the address in `useDrawerAddress.ts`): a side panel on
   the right on a wide screen, with the list moving left beside it, and a full-height sheet from the bottom on
   a phone. It shows `RecipeDetails` (`RecipeView.tsx`): the facts, a portion stepper ("− 14 matlådor +") that
   scales every amount (`src/lib/recipes/quantity.ts`), "Lägg i varukorgen" with a quiet line under it on what
-  the count leaves over of a pack (and a tap to the count that uses it up, when one is near), the
+  the count leaves over of a pack (and a tap to the count that uses it up, when one is near), "Visa veckan"
+  beside it once the recipe is in the basket (it takes the drawer's place in the history, so Back from the
+  week goes to the list), the
   ingredients, the steps and a link to the original. The address is `/matlador/?recept=…` (`recipeHref`), so reload, shared links and
   Back/Forward work; Escape, ✕ or a tap outside close it, and focus goes back to the recipe's row. The old
   address `/matlador/recept/?id=…` replaces itself with the new one.
@@ -68,10 +77,17 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
 - The ingredient list is made to cook from: the amount, the food and a small "Rea" tag. A line with an offer
   or a product behind it is a `<details>`. Opening it shows the pack to look for (name, brand), its price,
   the offer's last day and what the line costs (progressive disclosure). Keep the closed list that plain.
-- The basket button (`BasketButton.tsx`) is a round yellow button in the bottom right corner, over
-  `/matlador/`, with how many lunchboxes the basket holds. Views it floats over leave room at the bottom, and
-  the recipe drawer is in the top layer above it (`plan.spec.ts` checks that it never covers content).
-- The plan (basket, calendar, ticks) lives in `localStorage` per store and per mode (`src/lib/plan/`). In demo
+- The tab bar (`TabBar.tsx`) is Apple's tab bar, fixed at the bottom of every `/matlador/` view while a store
+  is chosen (not on `/`): Matlådor, Veckan (with a badge of how many lunchboxes the basket holds), Handla and
+  Laga, each an icon over an always visible label, the current one `aria-current="page"` on a yellow capsule.
+  It is frosted white glass (solid white under `prefers-reduced-transparency`) over the home indicator's room.
+  The tabs are a list in `TabBar.tsx`: a new view is one more entry, and a tab to the right navigates with
+  `nav-forward`, one to the left with `nav-back`. The views leave room for it at the bottom
+  (`shell.module.css`, `--tab-bar-height`), and the recipe drawer is in the top layer above it
+  (`tabs.spec.ts` checks that it never covers content).
+- The plan (basket, calendar, ticks) lives in `localStorage` per store and per mode (`src/lib/plan/`). It
+  keeps a snapshot of each basket recipe (`Plan.recipes`), saved when it goes into the basket and dropped
+  with it, for Laga. In demo
   mode every product has a price, so the week's cost is exact. With real data only the offers have one, so
   the totals are the offers' and are marked "≈".
 - Every `/matlador/` view reads one load of the store's week (`src/lib/week.ts`), so opening a recipe, the

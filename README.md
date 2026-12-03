@@ -6,10 +6,12 @@ Välj din matbutik, så sätter Matlådan ihop veckans matlådor från det som �
 2. Butikens erbjudanden blir en "pantry" som skickas till receptbackenden.
 3. Du får en lista med idéer (lunch eller huvudrätt) med länk till receptets källa, och kan visa fler.
 4. I receptet väljer du hur många matlådor du vill laga, och mängderna räknas om. Lägg receptet i
-   varukorgen (knappen nere till höger).
-5. I varukorgen lägger du ut matlådorna på veckans luncher och middagar. Där ser du veckans kostnad och
-   besparing, och vilka varor flera recept delar. Sedan bockar du av inköpslistan i butiken. Planen sparas i
-   webbläsaren per butik.
+   varukorgen, och gå vidare med "Visa veckan".
+5. Flikarna längst ner leder till Matlådor, Veckan, Handla och Laga. I Veckan lägger du ut matlådorna på
+   veckans luncher och middagar, och ser veckans kostnad och besparing och vilka varor flera recept delar. I
+   Handla bockar du av inköpslistan i butiken. Planen sparas i webbläsaren per butik.
+6. Hemma lagar du från Laga: varukorgens recept med mängderna för dina matlådor och stegen i stor stil att
+   bocka av. Recepten sparas med varukorgen, så Laga fungerar utan nät och även när veckan har bytts.
 
 Live: https://gustafthim.github.io/matladan/
 

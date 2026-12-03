@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
-import { transitionsDone } from "./helpers";
+import { tab, transitionsDone } from "./helpers";
 
 // The live flow runs against the mocked API (scripts/e2e.mjs builds with https://api.e2e.test) and the mock offers of
 // src/lib/offers/mock.ts; the demo flow reads public/demo-data.json. No request leaves the test.
@@ -28,10 +28,7 @@ const wok = {
   notes: [],
 };
 
-const filler = (n: number) => ({ ...wok, id: `f${n}`, title: `Matlåda ${n}`, ingredients: [], steps: [] });
-
 const ideas = (page: Page) => page.getByRole("list", { name: "Matlådeidéer" }).getByRole("listitem");
-const basketButton = (page: Page) => page.getByRole("link", { name: /^Varukorg/ });
 const progress = (page: Page) => page.getByRole("status").filter({ hasText: /klara$/ });
 const handlat = (page: Page) => page.getByText(/^Handlat \(\d+\)$/);
 
@@ -59,7 +56,7 @@ async function openFirstRecipe(page: Page) {
   await expect(page.getByRole("dialog").getByRole("group", { name: "Antal matlådor" })).toBeVisible();
 }
 
-/** Closes the recipe drawer, which covers the basket button while it is open. */
+/** Closes the recipe drawer, which covers the tab bar while it is open. */
 async function closeRecipe(page: Page) {
   await transitionsDone(page);
   await page.keyboard.press("Escape");
@@ -68,19 +65,20 @@ async function closeRecipe(page: Page) {
 
 async function openWeek(page: Page) {
   await transitionsDone(page);
-  await basketButton(page).click();
+  await tab(page, "Veckan").click();
   await expect(page.getByRole("heading", { name: "Veckan", exact: true })).toBeVisible();
 }
 
 async function openShopping(page: Page) {
   await transitionsDone(page);
-  await page.getByRole("link", { name: "Handla" }).click();
+  // The week's own way on, not the tab.
+  await page.getByRole("main").getByRole("link", { name: "Handla" }).click();
   await expect(page.getByRole("heading", { name: "Handla" })).toBeVisible();
 }
 
 test("räknar om mängderna för 14 matlådor och planerar veckan med veckans erbjudanden", async ({ page }) => {
   await chooseLiveStore(page, [wok]);
-  await expect(basketButton(page)).toHaveAccessibleName("Varukorg");
+  await expect(tab(page, "Veckan")).toHaveAccessibleName("Veckan");
   await openFirstRecipe(page);
 
   const stepper = page.getByRole("group", { name: "Antal matlådor" });
@@ -96,7 +94,7 @@ test("räknar om mängderna för 14 matlådor och planerar veckan med veckans er
   await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
   await expect(page.getByRole("button", { name: /I varukorgen/ })).toBeDisabled();
   await closeRecipe(page);
-  await expect(basketButton(page)).toHaveAccessibleName("Varukorg, 14 matlådor");
+  await expect(tab(page, "Veckan")).toHaveAccessibleName("Veckan, 14 matlådor");
 
   await openWeek(page);
   // Only the offers have a price with real data: the totals are theirs, and marked as an estimate.
@@ -139,7 +137,7 @@ test("demoläget räknar veckans kostnad, besparing och pris per matlåda exakt"
   await page.getByRole("group", { name: "Antal matlådor" }).getByRole("button", { name: "En matlåda till" }).click();
   await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
   await closeRecipe(page);
-  await expect(basketButton(page)).toHaveAccessibleName(/^Varukorg, \d+ matlådor$/);
+  await expect(tab(page, "Veckan")).toHaveAccessibleName(/^Veckan, \d+ matlådor$/);
 
   await openWeek(page);
   const summary = page.getByLabel("Veckans kostnad");
@@ -175,31 +173,6 @@ test("varukorgen är tom tills man lägger något i den, och man kan tömma den 
   await expect(page.getByText("Varukorgen är tom.")).toBeVisible();
 });
 
-test("varukorgsknappen täcker aldrig innehållet längst ner", async ({ page }) => {
-  await chooseLiveStore(page, [wok, ...Array.from({ length: 12 }, (_, i) => filler(i + 2))]);
-  await expect(ideas(page)).toHaveCount(10);
-  await transitionsDone(page);
-
-  const last = page.getByRole("button", { name: "Visa fler" });
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await expectClear(page, last);
-
-  // The recipe drawer is in the top layer: the basket button stays under it, so nothing in it is ever covered.
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await openFirstRecipe(page);
-  const drawer = page.getByRole("dialog");
-  await transitionsDone(page);
-  await drawer.evaluate((dialog) => dialog.scrollTo(0, dialog.scrollHeight));
-  const original = drawer.getByRole("link", { name: /Originalreceptet/ });
-  await expect(original).toBeInViewport();
-  const button = (await basketButton(page).boundingBox())!;
-  const onTop = await drawer.evaluate(
-    (dialog, { x, y }) => dialog.contains(document.elementFromPoint(x, y)),
-    { x: button.x + button.width / 2, y: button.y + button.height / 2 },
-  );
-  expect(onTop).toBe(true);
-});
-
 test("kalendern har veckodagarna bredvid varandra, med veckans datum, och öppnar på i dag", async ({ page }) => {
   // Thursday 3 December 2026: the week runs from Monday 30 November to Sunday 6 December.
   await page.clock.setFixedTime(new Date(2026, 11, 3, 12));
@@ -229,18 +202,6 @@ test("kalendern har veckodagarna bredvid varandra, med veckans datum, och öppna
   await expect(days.nth(3)).toHaveAttribute("data-today", "");
   await expect(calendar.getByLabel("Torsdag lunch")).toBeInViewport();
 });
-
-async function expectClear(page: Page, content: ReturnType<Page["locator"]>) {
-  await expect(content).toBeInViewport();
-  const button = (await basketButton(page).boundingBox())!;
-  const box = (await content.boundingBox())!;
-  const overlaps =
-    box.x < button.x + button.width &&
-    button.x < box.x + box.width &&
-    box.y < button.y + button.height &&
-    button.y < box.y + box.height;
-  expect(overlaps).toBe(false);
-}
 
 test.describe("inköpslistan", () => {
   const chicken = (page: Page) => page.getByRole("checkbox", { name: /Kycklingfilé/ });
@@ -361,7 +322,7 @@ test.describe("inköpslistan", () => {
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 
     const bar = (await undo(page).locator("..").boundingBox())!;
-    for (const last of [page.getByRole("listitem").last(), handlat(page)]) {
+    for (const last of [page.getByRole("main").getByRole("listitem").last(), handlat(page)]) {
       await expect(last).toBeInViewport();
       const box = (await last.boundingBox())!;
       expect(box.y + box.height).toBeLessThanOrEqual(bar.y);

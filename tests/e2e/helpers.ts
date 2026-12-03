@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 /**
  * Waits for the running view transition, and any other animation that ends: the drifting clouds never do.
@@ -15,4 +15,9 @@ export async function transitionsDone(page: Page): Promise<void> {
         .map((animation) => animation.finished.catch(() => undefined)),
     ),
   );
+}
+
+/** A tab of the tab bar, by its label: "Matlådor", "Veckan", "Handla" or "Laga". */
+export function tab(page: Page, label: string): Locator {
+  return page.getByRole("navigation", { name: "Flikar" }).getByRole("link", { name: new RegExp(`^${label}`) });
 }

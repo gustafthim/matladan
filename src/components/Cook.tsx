@@ -47,14 +47,14 @@ function Cook({ store }: { store: SelectedStore }) {
         Laga
       </h1>
       {items.length === 0 ? (
-        <div className={styles.empty}>
+        <div className={styles.empty} data-tour="cook">
           <p>Inga recept än</p>
           <Link className={styles.primary} href="/matlador/" transitionTypes={["nav-back"]}>
             Välj matlådor
           </Link>
         </div>
       ) : (
-        <ul ref={listRef} className={styles.list} aria-label="Recept att laga">
+        <ul ref={listRef} className={styles.list} aria-label="Recept att laga" data-tour="cook">
           {items.map((item) => (
             <CookCard key={item.recipeId} item={item} onOpen={opened} />
           ))}

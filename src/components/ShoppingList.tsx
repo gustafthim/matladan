@@ -14,6 +14,7 @@ import {
   type Side,
 } from "@/lib/plan/shopping";
 import { useStorePlan } from "@/lib/plan/usePlan";
+import { tourEvent } from "@/lib/tour/useTour";
 import { wholeKronor } from "@/lib/recipes/price";
 import type { SelectedStore } from "@/lib/stores/selection";
 import type { Side as Way } from "@/lib/swipe";
@@ -138,6 +139,7 @@ function List({
     leaving,
   );
   const totals = weekTotals(groups, plan.home);
+  const tour = tourTargets(open);
 
   const closeNotice = () =>
     setNotice((current) => current && { ...current, open: false });
@@ -145,6 +147,7 @@ function List({
   /** Saved at once, then the row slides away from where it was. */
   const move = (row: ShoppingRow, from: Side, to: Side) => {
     update((next) => placeRow(next, row.key, to));
+    if (to !== "list") tourEvent(to === "home" ? "home" : "cart");
     setMoving((current) =>
       new Map(current).set(row.key, { from, to, way: wayOf(from, to) }),
     );
@@ -198,6 +201,7 @@ function List({
       side,
       alone,
       phase,
+      tour: side === "list" ? tour.get(row.key) : undefined,
       way: going?.way ?? entering.get(row.key) ?? "right",
       // Ticked from the tap on, while the row slides away into the cart.
       inCart: phase === "leaving" ? going?.to === "bought" : side === "bought",
@@ -246,7 +250,7 @@ function List({
         </section>
       ))}
       {totals.cost > 0 && (
-        <div className={styles.totals}>
+        <div className={styles.totals} data-tour="prices">
           <p className={styles.total}>
             {totals.exact ? "Totalt" : "Reavarorna"} {totals.exact ? "" : "≈ "}
             {wholeKronor(totals.cost)}
@@ -345,6 +349,8 @@ interface RowProps {
   row: ShoppingRow;
   side: Side;
   alone: boolean;
+  /** The tour's names for the row (`data-tour`): the first row, the first multi-buy. */
+  tour: string | undefined;
   phase: RowPhase;
   /** The way the row slides out, or in. */
   way: Way;
@@ -374,6 +380,7 @@ function Row({
   directions,
   onLeft,
   onEntered,
+  tour,
 }: RowProps) {
   const [open, setOpen] = useState(false);
   const moreId = useId();
@@ -392,6 +399,7 @@ function Row({
       data-side={side}
       data-key={row.key}
       data-phase={phase}
+      data-tour={tour}
     >
       <SwipeActions side={side} />
       <div className={styles.surface} {...surfaceProps}>
@@ -522,6 +530,17 @@ function ActionIcon({ icon }: { icon: Icon }) {
       aria-hidden="true"
     />
   );
+}
+
+/** What the tour points at on the list: its first row ("row") and its first multi-buy ("multibuy"), by key. */
+function tourTargets(open: ShoppingGroup[]): Map<string, string> {
+  const rows = open.flatMap((group) => group.rows);
+  const names = new Map<string, string>();
+  const name = (key: string | undefined, value: string) =>
+    key && names.set(key, [names.get(key), value].filter(Boolean).join(" "));
+  name(rows[0]?.key, "row");
+  name(rows.find((row) => row.offer)?.key, "multibuy");
+  return names;
 }
 
 function without<K, V>(map: ReadonlyMap<K, V>, key: K): ReadonlyMap<K, V> {

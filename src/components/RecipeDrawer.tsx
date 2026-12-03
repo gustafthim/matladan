@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
 import type { SelectedStore } from "@/lib/stores/selection";
+import { tourEvent } from "@/lib/tour/useTour";
 import type { Week } from "@/lib/week";
 import { Drawer, DrawerMessage } from "./Drawer";
 import { RecipeDetails } from "./RecipeView";
@@ -18,6 +20,8 @@ interface RecipeDrawerProps {
 
 /** A recipe of the week in the drawer over the list, to choose how many lunchboxes and put it in the basket. */
 export function RecipeDrawer({ store, week, id, onClosed }: RecipeDrawerProps) {
+  // The tour's "Tryck på en" is done when a recipe opens, and its drawer steps go back when it closes.
+  useEffect(() => tourEvent(id ? "recipe-opened" : "recipe-closed"), [id]);
   return (
     <Drawer id={id} titleId={TITLE_ID} onClosed={onClosed}>
       {(shown) => {

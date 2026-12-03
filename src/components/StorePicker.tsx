@@ -97,7 +97,7 @@ function StoreSearch({ state, onRetry, onSelect }: StoreSearchProps) {
   }
 
   return (
-    <div className={styles.search} ref={searchRef}>
+    <div className={styles.search} ref={searchRef} data-tour="store-search">
       <input
         id={inputId}
         type="search"

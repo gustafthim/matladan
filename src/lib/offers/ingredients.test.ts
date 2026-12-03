@@ -25,6 +25,16 @@ describe("cleanProductName", () => {
     ["Oxjärpar Gräddsås Fryst/1 port", "oxjärpar gräddsås"],
     ["Kålrot Hel Sverige Klass 1", "kålrot"],
     ["Ris 100% Basmati", "ris basmati"],
+    // Seen in Primat's offers for Maxi ICA Stormarknad Växjö, 2026-12-03: the brand follows the pack size.
+    ["Falukorv Klassikern 800g Scan", "falukorv"],
+    ["Kycklingklubbor Fryst 1kg Guldfågeln", "kycklingklubbor"],
+    ["Kotlett Färsk benfri i bit ca 600g Smålandskött", "kotlett"],
+    ["Crème fraiche 32% 5dl Arla Köket®", "crème fraiche"],
+    ["Smör Normalsaltat 82% Laktosfritt 500g Svenskt Smör från Arla", "smör laktosfritt"],
+    ["Wienerkorv 15-pack 66% Kötthalt 750g Lithells", "wienerkorv"],
+    ["Stekfläsk rimmat och skivat 375g Tulip", "stekfläsk"],
+    ["Västerbottensost® 450g 33%", "västerbottensost"],
+    ["Salladslök ca 125g Klass 1", "salladslök"],
   ])("%s → %s", (raw, cleaned) => {
     expect(cleanProductName(raw)).toBe(cleaned);
   });
@@ -65,6 +75,21 @@ describe("offersToPantry", () => {
     ];
 
     expect(offersToIngredients(offers)).toEqual(["kikärtor"]);
+  });
+
+  it("leaves out food a lunchbox isn't cooked from, by the level below the top", () => {
+    const offers = [
+      offer("Leverpastej Bredbar 200g Lönneberga", "Kött, Chark & Fågel > Pålägg > Pastej & paté > Pastej"),
+      offer("Fryspåsar 3l 40-p ICA", "Skafferi > Mjöl & Bakning > Påsar, Folie & Bakplåtspapper > Plastpåsar"),
+      offer("Cheerios Honey 375g Nestle", "Skafferi > Flingor, müsli & gryner > Frukostflingor"),
+      offer("Yoghurt Banan 0,1% 1000g Valio", "Mejeri & Ost > Yoghurt > Smaksatt yoghurt"),
+      offer("Oxpytt Fryst 1,5kg Findus", "Fryst > Fryst färdigmat > Fryst pytt i panna"),
+      offer("Konserveringsglas 0,5l Bormioli", "Jul > Jul i hemmet > Julköket"),
+      offer("Präst® ost 17% ca 720g Arla Ko®", "Mejeri & Ost > Ost > Påläggsost > Präst & svecia"),
+      offer("Falukorv Klassikern 800g Scan", "Kött, Chark & Fågel > Korv > Falukorv"),
+    ];
+
+    expect(offersToIngredients(offers)).toEqual(["falukorv", "präst ost"]);
   });
 
   it("puts protein first, then vegetables, dairy, the pantry and other food", () => {

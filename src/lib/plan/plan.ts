@@ -156,6 +156,23 @@ export function setHome(plan: Plan, key: string, home: boolean): Plan {
   };
 }
 
+/** Where a shopping list row is: still to buy on the list, in the cart ("I korgen"), or at home already ("Hemma"). */
+export type Side = "list" | "bought" | "home";
+
+/**
+ * The rows all moved to one side: "Alla tillbaka till listan" under I korgen or Hemma, and the undo that puts
+ * them back. A row already there stays as it is.
+ */
+export function placeRows(plan: Plan, keys: readonly string[], side: Side): Plan {
+  return keys.reduce((next, key) => placeRow(next, key, side), plan);
+}
+
+function placeRow(plan: Plan, key: string, side: Side): Plan {
+  if (side === "bought") return setChecked(plan, key, true);
+  if (side === "home") return setHome(plan, key, true);
+  return setHome(setChecked(plan, key, false), key, false);
+}
+
 function toggled(keys: string[], key: string, on: boolean): string[] {
   if (keys.includes(key) === on) return keys;
   return on ? [...keys, key] : keys.filter((other) => other !== key);

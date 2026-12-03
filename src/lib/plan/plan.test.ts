@@ -6,6 +6,7 @@ import {
   MAX_PORTIONS,
   parsePlan,
   placed,
+  placeRows,
   remaining,
   removeItem,
   setPortions,
@@ -137,6 +138,31 @@ describe("setHome", () => {
     const plan = setHome(setChecked(EMPTY_PLAN, "fetaost", true), "fetaost", true);
 
     expect(plan).toMatchObject({ checked: [], home: ["fetaost"] });
+  });
+});
+
+describe("placeRows", () => {
+  const shopped = setHome(setChecked(setChecked(EMPTY_PLAN, "lime", true), "notfars", true), "fetaost", true);
+
+  it("puts every row back on the list, from the cart and from home, and leaves the others", () => {
+    const back = placeRows(shopped, ["lime", "fetaost"], "list");
+    expect(back.checked).toEqual(["notfars"]);
+    expect(back.home).toEqual([]);
+  });
+
+  it("puts them back where they were, as an undo does", () => {
+    const back = placeRows(shopped, ["lime", "notfars"], "list");
+    const undone = placeRows(back, ["lime", "notfars"], "bought");
+    expect(undone.checked).toEqual(["lime", "notfars"]);
+    expect(undone.home).toEqual(["fetaost"]);
+  });
+
+  it("moves rows between the cart and home, and changes nothing for rows already there", () => {
+    const home = placeRows(shopped, ["lime"], "home");
+    expect(home.checked).toEqual(["notfars"]);
+    expect(home.home).toEqual(["fetaost", "lime"]);
+    expect(placeRows(shopped, ["fetaost"], "home")).toBe(shopped);
+    expect(placeRows(shopped, [], "list")).toBe(shopped);
   });
 });
 

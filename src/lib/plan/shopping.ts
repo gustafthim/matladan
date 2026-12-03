@@ -3,7 +3,9 @@ import { multiBuy, type MultiBuy } from "@/lib/offers/multibuy";
 import type { OfferRow } from "@/lib/offers/types";
 import type { IngredientLine, Recipe } from "@/lib/recipes/client";
 import { parseQuantity, servingsCount, toBaseUnit } from "@/lib/recipes/quantity";
-import type { Plan } from "./plan";
+import type { Plan, Side } from "./plan";
+
+export type { Side } from "./plan";
 
 /** One thing to buy for the week, however many recipes it goes into. */
 export interface ShoppingRow {
@@ -108,9 +110,6 @@ export function shoppingList(plan: Plan, recipes: readonly Recipe[], pantry: Pan
     .map(([category, rows]) => ({ category, rows }))
     .sort((a, b) => rankOf(a.category) - rankOf(b.category));
 }
-
-/** Where a row is: still to buy on the list, in the cart ("I korgen"), or at home already ("Hemma"). */
-export type Side = "list" | "bought" | "home";
 
 /** Where a row is shown while it animates out: the side it is leaving. */
 export type Leaving = ReadonlyMap<string, Side>;

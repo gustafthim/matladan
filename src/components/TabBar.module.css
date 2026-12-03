@@ -1,16 +1,18 @@
-/* Apple's tab bar: a strip of frosted white glass along the bottom that the views scroll under, with a soft
-   shadow instead of a line at its edge, and the home indicator's room below it. Its height is
+/* Apple's tab bar: a strip of cream glass along the bottom that the views scroll under, with light along its
+   top edge instead of a line, and the home indicator's room below it. Its height is
    `--tab-bar-height` (globals.css), which the views leave free at the bottom (shell.module.css). */
 .bar {
   position: fixed;
   inset: auto 0 0;
   z-index: 5;
   padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  /* Opaque enough that the labels stay legible over a card's text where a browser draws no blur. */
-  background: color-mix(in srgb, var(--white) 92%, transparent);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
-  box-shadow: 0 -10px 28px rgb(17 17 15 / 0.07), 0 -1px 2px rgb(17 17 15 / 0.05);
+  /* Thick glass: the labels stay legible over a card's text where a browser draws no blur. */
+  background: var(--glass-thick);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow:
+    inset 0 1px 0 var(--sheen),
+    0 -12px 32px color-mix(in srgb, var(--ink) 35%, transparent);
   /* Its own layer in a view transition: the views slide under it, as they scroll under it. */
   view-transition-name: tab-bar;
 }
@@ -32,7 +34,7 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  color: var(--ink-muted);
+  color: var(--ink-soft);
   text-decoration: none;
   border-radius: var(--radius);
   touch-action: manipulation;
@@ -43,13 +45,17 @@
   color: var(--ink);
 }
 
+.tab[aria-current="page"] .label {
+  font-weight: 600;
+}
+
 /* Inside the tab: the bar sits at the screen's edge, where a ring outside it is cut off. */
 .tab:focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--tomato);
   outline-offset: -3px;
 }
 
-/* The icon sits on a capsule, yellow for the current view. It gives under the finger at once. */
+/* The icon sits on a capsule, tomato for the current view. It gives under the finger at once. */
 .iconWrap {
   position: relative;
   width: 56px;
@@ -63,7 +69,7 @@
 }
 
 .tab[aria-current="page"] .iconWrap {
-  background: var(--yellow);
+  background: var(--tomato);
 }
 
 .tab:active .iconWrap {
@@ -72,7 +78,7 @@
 
 @media (hover: hover) {
   .tab:not([aria-current="page"]):hover .iconWrap {
-    background: color-mix(in srgb, var(--sky) 35%, transparent);
+    background: color-mix(in srgb, var(--oat) 30%, transparent);
   }
 }
 
@@ -108,27 +114,18 @@
   font-variant-numeric: tabular-nums;
   line-height: 1;
   color: var(--ink);
-  background: var(--yellow);
-  border: 2px solid var(--white);
+  background: var(--tomato);
+  border: 2px solid var(--cream);
   border-radius: 999px;
 }
 
 .tab[aria-current="page"] .badge {
-  background: var(--white);
-  border-color: var(--yellow);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .bar {
-    background: var(--white);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
+  background: var(--cream);
+  border-color: var(--tomato);
 }
 
 @media (prefers-contrast: more) {
   .bar {
-    background: var(--white);
     border-top: 1px solid var(--ink);
   }
 }

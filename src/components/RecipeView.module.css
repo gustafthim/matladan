@@ -6,7 +6,7 @@
 .title {
   font-size: clamp(2rem, 6vw, 2.8rem);
   line-height: 1;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: var(--tracking-display);
 }
 
@@ -28,7 +28,7 @@
 
 .fact {
   padding: 4px 10px;
-  background: var(--white);
+  background: var(--cream);
   border-radius: var(--radius);
 }
 
@@ -42,7 +42,7 @@
 
 .card {
   padding: 20px 22px;
-  background: var(--white);
+  background: var(--cream);
   border-radius: var(--radius);
   box-shadow: var(--shadow-card);
   display: grid;
@@ -51,7 +51,8 @@
 
 .heading {
   font-size: 1.5rem;
-  font-weight: 500;
+  font-weight: 600;
+  letter-spacing: var(--tracking-title);
 }
 
 .group {
@@ -73,7 +74,7 @@
 }
 
 .line + .line {
-  border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  border-top: 1px solid var(--line);
 }
 
 .lineRow {
@@ -106,7 +107,7 @@
 }
 
 .disclosure > summary:focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--tomato);
   outline-offset: 2px;
 }
 
@@ -148,7 +149,7 @@
   font-weight: 500;
   letter-spacing: inherit;
   color: var(--ink);
-  background: var(--yellow);
+  background: var(--tomato);
   border: none;
   border-radius: var(--radius);
   box-shadow: var(--shadow-row);
@@ -162,12 +163,12 @@
 }
 
 .add:disabled {
-  background: var(--white);
+  background: var(--cream);
   cursor: default;
 }
 
 .add:focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--tomato);
   outline-offset: 2px;
 }
 
@@ -182,14 +183,14 @@
   font-weight: 500;
   color: var(--ink);
   text-decoration: none;
-  background: var(--white);
+  background: var(--cream);
   border-radius: var(--radius);
   touch-action: manipulation;
   transition: scale 120ms ease-out;
 }
 
 .week[data-primary] {
-  background: var(--yellow);
+  background: var(--tomato);
   box-shadow: var(--shadow-row);
 }
 
@@ -198,7 +199,7 @@
 }
 
 .week:focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--tomato);
   outline-offset: 2px;
 }
 
@@ -218,7 +219,7 @@
   font-weight: 500;
   letter-spacing: inherit;
   color: var(--ink);
-  background: var(--white);
+  background: var(--cream);
   border: none;
   border-radius: var(--radius);
   cursor: pointer;
@@ -230,7 +231,7 @@
 }
 
 .hintAction:focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--tomato);
   outline-offset: 2px;
 }
 
@@ -294,7 +295,7 @@
 }
 
 .cookStep:has(.cookCheck:focus-visible) {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--tomato);
   outline-offset: 2px;
 }
 
@@ -307,8 +308,8 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  background: var(--yellow);
-  border: 2px solid var(--yellow);
+  background: var(--tomato);
+  border: 2px solid var(--tomato);
   border-radius: 50%;
   /* It shows the checkbox under it, which takes the tap. */
   pointer-events: none;
@@ -322,7 +323,7 @@
 }
 
 .cookStep[data-done] .cookNumber {
-  background: var(--white);
+  background: var(--cream);
 }
 
 .offers {
@@ -333,7 +334,7 @@
 
 .offer {
   padding: 8px 10px;
-  border: 2px solid var(--yellow);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
   display: grid;
   gap: 2px;
@@ -345,8 +346,8 @@
   justify-self: start;
   padding: 1px 8px;
   font-size: 0.9rem;
-  font-weight: 500;
-  background: var(--yellow);
+  font-weight: 600;
+  background: var(--tomato);
   border-radius: var(--radius);
 }
 
@@ -360,14 +361,14 @@
   padding: 12px 18px;
   font-size: 1.1rem;
   text-decoration: none;
-  background: var(--yellow);
+  background: var(--tomato);
   border-radius: var(--radius);
 }
 
 .original:hover,
 .original:focus-visible {
   text-decoration: underline;
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--tomato);
   outline-offset: 2px;
 }
 
@@ -384,7 +385,7 @@
 }
 
 .source:focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--tomato);
   outline-offset: 2px;
 }
 
@@ -400,6 +401,6 @@
 .total {
   margin-top: 4px;
   padding-top: 10px;
-  border-top: 1px solid var(--ink-muted);
-  font-weight: 500;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
 }

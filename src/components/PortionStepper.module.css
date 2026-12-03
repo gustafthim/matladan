@@ -2,7 +2,8 @@
   display: inline-grid;
   grid-template-columns: 48px auto 48px;
   align-items: center;
-  background: var(--white);
+  color: var(--ink);
+  background: var(--cream);
   border-radius: var(--radius);
   box-shadow: var(--shadow-row);
 }
@@ -34,7 +35,7 @@
 }
 
 .step:focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--tomato);
   outline-offset: -3px;
 }
 

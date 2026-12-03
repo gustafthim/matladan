@@ -1,6 +1,6 @@
-/* A pane of frosted sky over the list: a side panel on a wide screen, slid in from the right and out the same
-   way. The white cards inside sit on it as on the page. It scrolls on its own; the page under it stays put.
-   It is in the top layer, so the tab bar and everything else on the page stay under it. */
+/* A pane of thick glass over the list, tinted like the table, so the cream cards inside sit on it as on the
+   page: a side panel on a wide screen, slid in from the right and out the same way. It scrolls on its own; the
+   page under it stays put. It is in the top layer, so the tab bar and everything else stay under it. */
 .drawer {
   --drawer-ease: cubic-bezier(0.32, 0.72, 0, 1);
   --drawer-time: 380ms;
@@ -12,15 +12,14 @@
   max-height: none;
   margin: 0;
   padding: 0;
-  border: none;
   color: var(--ink);
-  /* The pale sky at the bottom of the page, nearly opaque: the list must never read through the recipe. */
-  --drawer-sky: color-mix(in srgb, var(--sky) 30%, var(--white));
-  background: color-mix(in srgb, var(--drawer-sky) 90%, transparent);
-  -webkit-backdrop-filter: blur(30px) saturate(160%);
-  backdrop-filter: blur(30px) saturate(160%);
+  /* Nearly opaque: the list must never read through the recipe. */
+  background: color-mix(in srgb, var(--cream-shade) 94%, transparent);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--glass-shadow);
   overflow-y: auto;
   overscroll-behavior: contain;
   translate: calc(100% + 24px) 0;
@@ -40,7 +39,7 @@
   }
 }
 
-/* A light veil, so the list reads as behind the drawer while it is open. */
+/* An espresso veil dims the view, so the recipe is the one thing in focus. */
 .drawer::backdrop {
   background: transparent;
   transition:
@@ -50,7 +49,7 @@
 }
 
 .drawer[open]::backdrop {
-  background: color-mix(in srgb, var(--white) 38%, transparent);
+  background: color-mix(in srgb, var(--ink) 45%, transparent);
 }
 
 @starting-style {
@@ -82,7 +81,7 @@
   display: grid;
   place-items: center;
   color: var(--ink);
-  background: var(--white);
+  background: var(--cream);
   border: none;
   border-radius: 50%;
   box-shadow: var(--shadow-row);
@@ -98,7 +97,7 @@
 
 /* Inside the button: it sits at the drawer's edge, where a ring outside it is cut off. */
 .close:focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--tomato);
   outline-offset: -3px;
 }
 
@@ -134,7 +133,7 @@
     border-radius: var(--radius) var(--radius) 0 0;
     translate: 0 100%;
     /* It covers the whole page, so there is nothing to see through it: solid, and nothing ghosts behind. */
-    background: var(--drawer-sky);
+    background: var(--cream-shade);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -150,15 +149,13 @@
   }
 }
 
-@media (prefers-reduced-transparency: reduce) {
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .drawer {
-    background: var(--drawer-sky);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    background: var(--cream-shade);
   }
 
   .drawer[open]::backdrop {
-    background: color-mix(in srgb, var(--white) 70%, transparent);
+    background: color-mix(in srgb, var(--ink) 70%, transparent);
   }
 }
 

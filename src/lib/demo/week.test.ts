@@ -95,6 +95,22 @@ describe("demoWeek", () => {
     expect(salt?.staple).toBe(true);
   });
 
+  it("counts a multi-buy's price only where the recipe alone reaches the bundle", () => {
+    const multi = (amount: number, label: string): DemoData => ({
+      ...data,
+      prices: { "torgboden:100": { ...data.prices["torgboden:100"], lax: { price: 99, offer_price: 80, offer_label: label } } },
+      recipes: [{ ...data.recipes[0], ingredients: [{ product: "lax", amount, text: "lax", group: null }] }],
+    });
+    const laxLine = (amount: number, label: string) => demoWeek(multi(amount, label), store, NOW).recipes[0].cost?.lines[0];
+
+    // One pack of a "2 för 160 kr": the recipe pays the usual 99, so half a pack is 49.50.
+    expect(laxLine(250, "2 för 160 kr")).toBeCloseTo(49.5);
+    // Two packs reach it: 80 each.
+    expect(laxLine(1000, "2 för 160 kr")).toBeCloseTo(160);
+    // A plain offer is the offer price, as before.
+    expect(laxLine(250, "Veckans pris")).toBeCloseTo(40);
+  });
+
   it("names what is on offer and what to buy, leaving staples like salt out of the list", () => {
     const soup = week.recipes[0];
 

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { transitionsDone } from "./helpers";
 
 // Demo mode reads public/demo-data.json (scripts/demo/generate.mjs) and calls no API, so nothing is mocked here.
 const ideas = (page: Page) => page.getByRole("list", { name: "Matlådeidéer" }).getByRole("listitem");
@@ -63,6 +64,7 @@ test("receptvyn visar vad varje ingrediens kostar och priset per matlåda", asyn
 
   const first = ideas(page).first();
   const listed = price(await first.innerText());
+  await transitionsDone(page);
   await first.getByRole("link").click();
 
   await expect(page.getByRole("list", { name: "Om receptet" })).toContainText(`≈ ${listed} kr/matlåda`);

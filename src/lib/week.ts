@@ -16,6 +16,7 @@ type StoreRef = Pick<SelectedStore, "chain" | "store_id">;
 
 const loadOffers = getOfferLoader();
 const weeks = new Map<string, Promise<Week>>();
+const loaded = new Map<string, Week>();
 
 /**
  * The store's week, loaded once per page load and shared by the list and the recipe view, so opening a
@@ -23,14 +24,26 @@ const weeks = new Map<string, Promise<Week>>();
  * A failed load is forgotten, so trying again asks again.
  */
 export function loadWeek(store: StoreRef, demo = false): Promise<Week> {
-  const key = `${demo ? "demo" : "live"}:${storeKey(store)}`;
+  const key = weekKey(store, demo);
   const cached = weeks.get(key);
   if (cached) return cached;
 
   const week = demo ? loadDemoData().then((data) => demoWeek(data, store)) : fetchWeek(store);
   weeks.set(key, week);
-  week.catch(() => weeks.delete(key));
+  week.then(
+    (value) => loaded.set(key, value),
+    () => weeks.delete(key),
+  );
   return week;
+}
+
+/** The store's week if this page load already has it, so a view can show it in its first render. */
+export function loadedWeek(store: StoreRef, demo = false): Week | undefined {
+  return loaded.get(weekKey(store, demo));
+}
+
+function weekKey(store: StoreRef, demo: boolean): string {
+  return `${demo ? "demo" : "live"}:${storeKey(store)}`;
 }
 
 async function fetchWeek(store: StoreRef): Promise<Week> {

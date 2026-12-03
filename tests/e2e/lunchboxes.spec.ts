@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { transitionsDone } from "./helpers";
 
 // scripts/e2e.mjs builds the app with this as NEXT_PUBLIC_API_URL; no request ever leaves the test.
 // The e2e build has no Primat key, so every store gets the mock offers (src/lib/offers/mock.ts).
@@ -173,15 +174,7 @@ test("filtermenyn flyter över listan och stängs med Escape, utanför eller Ren
   await serve(page, { recipes: [wok, soup, salad] });
   await chooseStore(page);
   await expect(ideas(page)).toHaveCount(3);
-  // Let the view transition into the list finish (the drifting clouds never do), so only the menu can move it.
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
-        .map((animation) => animation.finished),
-    ),
-  );
+  await transitionsDone(page);
   const list = page.getByRole("list", { name: "Matlådeidéer" });
   const before = await list.boundingBox();
 

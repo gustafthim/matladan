@@ -3,15 +3,23 @@
 import { useCallback, useEffect, useState } from "react";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { useDemoMode } from "@/lib/demo/mode";
-import { loadWeek, type Week } from "@/lib/week";
+import { loadedWeek, loadWeek, type Week } from "@/lib/week";
 
 export type WeekState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; week: Week };
 
-/** The store's week for a view: loaded once per page load and shared by the list and the recipe view. */
+/**
+ * The store's week for a view: loaded once per page load and shared by the list and the recipe view.
+ * A week already loaded is there in the first render, without waiting for the effect: React runs effects
+ * only once the view transition into the view has finished, so the recipe would wait for the slide, and
+ * forever if the transition never finishes (seen in WebKit on a slow CI machine).
+ */
 export function useWeek(store: Pick<SelectedStore, "chain" | "store_id">) {
-  const [state, setState] = useState<WeekState>({ status: "loading" });
-  const [attempt, setAttempt] = useState(0);
   const { on: demo } = useDemoMode();
+  const [state, setState] = useState<WeekState>(() => {
+    const week = loadedWeek(store, demo);
+    return week ? { status: "ready", week } : { status: "loading" };
+  });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;

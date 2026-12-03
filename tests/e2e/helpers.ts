@@ -1,0 +1,17 @@
+import type { Page } from "@playwright/test";
+
+/**
+ * Waits for the running view transition, and any other animation that ends: the drifting clouds never do.
+ * Measure the layout or start the next navigation after it. Mid-slide the page is still moving, and on a
+ * slow CI machine WebKit never finished a navigation started while the previous one was still running.
+ */
+export async function transitionsDone(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+        .map((animation) => animation.finished),
+    ),
+  );
+}

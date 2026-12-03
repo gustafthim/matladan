@@ -7,6 +7,11 @@ as the recipe backend. See README.md for the stack, commands, data sources and s
 
 These rules must be followed for every UI change.
 
+They build on Apple's design guidelines, translated for the web, in the project skill
+[`.claude/skills/apple-design/SKILL.md`](.claude/skills/apple-design/SKILL.md): read it before designing or
+reviewing UI (motion, materials, typography, feedback, reduced motion). Where it and the rules below differ,
+the rules below win: they hold the owner's choices, like the palette, Geist and `--radius`.
+
 ### Palette
 
 Only these three colours, defined as tokens in `src/app/globals.css`:

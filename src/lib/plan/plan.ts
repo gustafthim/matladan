@@ -44,8 +44,10 @@ export interface Plan {
   items: PlanItem[];
   /** The recipe each slot eats, by slot. */
   slots: Partial<Record<SlotId, string>>;
-  /** The shopping list rows ticked off, by key. */
+  /** The shopping list rows ticked off, in the cart, by key. */
   checked: string[];
+  /** The shopping list rows already at home, by key: not bought, so not counted in the week's cost. */
+  home: string[];
   /**
    * Each basket recipe as it was when it went into the basket, by id: the Laga view cooks from it without the
    * network, also once the week's offers have moved on.
@@ -53,7 +55,7 @@ export interface Plan {
   recipes: Record<string, Recipe>;
 }
 
-export const EMPTY_PLAN: Plan = { items: [], slots: {}, checked: [], recipes: {} };
+export const EMPTY_PLAN: Plan = { items: [], slots: {}, checked: [], home: [], recipes: {} };
 
 /** The most lunchboxes of one recipe; a hundred is past any week. */
 export const MAX_PORTIONS = 99;
@@ -131,13 +133,32 @@ export function fillWeek(plan: Plan): Plan {
   return next;
 }
 
-/** The row ticked off (bought) or back on the list. Ticking a ticked row again changes nothing. */
+/**
+ * The row ticked off (in the cart) or back on the list. A row in the cart isn't at home, so ticking it takes
+ * it off "Hemma". Ticking a ticked row again changes nothing.
+ */
 export function setChecked(plan: Plan, key: string, checked: boolean): Plan {
   if (plan.checked.includes(key) === checked) return plan;
   return {
     ...plan,
-    checked: checked ? [...plan.checked, key] : plan.checked.filter((other) => other !== key),
+    checked: toggled(plan.checked, key, checked),
+    home: checked ? toggled(plan.home, key, false) : plan.home,
   };
+}
+
+/** The row already at home, or back on the list: the other way to be done with a row, so it leaves the cart. */
+export function setHome(plan: Plan, key: string, home: boolean): Plan {
+  if (plan.home.includes(key) === home) return plan;
+  return {
+    ...plan,
+    home: toggled(plan.home, key, home),
+    checked: home ? toggled(plan.checked, key, false) : plan.checked,
+  };
+}
+
+function toggled(keys: string[], key: string, on: boolean): string[] {
+  if (keys.includes(key) === on) return keys;
+  return on ? [...keys, key] : keys.filter((other) => other !== key);
 }
 
 /** A stored plan, or the empty plan for anything else (an old shape, a hand-edited value). */
@@ -156,8 +177,10 @@ export function parsePlan(raw: string | null): Plan {
         ([slot, recipeId]) => SLOTS.includes(slot as SlotId) && items.some((item) => item.recipeId === recipeId),
       ),
     ) as Plan["slots"];
-    const checked = Array.isArray(value.checked) ? value.checked.filter((key) => typeof key === "string") : [];
-    return { items, slots, checked, recipes: parseRecipes(value.recipes, items) };
+    const checked = keys(value.checked);
+    // Plans stored before "Hemma" have none at home. A row can't be both: the cart wins.
+    const home = keys(value.home).filter((key) => !checked.includes(key));
+    return { items, slots, checked, home, recipes: parseRecipes(value.recipes, items) };
   } catch {
     return EMPTY_PLAN;
   }
@@ -190,6 +213,10 @@ function isRecipe(value: unknown): value is Recipe {
     Array.isArray(recipe.steps) &&
     Array.isArray(recipe.notes)
   );
+}
+
+function keys(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((key): key is string => typeof key === "string") : [];
 }
 
 /** The slots that eat the recipe, the first `count` of them kept. */

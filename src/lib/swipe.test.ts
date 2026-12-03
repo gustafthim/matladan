@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  armedSide,
+  commitSide,
+  follow,
   isArmed,
   isSettled,
   lockAxis,
@@ -7,6 +10,8 @@ import {
   releaseVelocity,
   rubberband,
   shouldCommit,
+  sideOf,
+  signOf,
   springStep,
   type Motion,
 } from "./swipe";
@@ -75,6 +80,46 @@ describe("isArmed", () => {
     expect(isArmed(120, 300)).toBe(true);
     expect(isArmed(119, 300)).toBe(false);
     expect(isArmed(10, 0)).toBe(false);
+  });
+});
+
+describe("both ways", () => {
+  const width = 300;
+  const both = { right: true, left: true };
+
+  it("commits the way the row is pulled, past the threshold either way", () => {
+    expect(commitSide(121, 0, width, both)).toBe("right");
+    expect(commitSide(-121, 0, width, both)).toBe("left");
+    expect(commitSide(-119, 0, width, both)).toBeNull();
+    expect(commitSide(-40, -1200, width, both)).toBe("left");
+    expect(commitSide(-150, 1500, width, both)).toBeNull();
+  });
+
+  it("never commits a way the row has no action", () => {
+    expect(commitSide(-200, -2000, width, { right: true })).toBeNull();
+    expect(commitSide(200, 2000, width, { left: true })).toBeNull();
+    expect(commitSide(0, 3000, width, both)).toBeNull();
+  });
+
+  it("arms at the threshold toward an action", () => {
+    expect(armedSide(-120, width, both)).toBe("left");
+    expect(armedSide(120, width, { left: true })).toBeNull();
+    expect(armedSide(119, width, both)).toBeNull();
+  });
+
+  it("follows 1:1 toward an action and resists the other way and past the edge", () => {
+    expect(follow(-80, width, both)).toBe(-80);
+    expect(follow(80, width, both)).toBe(80);
+    expect(follow(-80, width, { right: true })).toBe(rubberband(-80, width));
+    expect(follow(-400, width, both)).toBe(-(width + rubberband(100, width)));
+    expect(follow(0, width, both)).toBe(0);
+  });
+
+  it("tells the sides apart", () => {
+    expect(sideOf(5)).toBe("right");
+    expect(sideOf(-5)).toBe("left");
+    expect(sideOf(0)).toBeNull();
+    expect(signOf("left")).toBe(-1);
   });
 });
 

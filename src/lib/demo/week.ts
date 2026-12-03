@@ -1,4 +1,5 @@
 import { cleanProductName } from "@/lib/offers/ingredients";
+import { multiBuy } from "@/lib/offers/multibuy";
 import type { OfferRow } from "@/lib/offers/types";
 import type { IngredientLine, LineProduct, Recipe } from "@/lib/recipes/client";
 import { byOfferShare } from "@/lib/recipes/onSale";
@@ -55,6 +56,9 @@ function offersAt(
       offer_price: price.offer_price,
       offer_label: price.offer_label ?? null,
       offer_valid_until: lastDayOfOffer(now, price.offer_days_left ?? 1),
+      multi_count: price.multi_count ?? null,
+      multi_price: price.multi_price ?? null,
+      member_price: null,
     });
   }
   return offers;
@@ -134,6 +138,7 @@ function lineProduct(product: DemoProduct, price: DemoPrice | undefined, amount:
     price: price?.price ?? 0,
     offerPrice: offer?.offer_price ?? null,
     offerUntil: offer?.offer_valid_until ?? null,
+    multiBuy: offer ? multiBuy(offer) : null,
     staple: STAPLES.has(product.id),
   };
 }

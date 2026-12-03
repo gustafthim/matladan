@@ -48,15 +48,23 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
     dinner. Each cell shows the lunchbox's emoji and name under an invisible native select, so a phone opens
     its own picker. On a phone the week scrolls sideways and opens on today.
   - `/matlador/handla/`: the shopping list, with a checkbox per pack count and product, grouped by store
-    category. Swiping a row to the right, or ticking it, marks it bought: it slides away, with "Ångra" in a
-    floating bar for 5 seconds, into a closed "Handlat (N)" at the bottom. There a tick or a swipe to the
-    left puts it back (`src/components/useSwipeRow.ts`, `src/lib/swipe.ts`).
+    category. Swiping a row to the right, or ticking it, puts it in the cart: it slides away, with "Ångra"
+    in a floating bar for 5 seconds, into a closed "I korgen (N)" at the bottom. Swiping it to the left, or
+    "Hemma" in the row's details (for keyboard and screen reader), puts it in "Hemma (N)": it is at home
+    already and leaves the week's cost (`Plan.home`). In a section a swipe the other way puts the row back
+    (`src/components/useSwipeRow.ts`, `src/lib/swipe.ts`). A multi-buy ("3 för 10") counts only where the
+    week reaches it, or where the whole bundle costs less than the packs needed (`src/lib/offers/multibuy.ts`,
+    `purchase` in `src/lib/plan/shopping.ts`); the row says which. When every row is in the cart or at home,
+    "Allt klart!" (a check that draws itself) links on to the next view.
   - `/matlador/laga/`: Laga, the basket's recipes to cook at home (emoji, title, "8 matlådor"), or "Inga
     recept än" with a way to the lunchboxes. A recipe opens in the drawer to cook from (`CookingRecipe` in
     `RecipeView.tsx`): no stepper and no basket, the amounts for the basket's lunchboxes, the steps in large
     type that a tap ticks off (not saved), and the screen kept on while it is open (`src/lib/useWakeLock.ts`).
     It reads only the plan's recipe snapshots, never the week, so it works offline and after the week has
     moved on.
+  - `/matlador/klart/`: what the week cost without what was at home, what the offers saved, the price per
+    lunchbox and each recipe's part of the cost (`src/lib/plan/cost.ts`). An estimate from the list, not a
+    receipt: exact in demo mode, the offers' alone and marked "≈" with real data.
 
   Picking a store remembers it and opens `/matlador/`. Without a remembered store, every `/matlador/` view
   sends the visitor to `/`.
@@ -105,8 +113,10 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
 - No visible form labels: name inputs with `aria-label` (and keep a short `placeholder` as the hint).
 - No mock or data-source notices in the UI. The only data credit is the footer line
   "Prisdata från primat.nu | Recept från Tiny Plates", which the data sources require.
-- The one exception is demo mode, which the owner asked for: a "Demo" switch in the header, off by default.
+- The exceptions are what the owner asked for. Demo mode: a "Demo" switch in the header, off by default.
   While it is on, the footer reads "Påhittad demodata", so made-up prices are never taken for real ones.
+  And by the shopping list's total: "Kolla priset på hyllan. Kedjornas kampanjdata kan vara fel.", since
+  the chains' campaign data has been seen wrong in the store.
 - Screen-reader status messages go in a visually hidden `role="status"` element, not on screen.
 
 ### Layout

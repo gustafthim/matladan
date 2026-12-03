@@ -119,11 +119,15 @@ function PlannedWeek({ plan, update, recipes, pantry, groups }: PlannedWeekProps
   const find = (id: string) => inWeek(id) ?? plan.recipes[id];
   return (
     <>
-      <Summary totals={weekTotals(groups)} portions={totalPortions(plan)} />
+      <Summary
+        totals={weekTotals(groups, plan.home)}
+        portions={totalPortions(plan)}
+      />
       <Calendar plan={plan} update={update} find={find} />
       <Basket plan={plan} update={update} find={find} inWeek={inWeek} />
       <Shared
         groups={groups}
+        home={plan.home}
         uses={leftoverUses(plan, recipes, pantry)}
         update={update}
       />
@@ -427,18 +431,23 @@ function Basket({
 
 /**
  * Products that serve several of the week's recipes, and what is left of the packs, each with how many more
- * lunchboxes of a basket recipe it makes and a tap that adds the whole ones: folded away.
+ * lunchboxes of a basket recipe it makes and a tap that adds the whole ones: folded away. What is at home
+ * isn't bought, so it has no packs to share or leave over.
  */
 function Shared({
   groups,
+  home,
   uses,
   update,
 }: {
   groups: ShoppingGroup[];
+  home: readonly string[];
   uses: Map<string, LeftoverUse>;
   update: Update;
 }) {
-  const rows = groups.flatMap((group) => group.rows);
+  const rows = groups
+    .flatMap((group) => group.rows)
+    .filter((row) => !home.includes(row.key));
   const shared = rows.filter((row) => row.usedIn.length > 1);
   const left = rows.filter((row) => row.leftover);
   if (shared.length === 0 && left.length === 0) return null;

@@ -1,7 +1,9 @@
 import type { SelectedStore } from "@/lib/stores/selection";
 import type { OfferRow } from "./types";
 
-const MOCK_PRODUCTS: Array<[name: string, category: string, price: number, offerPrice: number]> = [
+type MockProduct = [name: string, category: string, price: number, offerPrice: number, multiBuy?: [label: string, count: number]];
+
+const MOCK_PRODUCTS: MockProduct[] = [
   ["Kycklingfilé", "Kött & fågel > Kyckling", 119, 89],
   ["Laxfilé", "Fisk & skaldjur > Fisk", 159, 119],
   ["Nötfärs", "Kött & fågel > Färs", 89, 69],
@@ -12,11 +14,13 @@ const MOCK_PRODUCTS: Array<[name: string, category: string, price: number, offer
   ["Krossade tomater", "Skafferi > Konserver", 14, 10],
   ["Kikärtor", "Skafferi > Konserver", 16, 11],
   ["Fetaost", "Mejeri > Ost", 35, 25],
+  // A multi-buy whose offer price is the bundle's, as a chain may send it: one lime is not 10 kr.
+  ["Lime 1 st", "Frukt & grönt > Frukt", 6, 10, ["3 för 10", 3]],
 ];
 
 /** Made-up offers in the shape of Primat's `PriceRow`, served while no Primat key is configured. */
 export function mockOffers(store: Pick<SelectedStore, "chain" | "store_id">): OfferRow[] {
-  return MOCK_PRODUCTS.map(([name, category, price, offerPrice], index) => ({
+  return MOCK_PRODUCTS.map(([name, category, price, offerPrice, multiBuy], index) => ({
     chain: store.chain,
     store_id: store.store_id,
     product_id: `mock-${index + 1}`,
@@ -25,7 +29,10 @@ export function mockOffers(store: Pick<SelectedStore, "chain" | "store_id">): Of
     category,
     price,
     offer_price: offerPrice,
-    offer_label: null,
+    offer_label: multiBuy?.[0] ?? null,
     offer_valid_until: null,
+    multi_count: multiBuy?.[1] ?? null,
+    multi_price: null,
+    member_price: null,
   }));
 }

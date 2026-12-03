@@ -25,13 +25,6 @@ function Done({ store }: { store: SelectedStore }) {
 
   return (
     <section className={styles.view} aria-labelledby="done-title">
-      <Link
-        className={styles.back}
-        href="/matlador/handla/"
-        transitionTypes={["nav-back"]}
-      >
-        ← Handla
-      </Link>
       <h1 id="done-title" className={styles.title}>
         Vad det kostade
       </h1>

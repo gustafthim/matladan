@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { transitionsDone } from "./helpers";
+import { tab, transitionsDone } from "./helpers";
 
 // The live tests run against the mocked API (scripts/e2e.mjs builds with https://api.e2e.test) and the mock offers
 // of src/lib/offers/mock.ts, where a lime costs 6 kr and is "3 för 10". The demo test reads public/demo-data.json.
@@ -25,7 +25,6 @@ const salsa = {
 };
 
 const ideas = (page: Page) => page.getByRole("list", { name: "Matlådeidéer" }).getByRole("listitem");
-const basketButton = (page: Page) => page.getByRole("link", { name: /^Varukorg/ });
 const lime = (page: Page) => page.getByRole("listitem").filter({ has: page.getByRole("checkbox", { name: /Lime/ }) });
 
 async function chooseLiveStore(page: Page) {
@@ -57,13 +56,13 @@ async function addFirstRecipe(page: Page) {
 
 async function openWeek(page: Page) {
   await transitionsDone(page);
-  await basketButton(page).click();
+  await tab(page, "Veckan").click();
   await expect(page.getByRole("heading", { name: "Veckan", exact: true })).toBeVisible();
 }
 
 async function openShopping(page: Page) {
   await transitionsDone(page);
-  await page.getByRole("link", { name: "Handla" }).click();
+  await tab(page, "Handla").click();
   await expect(page.getByRole("heading", { name: "Handla" })).toBeVisible();
   await transitionsDone(page);
 }
@@ -96,7 +95,8 @@ test("ett flerköp som veckan inte når räknas till ordinarie pris, och föresl
   await expect(page.getByText("Kolla priset på hyllan. Kedjornas kampanjdata kan vara fel.")).toBeVisible();
 
   // Eight need two, 12 kr: three for 10 kr cost less.
-  await page.getByRole("link", { name: "← Veckan" }).click();
+  await transitionsDone(page);
+  await tab(page, "Veckan").click();
   await expect(page.getByRole("heading", { name: "Veckan", exact: true })).toBeVisible();
   const stepper = page.getByRole("group", { name: "Antal matlådor av Limesalsa" });
   for (let i = 0; i < 4; i++) await stepper.getByRole("button", { name: "En matlåda till" }).click();

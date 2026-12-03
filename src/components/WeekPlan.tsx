@@ -51,13 +51,6 @@ function WeekPlan({ store }: { store: SelectedStore }) {
 
   return (
     <section className={styles.view} aria-labelledby="week-title">
-      <Link
-        className={styles.back}
-        href="/matlador/"
-        transitionTypes={["nav-back"]}
-      >
-        ← Veckans matlådor
-      </Link>
       <h1 id="week-title" className={styles.title}>
         Veckan
       </h1>

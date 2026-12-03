@@ -46,13 +46,6 @@ function ShoppingList({ store }: { store: SelectedStore }) {
 
   return (
     <section className={styles.view} aria-labelledby="shopping-title">
-      <Link
-        className={styles.back}
-        href="/matlador/vecka/"
-        transitionTypes={["nav-back"]}
-      >
-        ← Veckan
-      </Link>
       <h1
         id="shopping-title"
         className={styles.title}

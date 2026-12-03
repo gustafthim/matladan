@@ -24,6 +24,19 @@ pub fn pantry_url(base_url: &str, ingredients: &[String]) -> String {
     )
 }
 
+/// What to ask /pantry for: each name's canonical id where it has one, else the name, each once
+/// ("penne rigate" and "pasta penne rigate" can both be penne).
+pub fn pantry_terms(pantry: &[PantryName]) -> Vec<String> {
+    let mut terms: Vec<String> = Vec::with_capacity(pantry.len());
+    for entry in pantry {
+        let term = entry.id.as_ref().unwrap_or(&entry.name);
+        if !terms.contains(term) {
+            terms.push(term.clone());
+        }
+    }
+    terms
+}
+
 pub fn resolve_url(base_url: &str, names: &[String]) -> String {
     let names = urlencoding::encode(&names.join(",")).into_owned();
     format!(
@@ -249,6 +262,33 @@ mod tests {
         assert_eq!(
             url,
             "https://api.tinyplates.dev/ingredients/resolve?names=blandf%C3%A4rs%2Clax"
+        );
+    }
+
+    #[test]
+    fn asks_the_pantry_by_id_where_one_resolved_each_once() {
+        let pantry = [
+            PantryName {
+                name: "penne rigate".into(),
+                id: Some("penne".into()),
+            },
+            PantryName {
+                name: "kryddkorv kolbasz".into(),
+                id: None,
+            },
+            PantryName {
+                name: "pasta penne rigate".into(),
+                id: Some("penne".into()),
+            },
+            PantryName {
+                name: "kotlett benfri".into(),
+                id: Some("pork-chop".into()),
+            },
+        ];
+
+        assert_eq!(
+            pantry_terms(&pantry),
+            ["penne", "kryddkorv kolbasz", "pork-chop"]
         );
     }
 

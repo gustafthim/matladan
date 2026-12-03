@@ -10,13 +10,15 @@ use crate::errors::{ApiError, Source};
 use crate::primat::{self, OFFERS_TTL_SECONDS, OffersQuery, STORES_CACHE_KEY, STORES_TTL_SECONDS};
 use crate::query::RecipeQuery;
 use crate::recipes::{PantryName, RecipesResponse, to_recipe};
-use crate::tinyplates::{self, pantry_url, parse_pantry, parse_resolved, resolve_url, unresolved};
+use crate::tinyplates::{
+    self, pantry_terms, pantry_url, parse_pantry, parse_resolved, resolve_url, unresolved,
+};
 use crate::upstream::{UpstreamError, classify_failure};
 
 /// Tiny Plates asks for a TTL on cached recipes; a pantry is a list of names, so a week loses nothing.
 const RECIPES_TTL_SECONDS: u64 = 7 * 24 * 60 * 60;
-/// Recipes whose pantry Tiny Plates couldn't resolve to ids, so offers were matched by name only:
-/// kept an hour, so the next visit tries the ids again.
+/// Recipes whose pantry Tiny Plates couldn't resolve to ids, so recipes and offers were matched by name
+/// only: kept an hour, so the next visit tries the ids again.
 const UNRESOLVED_TTL_SECONDS: u64 = 60 * 60;
 /// Holds the recipe ideas and the Primat bodies (the name predates Primat; renaming it would make a new namespace).
 const CACHE_BINDING: &str = "RECIPE_CACHE";
@@ -57,8 +59,9 @@ async fn recipes(req: &Request, env: &Env) -> Result<Response> {
     json_response(body, "public, max-age=3600")
 }
 
-/// The cached response when there is one; otherwise the pantry's recipes and ids from Tiny Plates
-/// (two calls), cached on success. The body is cached as sent, so a hit costs no parsing.
+/// The cached response when there is one; otherwise the pantry's ids and then its recipes from Tiny
+/// Plates (two calls), cached on success. /pantry matches only canonical ids and whole canonical names,
+/// so a store's product name ("kotlett benfri") finds recipes once it is resolved to its id. The body is cached as sent, so a hit costs no parsing.
 async fn load_recipes(query: &RecipeQuery, env: &Env) -> Result<Outcome<String>> {
     let cache = env.kv(CACHE_BINDING)?;
     let key = query.cache_key();
@@ -72,15 +75,15 @@ async fn load_recipes(query: &RecipeQuery, env: &Env) -> Result<Outcome<String>>
         return Ok(Err(ApiError::not_configured(Source::Recipes)));
     };
     let base_url = var_or(env, "TINYPLATES_BASE_URL", tinyplates::DEFAULT_BASE_URL);
-    let fetched = get_upstream(&pantry_url(&base_url, &query.ingredients), &api_key).await?;
-    let found = match fetched.and_then(|body| parse_pantry(&body)) {
-        Ok(found) => found,
-        Err(error) => return Ok(Err(ApiError::upstream(Source::Recipes, error))),
-    };
-
     let (pantry, ttl) = match resolve_pantry(&base_url, &query.ingredients, &api_key).await? {
         Some(pantry) => (pantry, RECIPES_TTL_SECONDS),
         None => (unresolved(&query.ingredients), UNRESOLVED_TTL_SECONDS),
+    };
+
+    let fetched = get_upstream(&pantry_url(&base_url, &pantry_terms(&pantry)), &api_key).await?;
+    let found = match fetched.and_then(|body| parse_pantry(&body)) {
+        Ok(found) => found,
+        Err(error) => return Ok(Err(ApiError::upstream(Source::Recipes, error))),
     };
     let recipes = found
         .into_iter()
@@ -94,8 +97,8 @@ async fn load_recipes(query: &RecipeQuery, env: &Env) -> Result<Outcome<String>>
     Ok(Ok(body))
 }
 
-/// The pantry with Tiny Plates' canonical ids, or None when the lookup failed. The ids only sharpen
-/// which offer covers which line, so a failure is logged and the recipes are served without them.
+/// The pantry with Tiny Plates' canonical ids, or None when the lookup failed. A failure is logged and
+/// the pantry is sent by name, which finds fewer recipes, so the result is kept only an hour.
 async fn resolve_pantry(
     base_url: &str,
     names: &[String],

@@ -36,9 +36,11 @@ docker run --rm -v "$PWD/api:/app" -w /app rust:1 sh -c \
 (`lunch`, `main-course`) för skafferiet, bäst täckta först, hela recept med steg, ingredienser, tider och betyg.
 Appen söker, filtrerar och visar 10 åt gången själv, och receptvyn läser samma svar.
 
-- Två anrop till Tiny Plates per unik ingrediensuppsättning: `/pantry` (`language=sv`, `limit=100`) och
-  `/ingredients/resolve`. Id:na säger vilken reavara som täcker vilken receptrad (`onSale`); utan dem
-  jämförs de svenska orden. Svaret sparas i KV i 7 dygn (en timme om id:na inte gick att hämta).
+- Två anrop till Tiny Plates per unik ingrediensuppsättning: först `/ingredients/resolve`, sedan `/pantry`
+  (`language=sv`, `limit=100`) med varje namns kanoniska id där det finns. `/pantry` matchar bara id:n och
+  hela kanoniska namn, så butikens produktnamn ("kotlett benfri") hittar recept först som id. Id:na säger
+  också vilken reavara som täcker vilken receptrad (`onSale`); utan dem skickas och jämförs de svenska
+  orden. Svaret sparas i KV i 7 dygn (en timme om id:na inte gick att hämta).
   Gratisnivån ger 50 anrop per dygn.
 - Inga bilder: de ägs av receptens publicister. Varje recept länkar till källan (`url`).
 - Fel svarar `{ "error": { "code", "message" } }`. Tiny Plates 429 skickas vidare som 429 med `Retry-After`.

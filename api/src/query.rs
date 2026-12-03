@@ -52,7 +52,7 @@ impl RecipeQuery {
 
     /// The key the response for this pantry is cached under.
     pub fn cache_key(&self) -> String {
-        format!("pantry:v3:{}", self.ingredients.join(","))
+        format!("pantry:v4:{}", self.ingredients.join(","))
     }
 }
 
@@ -107,7 +107,7 @@ mod tests {
         let b = parse(&[("ingredients", "Kyckling, lax")]).unwrap();
 
         assert_eq!(a.cache_key(), b.cache_key());
-        assert_eq!(a.cache_key(), "pantry:v3:kyckling,lax");
+        assert_eq!(a.cache_key(), "pantry:v4:kyckling,lax");
     }
 
     #[test]

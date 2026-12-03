@@ -3,6 +3,8 @@ import { transitionsDone } from "./helpers";
 
 // scripts/e2e.mjs builds the app with this as NEXT_PUBLIC_API_URL; no request ever leaves the test.
 // The e2e build has no Primat key, so every store gets the mock offers (src/lib/offers/mock.ts).
+// The app lists the recipes with most of each on offer first, so the fixtures keep that order: wok (2 of 3), soup and
+// salad (1 of 2 each).
 const RECIPES = "https://api.e2e.test/recipes**";
 
 const recipe = (n: number, overrides: Record<string, unknown> = {}) => ({
@@ -17,7 +19,7 @@ const recipe = (n: number, overrides: Record<string, unknown> = {}) => ({
   categories: [],
   diets: [],
   matchedIngredients: ["kycklingfilé"],
-  missingIngredients: n === 1 ? ["grädde", "lök"] : [],
+  missingIngredients: [],
   ingredients: [],
   steps: [],
   notes: [],
@@ -53,12 +55,14 @@ const soup = recipe(2, {
   diets: ["vegetarian"],
   minutes: { prep: null, cook: null, total: 45 },
   matchedIngredients: ["kikärtor"],
+  missingIngredients: ["lök"],
 });
 const salad = recipe(3, {
   title: "Laxsallad",
   categories: ["Lunch"],
   minutes: { prep: null, cook: null, total: 15 },
   matchedIngredients: ["laxfilé"],
+  missingIngredients: ["citron"],
 });
 
 async function serve(page: Page, body: unknown) {

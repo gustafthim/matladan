@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mockOffers } from "./mock";
-import { cleanProductName, MAX_INGREDIENTS, offersToPantry } from "./ingredients";
+import { cleanProductName, offersToPantry } from "./ingredients";
 import type { OfferRow } from "./types";
 
 const offer = (name: string, category = "Skafferi > Konserver", until: string | null = null): OfferRow => ({
@@ -112,9 +112,10 @@ describe("offersToPantry", () => {
     ]);
   });
 
-  it(`stops at ${MAX_INGREDIENTS}, the most the recipe API takes`, () => {
-    const offers = Array.from({ length: 30 }, (_, n) => offer(`Vara ${String.fromCharCode(97 + (n % 26)).repeat(2)}`));
+  it("keeps every food on offer, past what one recipe search takes", () => {
+    const letter = (n: number) => String.fromCharCode(97 + n);
+    const offers = Array.from({ length: 30 }, (_, n) => offer(`Vara ${letter(n % 26)}${letter(Math.floor(n / 26))}`));
 
-    expect(offersToIngredients(offers)).toHaveLength(MAX_INGREDIENTS);
+    expect(offersToIngredients(offers)).toHaveLength(30);
   });
 });

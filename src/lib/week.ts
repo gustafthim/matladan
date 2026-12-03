@@ -2,7 +2,8 @@ import { loadDemoData } from "@/lib/demo/data";
 import { demoWeek } from "@/lib/demo/week";
 import { offersToPantry, type Pantry } from "@/lib/offers/ingredients";
 import { getOfferLoader } from "@/lib/offers/source";
-import { fetchRecipes, type Recipe } from "@/lib/recipes/client";
+import type { Recipe } from "@/lib/recipes/client";
+import { searchRecipes } from "@/lib/recipes/search";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { storeKey } from "@/lib/stores/types";
 
@@ -49,5 +50,5 @@ function weekKey(store: StoreRef, demo: boolean): string {
 async function fetchWeek(store: StoreRef): Promise<Week> {
   const pantry = offersToPantry(await loadOffers(store));
   if (pantry.size === 0) return { pantry, recipes: [] };
-  return { pantry, recipes: await fetchRecipes([...pantry.keys()]) };
+  return { pantry, recipes: await searchRecipes(pantry) };
 }

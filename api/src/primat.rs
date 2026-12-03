@@ -8,8 +8,9 @@ pub const DEFAULT_BASE_URL: &str = "https://primat.nu/api/v3";
 pub const STORES_CACHE_KEY: &str = "primat:stores:v1";
 pub const STORES_TTL_SECONDS: u64 = 24 * 60 * 60;
 
-/// Campaign rows count toward the key's rows/day; campaigns change at most daily.
-pub const OFFERS_TTL_SECONDS: u64 = 6 * 60 * 60;
+/// Campaign rows count toward the key's rows/day, and a large store's week takes ten pages of them;
+/// campaigns change at most daily, and the app drops an offer whose last day has passed itself.
+pub const OFFERS_TTL_SECONDS: u64 = 24 * 60 * 60;
 
 /// Keeps a cache key (prefix, store and cursor) inside KV's 512-byte limit.
 const MAX_CURSOR_LEN: usize = 400;

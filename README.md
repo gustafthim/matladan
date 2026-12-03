@@ -42,6 +42,9 @@ Appen söker, filtrerar och visar 10 åt gången själv, och receptvyn läser sa
   också vilken reavara som täcker vilken receptrad (`onSale`); utan dem skickas och jämförs de svenska
   orden. Svaret sparas i KV i 7 dygn (en timme om id:na inte gick att hämta).
   Gratisnivån ger 50 anrop per dygn.
+- Appen söker med upp till 100 av butikens rabatterade matvaror, 20 per anrop (fem anrop till Worker:n,
+  tio till Tiny Plates för en stor butik), och slår ihop svaren. Sedan markerar den varje receptrad som
+  nämner en rabatterad vara ord för ord, även en som inte söktes på.
 - Inga bilder: de ägs av receptens publicister. Varje recept länkar till källan (`url`).
 - Fel svarar `{ "error": { "code", "message" } }`. Tiny Plates 429 skickas vidare som 429 med `Retry-After`.
 - CORS tillåter bara origins i `ALLOWED_ORIGINS` (`api/wrangler.toml`).
@@ -50,7 +53,8 @@ Appen söker, filtrerar och visar 10 åt gången själv, och receptvyn läser sa
 butiks erbjudanden (`/prices?offers=1`), med Primats svar oförändrat. Primats nyckel är hemlig
 (`primat_live_`) och ska enligt Primat bara användas på en server, så den ligger i Worker:n.
 
-- Butiksregistret sparas i KV i 24 timmar och varje butiks erbjudandesida i 6 timmar. Butiksuppslag är
+- Butiksregistret sparas i KV i 24 timmar och varje butiks erbjudandesida i 24 timmar. Appen hämtar
+  upp till 10 sidor (1 000 rader) per butik, eftersom Primat inte kan filtrera på kategori. Butiksuppslag är
   gratis hos Primat; erbjudanden räknas mot nyckelns rader per dygn, så en butik som redan öppnats kostar inget.
 - Bara anrop från origins i `ALLOWED_ORIGINS` får svar (annars 403 `origin_not_allowed`).
 - Utan nyckeln svarar de 503 `price_source_not_configured`. Primats egna felkoder (till exempel

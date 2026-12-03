@@ -253,6 +253,7 @@ test.describe("inköpslistan", () => {
     await chooseLiveStore(page, [wok]);
     await openFirstRecipe(page);
     await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
+    await closeRecipe(page);
     await openWeek(page);
     await openShopping(page);
     await expect(progress(page)).toHaveText("0 av 3 klara");

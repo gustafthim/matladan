@@ -1,0 +1,162 @@
+.view {
+  width: min(760px, 100%);
+  display: grid;
+  gap: 14px;
+}
+
+.back {
+  justify-self: start;
+  font-size: 1.05rem;
+  text-decoration: none;
+}
+
+.back:hover,
+.back:focus-visible {
+  text-decoration: underline;
+  outline: none;
+}
+
+.title {
+  font-size: clamp(2.4rem, 6vw, 4.5rem);
+  line-height: 0.95;
+  font-weight: 600;
+  letter-spacing: var(--tracking-display);
+}
+
+.status {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  font-size: 1.1rem;
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+/* What it cost: large figures on the yellow card, as on the week. */
+.summary {
+  padding: 18px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 32px;
+  background: var(--yellow);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+}
+
+.figure {
+  display: grid;
+  gap: 2px;
+}
+
+.big {
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-title);
+  font-variant-numeric: tabular-nums;
+}
+
+.card {
+  padding: 18px 20px;
+  background: var(--white);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  display: grid;
+  gap: 8px;
+}
+
+.heading {
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: var(--tracking-title);
+}
+
+.items {
+  list-style: none;
+  display: grid;
+}
+
+/* A recipe, its lunchboxes, and its part of the cost at the end of the line. */
+.item {
+  padding: 10px 0;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.item + .item {
+  border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.thumb {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  font-size: 1.5rem;
+  background: color-mix(in srgb, var(--yellow) 22%, var(--white));
+  border-radius: var(--radius);
+}
+
+.itemText {
+  display: grid;
+  gap: 2px;
+}
+
+.itemTitle {
+  font-size: 1.1rem;
+  font-weight: 500;
+  letter-spacing: var(--tracking-title);
+}
+
+.itemCost {
+  font-size: 1.1rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.home {
+  font-size: 1.1rem;
+}
+
+.secondary {
+  justify-self: start;
+  min-height: 48px;
+  padding: 0 22px;
+  display: inline-grid;
+  place-items: center;
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 500;
+  letter-spacing: inherit;
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--white);
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: scale 100ms ease-out;
+}
+
+.secondary:active {
+  scale: 0.97;
+}
+
+.secondary:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .secondary {
+    transition: none;
+  }
+
+  .secondary:active {
+    scale: none;
+  }
+}

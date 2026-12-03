@@ -13,8 +13,6 @@
   box-shadow:
     inset 0 1px 0 var(--sheen),
     0 -12px 32px color-mix(in srgb, var(--ink) 35%, transparent);
-  /* Its own layer in a view transition: the views slide under it, as they scroll under it. */
-  view-transition-name: tab-bar;
 }
 
 .tabs {

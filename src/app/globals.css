@@ -184,14 +184,35 @@ html:has(dialog:modal) {
   }
 }
 
-/* The tab bar (TabBar.module.css) is its own layer: it stays put and solid while the views slide under it,
-   and the current tab changes at once instead of cross-fading two copies of the bar. */
+/* The tab bar is its own layer, above the views, which pass under it as they scroll under it. The name is set
+   here, not in TabBar.module.css: CSS Modules would hash it there, and the rules below would never match. */
+[data-tab-bar] {
+  view-transition-name: tab-bar;
+}
+
+/* Between two views with the bar it stays put above them, and the current tab changes at once instead of
+   cross-fading two copies of the bar. On the way to or from the landing, where it is in one view only, it
+   fades. */
+::view-transition-group(tab-bar) {
+  z-index: 1;
+  animation: none;
+}
+
 ::view-transition-old(tab-bar) {
   display: none;
 }
 
 ::view-transition-new(tab-bar) {
   animation: none;
+}
+
+::view-transition-old(tab-bar):only-child {
+  display: block;
+  animation: 220ms ease-in both fade reverse;
+}
+
+::view-transition-new(tab-bar):only-child {
+  animation: 380ms ease-out 160ms both fade;
 }
 
 /* Views swap without moving. */

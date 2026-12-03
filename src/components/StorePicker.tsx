@@ -110,6 +110,10 @@ function StoreSearch({ state, onRetry, onSelect }: StoreSearchProps) {
         onKeyDown={(event) => event.key === "Escape" && setQuery("")}
         disabled={state.status === "loading"}
       />
+      <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="10.5" cy="10.5" r="6.5" />
+        <path d="m15.5 15.5 5 5" />
+      </svg>
       <p className={styles.visuallyHidden} role="status" aria-live="polite">
         {searchStatus(state.status, query, results.length)}
       </p>

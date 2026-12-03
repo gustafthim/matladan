@@ -1,73 +1,30 @@
-/* The landing view fits the window: it never scrolls (see CLAUDE.md, Layout). */
+/* The landing view fits the window: it never scrolls (see CLAUDE.md, Layout). The wordmark and the search stand
+   on the table together, a little above the middle, with the plates around them. */
 .main {
   display: grid;
   align-content: center;
   justify-items: center;
-  padding: 24px 0;
+  gap: clamp(20px, 4dvh, 40px);
+  padding: 0 0 6dvh;
   min-height: 0;
 }
 
+/* Heavy cream type on the photo: the bigger it is, the closer its letters. */
 .wordmark {
-  font-size: clamp(4.5rem, min(20vw, 26dvh), 18rem);
-  line-height: 0.9;
-  font-weight: 600;
-  /* Tighter than other display text: the bigger the type, the closer its letters. */
-  letter-spacing: -0.06em;
-  margin-bottom: -0.12em;
-  position: relative;
-  z-index: 1;
-}
-
-.stage {
-  position: relative;
-  width: 100%;
-  display: grid;
-  justify-items: center;
-}
-
-.card {
-  position: absolute;
-  top: 40%;
-  min-width: 190px;
-  padding: 18px;
-  display: grid;
-  gap: 6px;
-  background: var(--white);
-  color: var(--ink);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-card);
-}
-
-.cardLeft {
-  left: max(0px, calc(50% - 520px));
-  transform: rotate(-7deg);
-}
-
-.cardRight {
-  right: max(0px, calc(50% - 520px));
-  transform: rotate(5deg);
-  background: var(--yellow);
-}
-
-.cardLabel {
-  font-size: 1rem;
-}
-
-.cardValue {
-  font-size: 3rem;
-  line-height: 1;
-}
-
-@media (max-width: 960px) {
-  .card {
-    display: none;
-  }
+  font-size: clamp(4.25rem, min(18vw, 24dvh), 15rem);
+  line-height: 0.82;
+  font-weight: 800;
+  letter-spacing: -0.065em;
+  /* The last letter's tracking would push the word off centre. */
+  margin-right: -0.065em;
+  color: var(--cream);
+  text-shadow: var(--text-on-wood-shadow);
 }
 
 /* Higher up on phones, so the results still have room above the on-screen keyboard. */
 @media (max-width: 600px) {
   .main {
     align-content: start;
-    padding-top: 7dvh;
+    padding-top: 8dvh;
   }
 }

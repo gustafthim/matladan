@@ -37,8 +37,10 @@ Mixes of them, also tokens: `--ink-soft` (secondary text on thin glass), `--line
 ### Background
 
 - The background is a dining table seen from above (`Table.tsx`): one photo, fixed behind the page,
-  decorative (`aria-hidden`, `alt=""`). On `/` it is sharp under a dark veil, so the cream wordmark reads; on
-  every other view it is the same table heavily blurred and darker, so cards and cream titles sit on a calm
+  decorative (`aria-hidden`, `alt=""`). On `/` it is sharp under a light veil, darker only towards the edges,
+  and the wordmark and its label each have a soft, blurred shade right behind them (`page.module.css`,
+  `StorePicker.module.css`), so cream type keeps its contrast over a white plate while the photo stays bright;
+  on every other view it is the same table heavily blurred and darker, so cards and cream titles sit on a calm
   surface. The blurred twin is a tiny 240px file the browser scales up; the sharp photo loads only once the
   landing is shown, with `fetchpriority="high"` there.
 - The files come from `scripts/images.mjs` (sharp): a portrait and a landscape crop at 640, 1080, 1600 and
@@ -188,7 +190,9 @@ the table).
 - Tracking by size, never one value for all: `--tracking-display` on big titles (tighter still on the
   wordmark), `--tracking-title` on card titles, `--tracking` (near zero) on text, `--tracking-label` (wide)
   on small uppercase labels. Tight line height on big titles, 1.45 on text, never under 16px.
-- Cream text on the photo carries `--text-on-wood-shadow`, and the table's veil keeps it at AA without it.
+- Cream text on the photo carries `--text-on-wood-shadow`, and the veil and the shades behind the wordmark and
+  the label keep it at AA without it (measured per glyph pixel: the wordmark at 3:1, the label and the footer
+  at 4.5:1, on desktop, iPhone and Pixel).
 - Corner radius `--radius` (3.6px), card shadow `--shadow-card`.
 - No recipe images: they belong to their publishers. Link to the recipe instead. A card shows an emoji for
   the dish's main ingredient (`src/lib/recipes/emoji.ts`), drawn by the visitor's own system.

@@ -15,6 +15,21 @@
   letter-spacing: var(--tracking-label);
   color: var(--cream);
   text-shadow: var(--text-on-wood-shadow);
+  position: relative;
+  width: fit-content;
+}
+
+/* A soft shade on the table behind the label, as behind the wordmark (page.module.css): small type over a
+   plate keeps 4.5:1 while the photo around it stays light. */
+.title::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -4px -14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 56%, transparent);
+  filter: blur(10px);
+  pointer-events: none;
 }
 
 /* The anchor for the icon and the floating results list. */

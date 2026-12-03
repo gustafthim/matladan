@@ -2,15 +2,15 @@ import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import { Credits, DemoToggle } from "@/components/DemoToggle";
 import { HomeLink } from "@/components/HomeLink";
-import { Sky } from "@/components/Sky";
 import { TabBar } from "@/components/TabBar";
+import { Table } from "@/components/Table";
 import "./globals.css";
 import styles from "./shell.module.css";
 
 const grotesk = Geist({
   variable: "--font-grotesk",
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "500", "600", "700", "800"],
 });
 
 export const metadata: Metadata = {
@@ -22,7 +22,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="sv" className={grotesk.variable}>
       <body>
-        <Sky />
+        <Table />
         <div className={styles.page}>
           <header className={styles.header}>
             <HomeLink className={styles.logo} />

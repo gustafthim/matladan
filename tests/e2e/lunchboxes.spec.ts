@@ -99,7 +99,9 @@ test("skickar butikens erbjudanden och listar recept", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
   await expect(ideas(page)).toHaveCount(2);
   const first = ideas(page).first();
-  await expect(first.getByRole("link", { name: "Kycklingwok" })).toHaveAttribute("href", /\/matlador\/recept\/\?id=r1$/);
+  await expect(first.getByRole("link", { name: "Kycklingwok" })).toHaveAttribute("href", /\/matlador\/\?recept=r1$/);
+  // Off the landing the header's wordmark is back, as the way home.
+  await expect(page.getByRole("link", { name: "matlådan" })).toBeVisible();
   await expect(first.getByRole("paragraph")).toHaveText("26 min2 på rea");
   await expect(first).not.toContainText("soja");
   await expect(page.getByRole("button", { name: "Visa fler" })).toHaveCount(0);
@@ -243,12 +245,14 @@ test("sorterar veckans matlådor efter det som skiljer dem åt", async ({ page }
   await expect(ideas(page).getByRole("link")).toHaveText(["Kycklingwok", "Linssoppa", "Laxsallad"]);
 });
 
-test("öppnar ett recept i en egen vy, med steg, detaljer och beviset på erbjudandet", async ({ page }) => {
+const drawer = (page: Page) => page.getByRole("dialog");
+const wokLink = (page: Page) => ideas(page).getByRole("link", { name: "Kycklingwok" });
+
+test("öppnar ett recept i en låda bredvid listan, med steg, detaljer och beviset på erbjudandet", async ({ page }) => {
   await serve(page, { recipes: [wok, soup] });
   await chooseStore(page);
   await expect(ideas(page)).toHaveCount(2);
   await transitionsDone(page);
-
   await page.evaluate(() => {
     const original = document.startViewTransition.bind(document);
     Object.assign(window, { viewTransitions: 0 });
@@ -257,20 +261,28 @@ test("öppnar ett recept i en egen vy, med steg, detaljer och beviset på erbjud
       return original(...args);
     }) as typeof document.startViewTransition;
   });
-  await ideas(page).first().getByRole("link", { name: "Kycklingwok" }).click();
 
-  await expect(page).toHaveURL(/\/matlador\/recept\/\?id=r1$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Kycklingwok" })).toBeVisible();
-  expect(await page.evaluate(() => (window as unknown as { viewTransitions: number }).viewTransitions)).toBe(1);
+  await wokLink(page).click();
 
-  await expect(page.getByRole("list", { name: "Om receptet" }).getByRole("listitem")).toHaveText([
+  await expect(page).toHaveURL(/\/matlador\/\?recept=r1$/);
+  const recipe = drawer(page);
+  await expect(recipe).toBeVisible();
+  await expect(recipe).toHaveAccessibleName("Kycklingwok");
+  // The drawer slides in over the list: the view itself doesn't slide.
+  expect(await page.evaluate(() => (window as unknown as { viewTransitions: number }).viewTransitions)).toBe(0);
+  await expect(recipe.getByRole("heading", { level: 2, name: "Kycklingwok" })).toBeVisible();
+  // The list stays where it was, under the drawer.
+  await expect(page.getByRole("heading", { level: 1, name: "Veckans matlådor" })).toBeAttached();
+  await expect(recipe.getByRole("button", { name: "Stäng" })).toBeFocused();
+
+  await expect(recipe.getByRole("list", { name: "Om receptet" }).getByRole("listitem")).toHaveText([
     "26 min",
     "4 portioner",
     "★ 4,5 av 5 (12 betyg)",
   ]);
-  await expect(page.getByText("Snabb wok med grönsaker.")).toBeVisible();
+  await expect(recipe.getByText("Snabb wok med grönsaker.")).toBeVisible();
 
-  const ingredients = page.getByRole("region", { name: "Ingredienser" });
+  const ingredients = recipe.getByRole("region", { name: "Ingredienser" });
   await expect(ingredients.getByRole("heading", { name: "Sås" })).toBeVisible();
   await expect(ingredients).toContainText("2 msk soja, japansk");
   await expect(ingredients).toContainText("chili (valfritt)");
@@ -287,28 +299,147 @@ test("öppnar ett recept i en egen vy, med steg, detaljer och beviset på erbjud
   await expect(ingredients.getByRole("list", { name: "Erbjudanden för 1 broccoli" })).toContainText("Broccoli");
   await expect(ingredients.getByRole("list", { name: /Erbjudanden för 2 msk soja/ })).toHaveCount(0);
 
-  const steps = page.getByRole("region", { name: "Gör så här" });
+  const steps = recipe.getByRole("region", { name: "Gör så här" });
   await expect(steps.getByRole("listitem")).toHaveText(["Skär kycklingen i bitar.", "Woka allt i fem minuter.", "Går att frysa."]);
 
-  const original = page.getByRole("link", { name: /Originalreceptet hos Exempelköket/ });
-  await expect(original).toHaveAttribute("href", "https://example.test/recept/1");
-  await expect(original).toHaveAttribute("target", "_blank");
-
-  await page.getByRole("link", { name: "← Veckans matlådor" }).click();
+  await transitionsDone(page);
+  await page.keyboard.press("Escape");
+  await expect(recipe).toBeHidden();
   await expect(page).toHaveURL(/\/matlador\/$/);
+  await expect(wokLink(page)).toBeFocused();
   await expect(ideas(page)).toHaveCount(2);
 });
 
-test("en receptlänk fungerar efter omladdning och säger till om receptet saknas", async ({ page }) => {
+test("länkar som öppnas i en ny flik säger det och visar var erbjudandet kommer ifrån", async ({ page }) => {
+  await serve(page, { recipes: [wok] });
+  await chooseStore(page);
+  await transitionsDone(page);
+  await wokLink(page).click();
+  const recipe = drawer(page);
+  await recipe.getByText("400 g kycklingfilé").click();
+
+  // The mock offers are the chosen Willys store's, so the product is searched for at willys.se.
+  const chain = recipe.getByRole("link", { name: "Visa Kycklingfilé hos Willys (öppnas i ny flik)" });
+  await expect(chain).toHaveAttribute("href", "https://www.willys.se/sok?q=Kycklingfil%C3%A9");
+  const original = recipe.getByRole("link", { name: "Originalreceptet hos Exempelköket (öppnas i ny flik)" });
+  await expect(original).toHaveAttribute("href", "https://example.test/recept/1");
+
+  for (const link of [chain, original]) {
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    await expect(link.locator("svg")).toHaveAttribute("aria-hidden", "true");
+    await expect(link.locator("svg")).toBeVisible();
+  }
+});
+
+test("lådan öppnas där man är i listan, stängs med Stäng och lämnar fokus på raden", async ({ page }) => {
+  await serve(page, recipes(10));
+  await chooseStore(page);
+  await expect(ideas(page)).toHaveCount(10);
+  await transitionsDone(page);
+  const row = ideas(page).getByRole("link", { name: "Matlåda 9" });
+  await row.scrollIntoViewIfNeeded();
+  const scrolled = await page.evaluate(() => window.scrollY);
+  expect(scrolled).toBeGreaterThan(0);
+
+  await row.click();
+  await expect(drawer(page)).toHaveAccessibleName("Matlåda 9");
+  // The list stays where it was under the drawer: no jump to the top.
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+  await transitionsDone(page);
+  await drawer(page).getByRole("button", { name: "Stäng" }).click();
+
+  await expect(drawer(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/matlador\/$/);
+  await expect(row).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+});
+
+test("ett recept har en egen adress som tål omladdning, Bakåt och Framåt", async ({ page }) => {
+  await serve(page, { recipes: [wok] });
+  await chooseStore(page);
+  await expect(ideas(page)).toHaveCount(1);
+  await transitionsDone(page);
+
+  await wokLink(page).click();
+  await expect(drawer(page)).toHaveAccessibleName("Kycklingwok");
+  await page.reload();
+  await expect(drawer(page)).toHaveAccessibleName("Kycklingwok");
+  await expect(drawer(page).getByRole("button", { name: "Stäng" })).toBeFocused();
+
+  // Opened with the address, closing drops the parameter instead of leaving the page.
+  await transitionsDone(page);
+  await page.keyboard.press("Escape");
+  await expect(drawer(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/matlador\/$/);
+  await expect(wokLink(page)).toBeFocused();
+
+  await transitionsDone(page);
+  await wokLink(page).click();
+  await expect(drawer(page)).toBeVisible();
+  await page.goBack();
+  await expect(drawer(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/matlador\/$/);
+  await page.goForward();
+  await expect(drawer(page)).toHaveAccessibleName("Kycklingwok");
+});
+
+test("receptets gamla adress leder till lådan och lådan säger till om receptet saknas", async ({ page }) => {
   await serve(page, { recipes: [wok] });
   await chooseStore(page);
   await expect(ideas(page)).toHaveCount(1);
 
   await page.goto("./matlador/recept/?id=r1");
-  await expect(page.getByRole("heading", { level: 1, name: "Kycklingwok" })).toBeVisible();
+  await expect(page).toHaveURL(/\/matlador\/\?recept=r1$/);
+  await expect(drawer(page)).toHaveAccessibleName("Kycklingwok");
 
-  await page.goto("./matlador/recept/?id=finns-inte");
-  await expect(page.getByText("Receptet finns inte bland veckans matlådor.")).toBeVisible();
+  await page.goto("./matlador/?recept=finns-inte");
+  await expect(drawer(page)).toHaveAccessibleName("Receptet finns inte bland veckans matlådor.");
+});
+
+test("visar ett skelett av listan medan veckan laddas", async ({ page }) => {
+  let answer!: () => void;
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(RECIPES, async (route: Route) => {
+    await answered;
+    await route.fulfill({ json: { recipes: [wok, soup] } });
+  });
+
+  await chooseStore(page);
+
+  const list = page.getByRole("list", { name: "Matlådeidéer" });
+  await expect(list).toHaveAttribute("aria-busy", "true");
+  await expect(page.getByText("Laddar veckans matlådor")).toHaveAttribute("role", "status");
+  await expect(page.locator("[data-skeleton]")).toHaveCount(6);
+  // The rows are placeholders: nothing in them reaches a screen reader.
+  await expect(ideas(page)).toHaveCount(0);
+
+  answer();
+  await expect(ideas(page)).toHaveCount(2);
+  await expect(list).not.toHaveAttribute("aria-busy", "true");
+  await expect(page.locator("[data-skeleton]")).toHaveCount(0);
+});
+
+test("visar veckan direkt utan skelett när sidan redan har den", async ({ page }) => {
+  await serve(page, { recipes: [wok] });
+  await chooseStore(page);
+  await expect(ideas(page)).toHaveCount(1);
+  await page.evaluate(() => {
+    const seen = { skeleton: false };
+    Object.assign(window, { seen });
+    new MutationObserver(() => {
+      if (document.querySelector("[data-skeleton]")) seen.skeleton = true;
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+
+  await transitionsDone(page);
+  await page.getByRole("link", { name: /^Varukorg/ }).click();
+  await expect(page.getByRole("heading", { name: "Veckan", exact: true })).toBeVisible();
+  await transitionsDone(page);
+  await page.getByRole("link", { name: "Välj matlådor" }).click();
+
+  await expect(ideas(page)).toHaveCount(1);
+  expect(await page.evaluate(() => (window as unknown as { seen: { skeleton: boolean } }).seen.skeleton)).toBe(false);
 });
 
 test("visar receptkällans fel och kan försöka igen", async ({ page }) => {

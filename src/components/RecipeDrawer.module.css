@@ -1,0 +1,187 @@
+/* A pane of frosted sky over the list: a side panel on a wide screen, slid in from the right and out the same
+   way. The white cards inside sit on it as on the page. It scrolls on its own; the page under it stays put.
+   It is in the top layer, so the basket button and everything else on the page stay under it. */
+.drawer {
+  --drawer-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --drawer-time: 380ms;
+  position: fixed;
+  inset: 12px 12px 12px auto;
+  width: min(580px, calc(100vw - 24px));
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  color: var(--ink);
+  /* The pale sky at the bottom of the page, nearly opaque: the list must never read through the recipe. */
+  --drawer-sky: color-mix(in srgb, var(--sky) 30%, var(--white));
+  background: color-mix(in srgb, var(--drawer-sky) 90%, transparent);
+  -webkit-backdrop-filter: blur(30px) saturate(160%);
+  backdrop-filter: blur(30px) saturate(160%);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  translate: calc(100% + 24px) 0;
+  transition:
+    translate var(--drawer-time) var(--drawer-ease),
+    display var(--drawer-time) allow-discrete,
+    overlay var(--drawer-time) allow-discrete;
+}
+
+.drawer[open] {
+  translate: 0 0;
+}
+
+@starting-style {
+  .drawer[open] {
+    translate: calc(100% + 24px) 0;
+  }
+}
+
+/* A light veil, so the list reads as behind the drawer while it is open. */
+.drawer::backdrop {
+  background: transparent;
+  transition:
+    background-color var(--drawer-time) ease-out,
+    display var(--drawer-time) allow-discrete,
+    overlay var(--drawer-time) allow-discrete;
+}
+
+.drawer[open]::backdrop {
+  background: color-mix(in srgb, var(--white) 38%, transparent);
+}
+
+@starting-style {
+  .drawer[open]::backdrop {
+    background: transparent;
+  }
+}
+
+/* Fills the dialog, so a tap on the dialog itself is a tap on the backdrop. */
+.content {
+  min-height: 100%;
+  padding: 22px 22px calc(32px + env(safe-area-inset-bottom));
+}
+
+/* The close button floats in the corner while the recipe scrolls under it. */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 0;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.close {
+  width: 44px;
+  height: 44px;
+  margin: -10px -10px 0 0;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  background: var(--white);
+  border: none;
+  border-radius: 50%;
+  box-shadow: var(--shadow-row);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: scale 120ms ease-out;
+}
+
+.close:active {
+  scale: 0.92;
+}
+
+.close:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.close svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* Room for the close button beside the title. */
+.content h2 {
+  padding-right: 48px;
+}
+
+.missing {
+  padding-right: 48px;
+  font-size: 1.15rem;
+}
+
+/* A phone gets Apple's sheet: the full height but a sliver at the top, up from the bottom and back down. */
+@media (max-width: 600px) {
+  .drawer {
+    inset: max(10px, env(safe-area-inset-top)) 0 0 0;
+    width: auto;
+    border-radius: var(--radius) var(--radius) 0 0;
+    translate: 0 100%;
+    /* It covers the whole page, so there is nothing to see through it: solid, and nothing ghosts behind. */
+    background: var(--drawer-sky);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  @starting-style {
+    .drawer[open] {
+      translate: 0 100%;
+    }
+  }
+
+  .content {
+    padding: 20px 20px calc(28px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .drawer {
+    background: var(--drawer-sky);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .drawer[open]::backdrop {
+    background: color-mix(in srgb, var(--white) 70%, transparent);
+  }
+}
+
+/* No slide: the drawer fades in and out where it stands. */
+@media (prefers-reduced-motion: reduce) {
+  .drawer,
+  .drawer[open] {
+    translate: none;
+  }
+
+  .drawer {
+    opacity: 0;
+    transition:
+      opacity 180ms ease-out,
+      display 180ms allow-discrete,
+      overlay 180ms allow-discrete;
+  }
+
+  .drawer[open] {
+    opacity: 1;
+  }
+
+  @starting-style {
+    .drawer[open] {
+      opacity: 0;
+    }
+  }
+
+  .close {
+    transition: none;
+  }
+}

@@ -8,7 +8,7 @@ import { loadedWeek, loadWeek, type Week } from "@/lib/week";
 export type WeekState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; week: Week };
 
 /**
- * The store's week for a view: loaded once per page load and shared by the list and the recipe view.
+ * The store's week for a view: loaded once per page load and shared by every /matlador/ view.
  * A week already loaded is there in the first render, without waiting for the effect: React runs effects
  * only once the view transition into the view has finished, so the recipe would wait for the slide, and
  * forever if the transition never finishes (seen in WebKit on a slow CI machine).

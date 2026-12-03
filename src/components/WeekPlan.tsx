@@ -301,7 +301,8 @@ function Basket({
                 <Link
                   className={styles.itemTitle}
                   href={recipeHref(recipeId)}
-                  transitionTypes={["nav-forward"]}
+                  // Back out to the list, where the recipe opens in its drawer.
+                  transitionTypes={["nav-back"]}
                 >
                   {title}
                 </Link>

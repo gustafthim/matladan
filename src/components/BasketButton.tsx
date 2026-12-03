@@ -7,8 +7,8 @@ import { useStorePlan } from "@/lib/plan/usePlan";
 import { useSelectedStore } from "@/lib/stores/useSelectedStore";
 import styles from "./BasketButton.module.css";
 
-/** The views the basket button floats over: the week's lunchboxes and a recipe, not the basket's own views. */
-const SHOWN_ON = ["/matlador", "/matlador/recept"];
+/** The view the basket button floats over: the week's lunchboxes (the recipe drawer covers it), not the basket's own views. */
+const SHOWN_ON = ["/matlador"];
 
 /**
  * A round button in the bottom right corner that opens the week's plan, with how many lunchboxes are in the

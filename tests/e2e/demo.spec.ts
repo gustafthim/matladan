@@ -58,7 +58,7 @@ test("visar pris per matlåda, filtrerar på pris och sorterar billigast först"
   expect(prices).toEqual([...prices].sort((a, b) => a - b));
 });
 
-test("receptvyn visar vad varje ingrediens kostar och priset per matlåda", async ({ page }) => {
+test("receptlådan visar vad varje ingrediens kostar och priset per matlåda", async ({ page }) => {
   await turnOnDemo(page);
   await chooseDemoStore(page);
 
@@ -67,8 +67,9 @@ test("receptvyn visar vad varje ingrediens kostar och priset per matlåda", asyn
   await transitionsDone(page);
   await first.getByRole("link").click();
 
-  await expect(page.getByRole("list", { name: "Om receptet" })).toContainText(`≈ ${listed} kr/matlåda`);
-  const ingredients = page.getByRole("region", { name: "Ingredienser" });
+  const recipe = page.getByRole("dialog");
+  await expect(recipe.getByRole("list", { name: "Om receptet" })).toContainText(`≈ ${listed} kr/matlåda`);
+  const ingredients = recipe.getByRole("region", { name: "Ingredienser" });
   await expect(ingredients).toContainText(/(≈ \d+|< 1) kr/);
   await expect(ingredients.getByText(/kr totalt/)).toBeVisible();
   // A line on offer opens to the pack to look for, its brand, the offer and what the line costs.
@@ -79,7 +80,9 @@ test("receptvyn visar vad varje ingrediens kostar och priset per matlåda", asyn
   await expect(opened.getByRole("list", { name: /^Erbjudanden för/ })).toContainText(/ · \p{L}+/u);
   await expect(opened).toContainText(/t\.o\.m\. \d+ \p{L}+/u);
   await expect(opened).toContainText(/(≈ \d+|< 1) kr för /);
-  await expect(page.getByRole("link", { name: /Originalreceptet/ })).toHaveCount(0);
+  // The demo's chains are made up, so an offer links to no chain's site, and its recipes have no original.
+  await expect(opened.getByRole("link")).toHaveCount(0);
+  await expect(recipe.getByRole("link", { name: /Originalreceptet/ })).toHaveCount(0);
 });
 
 test("att slå av demoläget glömmer demobutiken och börjar om vid butiksväljaren", async ({ page }) => {

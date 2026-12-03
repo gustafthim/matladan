@@ -39,7 +39,7 @@ docker run --rm -v "$PWD/api:/app" -w /app rust:1 sh -c \
 
 `GET /recipes?ingredients=kycklingfilé,laxfilé` svarar med `{ recipes }`: alla lunch- och huvudrätter
 (`lunch`, `main-course`) för skafferiet, bäst täckta först, hela recept med steg, ingredienser, tider och betyg.
-Appen söker, filtrerar och visar 10 åt gången själv, och receptvyn läser samma svar.
+Appen söker, filtrerar och visar 10 åt gången själv, och receptlådan läser samma svar.
 
 - Två anrop till Tiny Plates per unik ingrediensuppsättning: först `/ingredients/resolve`, sedan `/pantry`
   (`language=sv`, `limit=100`) med varje namns kanoniska id där det finns. `/pantry` matchar bara id:n och

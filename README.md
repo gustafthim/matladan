@@ -2,6 +2,10 @@
 
 Välj din matbutik, så sätter Matlådan ihop veckans matlådor från det som är på rea.
 
+En guidad tur visar vägen första gången, ett steg i taget, från butikssökningen till Laga. Den kan hoppas
+över, och "Visa guiden" i sidfoten startar den igen. Handlas och Lagas steg visas också första gången de
+vyerna öppnas, även om turen hoppades över.
+
 1. Sök fram och välj en butik. Valet sparas i webbläsaren (`localStorage`).
 2. Butikens erbjudanden blir en "pantry" som skickas till receptbackenden.
 3. Du får en lista med idéer (lunch eller huvudrätt) med länk till receptets källa, och kan visa fler.

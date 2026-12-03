@@ -27,7 +27,8 @@ so contrast comes before looks. Only these tokens, defined in `src/app/globals.c
 | `--ink-muted`  | `#6B5743` | Secondary text on cream (oat darkened until it passes AA)           |
 
 Mixes of them, also tokens: `--ink-soft` (secondary text on thin glass), `--line` (separators),
-`--cream-shade` (quiet buttons, hover, thumbs) and `--sheen` (the one white: glass's top highlight).
+`--cream-shade` (quiet buttons, hover, thumbs), `--sheen` (the one white: glass's top highlight) and `--tint`
+(the tour's light dimming around the element it points at).
 
 - Text on tomato is ink, never cream (cream on tomato is 3.6:1).
 - Every text pair passes WCAG AA (4.5:1; 3:1 for big text and controls). `src/app/palette.test.ts` checks
@@ -149,9 +150,36 @@ the table).
   "Prisdata från primat.nu | Recept från Tiny Plates", which the data sources require.
 - The exceptions are what the owner asked for. Demo mode: a "Demo" switch in the header, off by default.
   While it is on, the footer reads "Påhittad demodata", so made-up prices are never taken for real ones.
+  The guided tour (below), since without it a visitor didn't understand what to do or how to use the app.
   And by the shopping list's total: "Kolla priset på hyllan. Kedjornas kampanjdata kan vara fel.", since
   the chains' campaign data has been seen wrong in the store.
 - Screen-reader status messages go in a visually hidden `role="status"` element, not on screen.
+
+### The guided tour
+
+The owner's second exception to "no help text": a tour of coach marks, one short sentence at a time, from the
+store search to Laga, so a 60-year-old knows what to do on every view without too much at once.
+
+- The steps are data in `src/lib/tour/steps.ts`: id, view, the `data-tour` name of the element to point at,
+  one sentence, and how the step moves on: "Nästa", a view opened (`until`), or something the visitor did
+  (`on`), which the component sends with `tourEvent()` (a `CustomEvent("matladan:tour")`). The rules (which
+  step shows where, skip, restart) are pure functions in `src/lib/tour/progress.ts`, unit tested.
+- `useTour.ts` keeps the progress in localStorage: the main tour's step, `done` or `skipped` under
+  `matladan:tour:v1`, and Handla's and Laga's first-visit intros under `matladan:tour:intros:v1`. It carries
+  across views and visits. Handla's three steps and Laga's one also show the first time those views open,
+  even when the tour was skipped; the main tour leaves out an intro's steps the visitor has seen.
+- `Tour.tsx` draws it: a tomato ring around the real element, a light `--tint` over the rest (never black),
+  and a bubble of thick cream glass beside it with the sentence, "Nästa" where the step needs it ("Klar" on
+  the last) and "Hoppa över guiden". Ring and bubble are manual popovers in the top layer; while the drawer
+  is open they go inside it, opened after it, so they are above it and not inert. The bubble is placed by
+  script each frame (it follows scrolls, resizes, transitions), faces the element, stays inside the screen
+  and clear of the tab bar, and the element scrolls into view with room for it.
+- The bubble takes the focus (so a screen reader reads the step); Tab out of it goes to the element, and
+  Escape or "Hoppa över guiden" ends the tour for good. No animation under reduced motion, and on Handla the
+  first row's peek (it slides left to show "Hemma", right to show "I korgen") is off there too.
+- "Visa guiden" in the footer starts the tour over from the landing.
+- Every e2e test starts with the tour seen (`TOUR_DONE`, seeded by `playwright.config.ts`); `tour.spec.ts`
+  starts from nothing and walks the whole tour with real taps.
 
 ### Layout
 

@@ -30,7 +30,7 @@ import { useStorePlan } from "@/lib/plan/usePlan";
 import type { Pantry } from "@/lib/offers/ingredients";
 import type { Recipe } from "@/lib/recipes/client";
 import { recipeEmoji } from "@/lib/recipes/emoji";
-import { recipeHref } from "@/lib/recipes/href";
+import { cookHref, recipeHref } from "@/lib/recipes/href";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { useWeek } from "@/lib/useWeek";
 import { wholeKronor } from "@/lib/recipes/price";
@@ -114,12 +114,14 @@ interface PlannedWeekProps {
 }
 
 function PlannedWeek({ plan, update, recipes, pantry, groups }: PlannedWeekProps) {
-  const find = (id: string) => recipes.find((recipe) => recipe.id === id);
+  const inWeek = (id: string) => recipes.find((recipe) => recipe.id === id);
+  // A recipe that fell out of the week is still the one the basket saved.
+  const find = (id: string) => inWeek(id) ?? plan.recipes[id];
   return (
     <>
       <Summary totals={weekTotals(groups)} portions={totalPortions(plan)} />
       <Calendar plan={plan} update={update} find={find} />
-      <Basket plan={plan} update={update} find={find} />
+      <Basket plan={plan} update={update} find={find} inWeek={inWeek} />
       <Shared
         groups={groups}
         uses={leftoverUses(plan, recipes, pantry)}
@@ -360,10 +362,13 @@ function Basket({
   plan,
   update,
   find,
+  inWeek,
 }: {
   plan: Plan;
   update: Update;
   find: Find;
+  /** The recipe in this week's list, where it opens to shop for; one that fell out opens to cook from. */
+  inWeek: Find;
 }) {
   return (
     <section className={styles.card} aria-labelledby="basket-title">
@@ -382,9 +387,9 @@ function Basket({
               {recipe ? (
                 <Link
                   className={styles.itemTitle}
-                  href={recipeHref(recipeId)}
-                  // Back out to the list, where the recipe opens in its drawer.
-                  transitionTypes={["nav-back"]}
+                  href={inWeek(recipeId) ? recipeHref(recipeId) : cookHref(recipeId)}
+                  // Back out to the list, where the recipe opens in its drawer, or on to Laga.
+                  transitionTypes={[inWeek(recipeId) ? "nav-back" : "nav-forward"]}
                 >
                   {title}
                 </Link>
@@ -398,7 +403,7 @@ function Basket({
                   <PortionStepper
                     value={portions}
                     onChange={(count) =>
-                      update((next) => setPortions(next, recipeId, count))
+                      update((next) => setPortions(next, recipeId, count, recipe))
                     }
                     label={`Antal matlådor av ${title}`}
                   />

@@ -69,6 +69,13 @@ the table).
 
 - Five views:
   - `/`: the landing, with only the store search and the big wordmark as its `h1` (no header wordmark there).
+    The search's hint types itself, so a visitor sees what to type: it deletes "t.ex. Uppsala eller Willys"
+    back to "t.ex. " and types a city and a chain by turns (`src/lib/stores/placeholder.ts`; the demo's own
+    in demo mode, and every example must find stores), calmly (80 ms a letter, 1.6 s on the word, deleted
+    faster), on one timer that waits while the tab is hidden (`src/lib/typing.ts`,
+    `src/lib/useTypingPlaceholder.ts`). It stops for good on that visit once the field has focus or text, and
+    never starts under reduced motion. The typing is an `aria-hidden` overlay laid exactly over the
+    placeholder; the `placeholder` attribute stays static, so a screen reader hears one stable hint.
   - `/matlador/`: Veckans matlådor, with search, a filter menu, a sort order and the recipe list. While the
     week loads it shows a skeleton of the list (`aria-busy`, a hidden "Laddar veckans matlådor" status, a
     shimmer that stops under reduced motion); a week the page load already has shows at once.

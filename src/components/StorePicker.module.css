@@ -59,9 +59,44 @@
   transition: background-color 200ms ease-out;
 }
 
+/* Firefox fades a placeholder to 54% on its own: the hint is --ink-soft as it is, as the typing over it is. */
 .input::placeholder {
   color: var(--ink-soft);
   font-weight: 400;
+  opacity: 1;
+}
+
+/* While the hint types itself, the static placeholder makes way for it (it stays in the DOM for screen readers). */
+.input[data-typing]::placeholder {
+  color: transparent;
+}
+
+/* The self-typing hint, laid exactly over where the placeholder sits: the input's box, border and padding, and
+   the placeholder's type. It shows nowhere else and never takes a click. */
+.typed {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 18px 20px 18px 58px;
+  border: 1px solid transparent;
+  font-size: 1.3rem;
+  font-weight: 400;
+  color: var(--ink-soft);
+  white-space: pre;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.input:disabled ~ .typed {
+  opacity: 0.75;
+}
+
+@media (forced-colors: active) {
+  .typed {
+    color: GrayText;
+  }
 }
 
 .input::-webkit-search-cancel-button {

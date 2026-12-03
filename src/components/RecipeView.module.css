@@ -171,7 +171,40 @@
   outline-offset: 2px;
 }
 
+/* What the chosen count leaves over: quiet text under the stepper, and a plain white tap to use it up. */
+.hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  color: var(--ink-muted);
+}
+
+.hintAction {
+  min-height: 44px;
+  padding: 0 14px;
+  font: inherit;
+  font-weight: 500;
+  letter-spacing: inherit;
+  color: var(--ink);
+  background: var(--white);
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: scale 100ms ease-out;
+}
+
+.hintAction:active {
+  scale: 0.97;
+}
+
+.hintAction:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .hintAction,
   .chevron,
   .add {
     transition: none;

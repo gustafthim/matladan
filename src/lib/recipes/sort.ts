@@ -1,6 +1,6 @@
 import type { Recipe } from "./client";
 
-export type SortId = "match" | "cheap" | "quick" | "rating" | "onSale";
+export type SortId = "match" | "cheap" | "quick" | "rating" | "onSale" | "leftovers";
 
 /** One way to order the week's recipes. */
 export interface Sort {
@@ -24,6 +24,12 @@ const SORT_KEYS: readonly SortKey[] = [
   { id: "onSale", label: "Mest på rea", value: (recipe) => recipe.matchedIngredients.length, direction: -1 },
 ];
 
+/**
+ * The recipes that would use the basket's leftovers first: it needs the basket, so the list offers it
+ * (`sortByValue`) only while the basket leaves something over.
+ */
+export const LEFTOVER_SORT: Sort = { id: "leftovers", label: "Använder rester först" };
+
 /** The sorts worth offering for these recipes: the default, and each one that would change the order. */
 export function availableSorts(recipes: readonly Recipe[]): Sort[] {
   const useful = SORT_KEYS.filter((key) => new Set(recipes.map(key.value).filter(isKnown)).size > 1);
@@ -33,11 +39,18 @@ export function availableSorts(recipes: readonly Recipe[]): Sort[] {
 /** The recipes in the sort's order; ties, and recipes without a value (last), keep their order. */
 export function sortRecipes(recipes: readonly Recipe[], id: SortId): Recipe[] {
   const key = SORT_KEYS.find((candidate) => candidate.id === id);
-  if (!key) return [...recipes];
+  return key ? sortByValue(recipes, key.value, key.direction) : [...recipes];
+}
 
+/** The recipes by a value, ascending (1) or descending (-1); ties, and recipes without one (last), keep their order. */
+export function sortByValue(
+  recipes: readonly Recipe[],
+  value: (recipe: Recipe) => number | null,
+  direction: 1 | -1,
+): Recipe[] {
   return recipes
-    .map((recipe, index) => ({ recipe, index, value: key.value(recipe) }))
-    .sort((a, b) => compare(a.value, b.value, key.direction) || a.index - b.index)
+    .map((recipe, index) => ({ recipe, index, value: value(recipe) }))
+    .sort((a, b) => compare(a.value, b.value, direction) || a.index - b.index)
     .map(({ recipe }) => recipe);
 }
 

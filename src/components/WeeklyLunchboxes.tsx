@@ -7,7 +7,17 @@ import type { Recipe } from "@/lib/recipes/client";
 import { recipeEmoji } from "@/lib/recipes/emoji";
 import { availableFilters, filterRecipes, type Filter } from "@/lib/recipes/filter";
 import { kronor } from "@/lib/recipes/price";
-import { availableSorts, DEFAULT_SORT, sortRecipes, type Sort, type SortId } from "@/lib/recipes/sort";
+import { leftoverMatches, type LeftoverMatch } from "@/lib/plan/leftovers";
+import { useStorePlan } from "@/lib/plan/usePlan";
+import {
+  availableSorts,
+  DEFAULT_SORT,
+  LEFTOVER_SORT,
+  sortByValue,
+  sortRecipes,
+  type Sort,
+  type SortId,
+} from "@/lib/recipes/sort";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { storeKey } from "@/lib/stores/types";
 import { RECIPE_PARAM, recipeHref } from "@/lib/recipes/href";
@@ -120,6 +130,8 @@ function RecipeBrowser({ store, week }: { store: SelectedStore; week: Week }) {
   const router = useRouter();
   const openedHere = useRef(false);
   const listRef = useRef<HTMLOListElement>(null);
+  const { plan } = useStorePlan(store);
+  const matches = useMemo(() => leftoverMatches(plan, week.recipes, week.pantry), [plan, week]);
 
   const closed = (id: string, byVisitor: boolean) => {
     if (byVisitor && openedHere.current) router.back();
@@ -130,7 +142,12 @@ function RecipeBrowser({ store, week }: { store: SelectedStore; week: Week }) {
 
   return (
     <>
-      <RecipeList recipes={week.recipes} listRef={listRef} onOpen={() => (openedHere.current = true)} />
+      <RecipeList
+        recipes={week.recipes}
+        matches={matches}
+        listRef={listRef}
+        onOpen={() => (openedHere.current = true)}
+      />
       <RecipeDrawer store={store} week={week} id={open} onClosed={closed} />
     </>
   );
@@ -138,13 +155,15 @@ function RecipeBrowser({ store, week }: { store: SelectedStore; week: Week }) {
 
 interface RecipeListProps {
   recipes: Recipe[];
+  /** The recipes outside the basket that would use its leftovers, by id. */
+  matches: Map<string, LeftoverMatch>;
   listRef: Ref<HTMLOListElement>;
   /** A card opened its recipe, in this page. */
   onOpen: () => void;
 }
 
 /** Search, a filter menu and a sort order over the week's recipes, shown PAGE_SIZE at a time. */
-function RecipeList({ recipes, listRef, onOpen }: RecipeListProps) {
+function RecipeList({ recipes, matches, listRef, onOpen }: RecipeListProps) {
   const [search, setSearch] = useState("");
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [sort, setSort] = useState<SortId>(DEFAULT_SORT.id);
@@ -152,9 +171,19 @@ function RecipeList({ recipes, listRef, onOpen }: RecipeListProps) {
   const { sentinelRef, stuck } = useStuck<HTMLDivElement>();
 
   const filters = useMemo(() => availableFilters(recipes), [recipes]);
-  const sorts = useMemo(() => availableSorts(recipes), [recipes]);
+  const sorts = useMemo(
+    () => [...availableSorts(recipes), ...(matches.size > 0 ? [LEFTOVER_SORT] : [])],
+    [recipes, matches],
+  );
+  // A sort the list no longer offers (the basket left nothing over) falls back to the default.
+  const order = sorts.some((option) => option.id === sort) ? sort : DEFAULT_SORT.id;
   const active = useMemo(() => filters.filter((filter) => chosen.has(filter.id)), [filters, chosen]);
-  const visible = useMemo(() => sortRecipes(filterRecipes(recipes, search, active), sort), [recipes, search, active, sort]);
+  const visible = useMemo(() => {
+    const found = filterRecipes(recipes, search, active);
+    return order === LEFTOVER_SORT.id
+      ? sortByValue(found, (recipe) => matches.get(recipe.id)?.worth ?? null, -1)
+      : sortRecipes(found, order);
+  }, [recipes, search, active, order, matches]);
 
   const choose = (next: ReadonlySet<string>) => {
     setChosen(next);
@@ -196,7 +225,7 @@ function RecipeList({ recipes, listRef, onOpen }: RecipeListProps) {
             {sorts.length > 1 && (
               <SortSelect
                 sorts={sorts}
-                value={sort}
+                value={order}
                 onChange={(next) => {
                   setSort(next);
                   setShown(PAGE_SIZE);
@@ -215,7 +244,7 @@ function RecipeList({ recipes, listRef, onOpen }: RecipeListProps) {
       ) : (
         <ol ref={listRef} className={styles.list} aria-label="Matlådeidéer">
           {visible.slice(0, shown).map((recipe) => (
-            <RecipeCard key={recipe.id} recipe={recipe} onOpen={onOpen} />
+            <RecipeCard key={recipe.id} recipe={recipe} match={matches.get(recipe.id)} onOpen={onOpen} />
           ))}
         </ol>
       )}
@@ -270,10 +299,11 @@ function ActiveFilters({ filters, onRemove }: { filters: Filter[]; onRemove: (id
 }
 
 /**
- * One recipe: an emoji, the title and one line of facts. The rest is one tap away, in the drawer, which opens
- * over the list where it stands: no slide, no scroll to the top.
+ * One recipe: an emoji, the title and one line of facts, with a mark when it would use the basket's leftovers.
+ * The rest is one tap away, in the drawer, which opens over the list where it stands: no slide, no scroll to
+ * the top.
  */
-function RecipeCard({ recipe, onOpen }: { recipe: Recipe; onOpen: () => void }) {
+function RecipeCard({ recipe, match, onOpen }: { recipe: Recipe; match?: LeftoverMatch; onOpen: () => void }) {
   const facts = [
     recipe.cost && `${kronor(recipe.cost.perServing)}/matlåda`,
     recipe.minutes.total && `${recipe.minutes.total} min`,
@@ -297,13 +327,22 @@ function RecipeCard({ recipe, onOpen }: { recipe: Recipe; onOpen: () => void }) 
         >
           {recipe.title}
         </Link>
-        {(facts || onSale > 0) && (
+        {(facts || onSale > 0 || match) && (
           <p className={styles.facts}>
             {facts && <span>{facts}</span>}
             {onSale > 0 && <span className={styles.tag}>{onSale} på rea</span>}
+            {match && <span className={styles.rest}>{restText(match)}</span>}
           </p>
         )}
       </div>
     </li>
   );
+}
+
+/**
+ * "använder din rest av nötfärs"; in demo mode, where every product has a price, what a lunchbox costs with the
+ * leftovers taken as bought already instead: "≈ 26 kr/matlåda med din rest", short enough for a phone's line.
+ */
+function restText({ leftover, perServing }: LeftoverMatch): string {
+  return perServing === null ? `använder din rest av ${leftover.name}` : `${kronor(perServing)}/matlåda med din rest`;
 }

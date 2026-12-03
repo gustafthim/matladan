@@ -4,14 +4,23 @@
  */
 
 export const DAYS = [
-  { id: "mon", label: "Måndag" },
-  { id: "tue", label: "Tisdag" },
-  { id: "wed", label: "Onsdag" },
-  { id: "thu", label: "Torsdag" },
-  { id: "fri", label: "Fredag" },
-  { id: "sat", label: "Lördag" },
-  { id: "sun", label: "Söndag" },
+  { id: "mon", label: "Måndag", short: "Mån" },
+  { id: "tue", label: "Tisdag", short: "Tis" },
+  { id: "wed", label: "Onsdag", short: "Ons" },
+  { id: "thu", label: "Torsdag", short: "Tor" },
+  { id: "fri", label: "Fredag", short: "Fre" },
+  { id: "sat", label: "Lördag", short: "Lör" },
+  { id: "sun", label: "Söndag", short: "Sön" },
 ] as const;
+
+/**
+ * The dates of the week `today` is in, Monday first. The plan isn't tied to dates, but it is this week's: the
+ * offers it is built from end with it, so the calendar shows them.
+ */
+export function weekDates(today: Date): Date[] {
+  const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7));
+  return DAYS.map((_, index) => new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + index));
+}
 
 export const MEALS = [
   { id: "lunch", label: "Lunch" },

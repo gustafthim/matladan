@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
-import Link from "next/link";
 import { BasketButton } from "@/components/BasketButton";
 import { Credits, DemoToggle } from "@/components/DemoToggle";
+import { HomeLink } from "@/components/HomeLink";
 import { Sky } from "@/components/Sky";
 import "./globals.css";
 import styles from "./shell.module.css";
@@ -25,13 +25,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Sky />
         <div className={styles.page}>
           <header className={styles.header}>
-            <Link href="/" className={styles.logo} transitionTypes={["nav-back"]}>
-              matlådan
-            </Link>
-            <div className={styles.headerEnd}>
-              <span className={styles.tagline}>Veckans fynd, färdiga matlådor</span>
-              <DemoToggle />
-            </div>
+            <HomeLink className={styles.logo} />
+            <DemoToggle />
           </header>
           {children}
           <footer className={styles.footer}>

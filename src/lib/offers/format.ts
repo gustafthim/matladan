@@ -3,7 +3,7 @@ import type { OfferRow } from "./types";
 const PRICE = new Intl.NumberFormat("sv-SE", { style: "currency", currency: "SEK" });
 const DAY = new Intl.DateTimeFormat("sv-SE", { day: "numeric", month: "short", timeZone: "Europe/Stockholm" });
 
-/** How an offer reads in the recipe view: its price, the usual price when higher, and the last day. */
+/** How an offer reads in the recipe drawer: its price, the usual price when higher, and the last day. */
 export interface OfferFacts {
   price: string | null;
   usualPrice: string | null;

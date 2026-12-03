@@ -83,59 +83,185 @@
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * The week side by side, like a calendar's week view: a column per day, lunch above dinner. On a wide
+ * screen the whole week fits; on a phone it scrolls sideways a day at a time.
+ */
 .days {
+  margin: 0 -4px;
+  /* WebKit takes a styled scrollbar's 14px out of this box's height, so the bottom padding is as tall:
+     the bar covers padding, never the cells. */
+  padding: 0 4px 14px;
   list-style: none;
   display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(88px, 1fr);
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 4px;
+  overscroll-behavior-x: contain;
 }
 
-.day {
-  padding: 8px 0;
-  display: grid;
-  grid-template-columns: 6.5em minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
+.days::-webkit-scrollbar {
+  height: 14px;
 }
 
-.day + .day {
-  border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+.days::-webkit-scrollbar-track {
+  margin: 0 6px;
+  background: transparent;
 }
 
-.dayName {
-  font-weight: 500;
+.days::-webkit-scrollbar-thumb {
+  background: var(--sky);
+  background-clip: padding-box;
+  border: 4px solid transparent;
+  border-radius: 999px;
 }
 
-/* On a phone each slot gets the full width, so a recipe's name fits. */
-@media (max-width: 560px) {
-  .day {
-    grid-template-columns: minmax(0, 1fr);
+.days::-webkit-scrollbar-thumb:hover {
+  background-color: var(--yellow);
+}
+
+@supports (-moz-appearance: none) {
+  .days {
+    scrollbar-width: thin;
+    scrollbar-color: var(--sky) transparent;
   }
 }
 
-.slot {
-  width: 100%;
-  min-height: 44px;
-  padding: 0 12px;
-  font: inherit;
-  font-size: 1rem;
-  letter-spacing: inherit;
+/* A finger swipes the week sideways; the next day showing at the edge says it scrolls, not a bar. */
+@media (pointer: coarse) {
+  .days {
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+
+  .days::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.day {
+  display: grid;
+  grid-template-rows: auto 1fr 1fr;
+  gap: 6px;
+  scroll-snap-align: start;
+}
+
+.dayHead {
+  padding-bottom: 2px;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+
+.dayName {
+  font-size: 0.85rem;
+  font-weight: 500;
   color: var(--ink-muted);
-  text-overflow: ellipsis;
-  background: color-mix(in srgb, var(--sky) 16%, var(--white));
-  border: none;
+}
+
+.date {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  font-size: 1.2rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border-radius: 50%;
+}
+
+/* Today, as a calendar marks it: the date in a filled circle. */
+.day[data-today] .dayName {
+  color: var(--ink);
+}
+
+.day[data-today] .date {
+  background: var(--yellow);
+}
+
+.slot {
+  position: relative;
+  min-height: 112px;
+  display: block;
+  background: color-mix(in srgb, var(--sky) 14%, var(--white));
   border-radius: var(--radius);
-  appearance: none;
-  cursor: pointer;
+  transition: scale 120ms ease-out;
 }
 
 .slot[data-filled] {
-  font-weight: 500;
-  color: var(--ink);
-  background: color-mix(in srgb, var(--yellow) 30%, var(--white));
+  background: color-mix(in srgb, var(--yellow) 32%, var(--white));
 }
 
-.slot:focus-visible {
+.slot:active {
+  scale: 0.96;
+}
+
+/* Inside the cell: the scrolling row would cut off a ring outside it. */
+.slot:has(.picker:focus-visible) {
   outline: 3px solid var(--ink);
-  outline-offset: 2px;
+  outline-offset: -3px;
+}
+
+.face {
+  height: 100%;
+  padding: 8px;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+
+.meal {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.emoji {
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+
+.slotTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.add {
+  padding-top: 14px;
+  justify-self: center;
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--ink-muted);
+  opacity: 0.6;
+}
+
+/* The native select over the whole cell: invisible, but it takes the tap and opens the phone's picker. */
+.picker {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius);
+  opacity: 0;
+  appearance: none;
+  cursor: pointer;
 }
 
 .items {
@@ -240,6 +366,38 @@
   gap: 8px;
 }
 
+/* A leftover with what it makes: the sentence, and a small yellow tap that adds the lunchboxes. */
+.leftover {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.addMore {
+  min-height: 44px;
+  padding: 0 14px;
+  font: inherit;
+  font-weight: 500;
+  letter-spacing: inherit;
+  color: var(--ink);
+  background: var(--yellow);
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: scale 100ms ease-out;
+}
+
+.addMore:active {
+  scale: 0.97;
+}
+
+.addMore:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -282,7 +440,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chevron {
+  .addMore,
+  .chevron,
+  .slot {
     transition: none;
+  }
+
+  .slot:active {
+    scale: none;
   }
 }

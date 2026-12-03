@@ -243,3 +243,19 @@ function topCategory(category: string | null): string {
 function foodName(text: string): string {
   return text.split(/[,(]/)[0].trim().toLocaleLowerCase("sv-SE");
 }
+
+/** How a recipe line is bought, as `shoppingList` counts it: its row's key, the pack and its price. */
+export interface LineUse {
+  key: string;
+  pack: { amount: number; unit: string } | null;
+  price: number | null;
+  /** What the recipe's own servings use, in base units; null when the line states no amount. */
+  amount: { amount: number; unit: string } | null;
+}
+
+/** The line as the shopping list buys it, or null for a line it leaves out (optional, a kitchen staple). */
+export function lineUse(line: IngredientLine, pantry: Pantry): LineUse | null {
+  if (line.optional || line.product?.staple) return null;
+  const { key, pack, price, amount } = describe(line, pantry);
+  return { key, pack, price, amount };
+}

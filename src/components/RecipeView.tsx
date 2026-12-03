@@ -1,100 +1,37 @@
 "use client";
 
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { formatPrice, offerFacts, offerUntil } from "@/lib/offers/format";
 import type { Pantry } from "@/lib/offers/ingredients";
+import { offerLink } from "@/lib/offers/link";
 import type { OfferRow } from "@/lib/offers/types";
+import { boxesText, portionHint, type PortionHint } from "@/lib/plan/leftovers";
 import { portionsOf, setPortions } from "@/lib/plan/plan";
 import { useStorePlan } from "@/lib/plan/usePlan";
 import type { IngredientLine, LineProduct, Recipe } from "@/lib/recipes/client";
 import { kronor } from "@/lib/recipes/price";
 import { scaleParts, servingsCount } from "@/lib/recipes/quantity";
 import type { SelectedStore } from "@/lib/stores/selection";
-import { useWeek } from "@/lib/useWeek";
+import { ExternalLink } from "./ExternalLink";
 import { PortionStepper } from "./PortionStepper";
 import styles from "./RecipeView.module.css";
-import { StoreRequired } from "./StoreRequired";
 
-/** One recipe of the remembered store's week; without a store it sends the visitor to the store picker. */
-export function RecipeView() {
-  const id = useSearchParams().get("id");
-  return (
-    <StoreRequired>
-      {(store) => <RecipeOfTheWeek store={store} id={id} />}
-    </StoreRequired>
-  );
-}
-
-function RecipeOfTheWeek({
-  store,
-  id,
-}: {
-  store: SelectedStore;
-  id: string | null;
-}) {
-  const { state, retry } = useWeek(store);
-
-  if (state.status === "loading") {
-    return (
-      <p className={styles.status} role="status">
-        Hämtar receptet…
-      </p>
-    );
-  }
-
-  if (state.status === "error") {
-    return (
-      <div role="alert" className={styles.status}>
-        <p>Kunde inte hämta receptet. {state.message}</p>
-        <button type="button" className={styles.button} onClick={retry}>
-          Försök igen
-        </button>
-      </div>
-    );
-  }
-
-  const recipe = state.week.recipes.find((candidate) => candidate.id === id);
-  if (!recipe) {
-    return (
-      <div className={styles.status}>
-        <BackLink />
-        <p>Receptet finns inte bland veckans matlådor.</p>
-      </div>
-    );
-  }
-  return (
-    <RecipeDetails
-      key={recipe.id}
-      store={store}
-      recipe={recipe}
-      pantry={state.week.pantry}
-    />
-  );
-}
-
-function BackLink() {
-  return (
-    <Link
-      className={styles.back}
-      href="/matlador/"
-      transitionTypes={["nav-back"]}
-    >
-      ← Veckans matlådor
-    </Link>
-  );
-}
-
-function RecipeDetails({
-  store,
-  recipe,
-  pantry,
-}: {
+interface RecipeDetailsProps {
   store: SelectedStore;
   recipe: Recipe;
+  /** The week's recipes, so the basket's leftovers count every recipe in it. */
+  recipes: readonly Recipe[];
   pantry: Pantry;
-}) {
+  /** The title's id, for the dialog or region the recipe is shown in to be named by it. */
+  titleId: string;
+}
+
+/**
+ * One recipe of the store's week, made to cook from: facts, the portion stepper and "Lägg i varukorgen",
+ * the ingredients with the offer behind each discounted one, the steps and a link to the original.
+ * The recipe drawer shows it (RecipeDrawer); give it a `key` per recipe, so the chosen count starts over.
+ */
+export function RecipeDetails({ store, recipe, recipes, pantry, titleId }: RecipeDetailsProps) {
   const { plan, update } = useStorePlan(store);
   const servings = servingsCount(recipe.servings) ?? 1;
   const inBasket = portionsOf(plan, recipe.id);
@@ -102,13 +39,16 @@ function RecipeDetails({
   // The basket's count until the visitor picks another; storage is only read once hydrated.
   const portions = chosen ?? (inBasket || servings);
   const factor = portions / servings;
+  const hint = useMemo(
+    () => portionHint(plan, recipes, pantry, recipe, portions),
+    [plan, recipes, pantry, recipe, portions],
+  );
 
   return (
-    <article className={styles.recipe} aria-labelledby="recipe-title">
-      <BackLink />
-      <h1 id="recipe-title" className={styles.title}>
+    <article className={styles.recipe}>
+      <h2 id={titleId} className={styles.title} tabIndex={-1}>
         {recipe.title}
-      </h1>
+      </h2>
       {recipe.source && <p className={styles.muted}>Från {recipe.source}</p>}
       <Facts recipe={recipe} />
       {recipe.description && (
@@ -129,12 +69,13 @@ function RecipeDetails({
           }
         />
       </div>
+      {hint && <LeftoverHint hint={hint} onChoose={setChosen} />}
 
       <div className={styles.columns}>
-        <section className={styles.card} aria-labelledby="ingredients-title">
-          <h2 id="ingredients-title" className={styles.heading}>
+        <section className={styles.card} aria-labelledby={`${titleId}-ingredients`}>
+          <h3 id={`${titleId}-ingredients`} className={styles.heading}>
             Ingredienser
-          </h2>
+          </h3>
           {groupBy(
             recipe.ingredients.map((item, index) => ({
               item,
@@ -143,7 +84,7 @@ function RecipeDetails({
             })),
           ).map(({ group, items }, index) => (
             <div key={index}>
-              {group && <h3 className={styles.group}>{group}</h3>}
+              {group && <h4 className={styles.group}>{group}</h4>}
               <ul className={styles.ingredients}>
                 {items.map(({ item: line, index: lineIndex }) => (
                   <Ingredient
@@ -168,13 +109,13 @@ function RecipeDetails({
           )}
         </section>
 
-        <section className={styles.card} aria-labelledby="steps-title">
-          <h2 id="steps-title" className={styles.heading}>
+        <section className={styles.card} aria-labelledby={`${titleId}-steps`}>
+          <h3 id={`${titleId}-steps`} className={styles.heading}>
             Gör så här
-          </h2>
+          </h3>
           {groupBy(recipe.steps).map(({ group, items }, index) => (
             <div key={index}>
-              {group && <h3 className={styles.group}>{group}</h3>}
+              {group && <h4 className={styles.group}>{group}</h4>}
               <ol className={styles.steps}>
                 {items.map((step, stepIndex) => (
                   <li key={stepIndex}>{step.text}</li>
@@ -184,7 +125,7 @@ function RecipeDetails({
           ))}
           {recipe.notes.length > 0 && (
             <>
-              <h3 className={styles.group}>Tips</h3>
+              <h4 className={styles.group}>Tips</h4>
               <ul className={styles.notes}>
                 {recipe.notes.map((note, index) => (
                   <li key={index}>{note}</li>
@@ -196,17 +137,32 @@ function RecipeDetails({
       </div>
 
       {recipe.url && (
-        <a
-          className={styles.original}
-          href={recipe.url}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
+        <ExternalLink className={styles.original} href={recipe.url}>
           Originalreceptet{recipe.source ? ` hos ${recipe.source}` : ""}
-          <span className={styles.visuallyHidden}> (öppnas i ny flik)</span>
-        </a>
+        </ExternalLink>
       )}
     </article>
+  );
+}
+
+/**
+ * What the chosen count leaves over of the pack worth the most, how many more lunchboxes it makes, and, when
+ * a few more use the pack up without another pack of anything, a tap that sets the stepper to that count.
+ */
+function LeftoverHint({ hint, onChoose }: { hint: PortionHint; onChoose: (count: number) => void }) {
+  const { leftover, covers, suggestion } = hint;
+  return (
+    <p className={styles.hint}>
+      <span>
+        {leftover.text} {leftover.name} blir över
+        {covers >= 0.5 && `, räcker till ${boxesText(covers)} till`}
+      </span>
+      {suggestion !== null && (
+        <button type="button" className={styles.hintAction} onClick={() => onChoose(suggestion)}>
+          Ändra till {suggestion} matlådor
+        </button>
+      )}
+    </p>
   );
 }
 
@@ -354,9 +310,10 @@ function Ingredient({
   );
 }
 
-/** The proof of the discount: the product on offer, as Primat lists it for the store. */
+/** The proof of the discount: the product on offer, as Primat lists it for the store, and where to see it. */
 function Offer({ offer }: { offer: OfferRow }) {
   const { price, usualPrice, until } = offerFacts(offer);
+  const link = offerLink(offer);
   return (
     <li className={styles.offer}>
       <span className={styles.offerName}>
@@ -371,6 +328,11 @@ function Offer({ offer }: { offer: OfferRow }) {
         )}
       </span>
       {until && <span className={styles.muted}>t.o.m. {until}</span>}
+      {link && (
+        <ExternalLink className={styles.source} href={link.href}>
+          Visa <span className={styles.visuallyHidden}>{offer.name} </span>hos {link.chain}
+        </ExternalLink>
+      )}
     </li>
   );
 }

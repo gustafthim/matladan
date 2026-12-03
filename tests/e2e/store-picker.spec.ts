@@ -8,6 +8,10 @@ test("visar startsidan med butiksväljaren", async ({ page }) => {
   await expect(page).toHaveTitle("Matlådan");
   await expect(page.getByRole("heading", { level: 1, name: "matlådan" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Välj din matbutik" })).toBeVisible();
+  // Only the big wordmark: no header wordmark and no tagline on the landing.
+  await expect(page.getByRole("link", { name: "matlådan" })).toHaveCount(0);
+  await expect(page.getByRole("banner").getByText("matlådan")).toBeHidden();
+  await expect(page.getByText("Veckans fynd, färdiga matlådor")).toHaveCount(0);
 });
 
 test("sökresultaten flyter över sidan utan att flytta den", async ({ page }) => {

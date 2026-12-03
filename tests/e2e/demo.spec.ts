@@ -41,12 +41,18 @@ test("visar pris per matlåda, filtrerar på pris och sorterar billigast först"
   await chooseDemoStore(page);
   await expect(ideas(page).first()).toContainText(/≈ \d+ kr\/matlåda/);
 
-  const filters = page.getByRole("group", { name: "Filter" });
+  await page.getByRole("button", { name: /^Filter/ }).click();
+  const filters = page.getByRole("group", { name: "Filter", exact: true });
+  await expect(filters.getByRole("group", { name: "Pris" }).getByRole("button")).toHaveText([
+    "Högst 30 kr/matlåda",
+    "Högst 40 kr/matlåda",
+  ]);
   await filters.getByRole("button", { name: "Högst 30 kr/matlåda" }).click();
+  await page.keyboard.press("Escape");
   for (const text of await ideas(page).allInnerTexts()) expect(price(text)).toBeLessThanOrEqual(30);
 
-  await filters.getByRole("button", { name: "Högst 30 kr/matlåda" }).click();
-  await filters.getByRole("button", { name: "Billigast först" }).click();
+  await page.getByRole("button", { name: "Ta bort filter Högst 30 kr/matlåda" }).click();
+  await page.getByLabel("Sortera").selectOption({ label: "Billigast först" });
   const prices = (await ideas(page).allInnerTexts()).map(price);
   expect(prices).toEqual([...prices].sort((a, b) => a - b));
 });

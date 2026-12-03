@@ -31,8 +31,8 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
 
 ### Views and transitions
 
-- Three views: `/` (the landing: only the store search), `/matlador/` (Veckans matlådor: search, filter
-  chips and the recipe list) and `/matlador/recept/?id=…` (one recipe: facts, ingredients with the Primat
+- Three views: `/` (the landing: only the store search), `/matlador/` (Veckans matlådor: search, a filter
+  menu, a sort order and the recipe list) and `/matlador/recept/?id=…` (one recipe: facts, ingredients with the Primat
   offer behind each discounted one, steps, a link to the original). Picking a store remembers it and opens
   `/matlador/`; without a remembered store both `/matlador/` views send the visitor to `/`.
 - Both `/matlador/` views read one load of the store's week (`src/lib/week.ts`), so opening a recipe costs no
@@ -56,7 +56,9 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
 - The landing view never scrolls, on any screen, also with the search results open. Other views may.
 - Dropdowns, popovers and overlays are absolutely positioned and scroll on their own
   (`max-height` + `overflow-y: auto`). They must never push the page down or shift the layout.
-  `tests/e2e/store-picker.spec.ts` guards this for the store search.
+  `tests/e2e/store-picker.spec.ts` guards this for the store search, `lunchboxes.spec.ts` for the filter menu.
+- Phones first: inputs and selects at least 16px (iOS zooms in on smaller ones),
+  `appearance: none` on search fields and selects. The `iphone` Playwright project runs every test in WebKit.
 - Layout reference: itsasidejob.com: a big wordmark, one centred white box, decorative cards around it.
 
 ### Scrollbars

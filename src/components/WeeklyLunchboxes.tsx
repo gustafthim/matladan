@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { Recipe } from "@/lib/recipes/client";
-import { availableFilters, canSortByPrice, cheapestFirst, filterRecipes } from "@/lib/recipes/filter";
+import { availableFilters, filterRecipes, type Filter } from "@/lib/recipes/filter";
 import { kronor } from "@/lib/recipes/price";
+import { availableSorts, DEFAULT_SORT, sortRecipes, type Sort, type SortId } from "@/lib/recipes/sort";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { storeKey } from "@/lib/stores/types";
 import { recipeHref } from "@/lib/recipes/href";
 import { useWeek, type WeekState } from "@/lib/useWeek";
+import { FilterMenu } from "./FilterMenu";
 import styles from "./WeeklyLunchboxes.module.css";
 
 /** Recipes shown at first, and added by each "Visa fler". */
@@ -74,25 +76,26 @@ function WeekBody({ state, onRetry }: { state: WeekState; onRetry: () => void })
   return <RecipeBrowser recipes={state.week.recipes} />;
 }
 
-/** Search and filter chips over the week's recipes, shown PAGE_SIZE at a time. */
+/** Search, a filter menu and a sort order over the week's recipes, shown PAGE_SIZE at a time. */
 function RecipeBrowser({ recipes }: { recipes: Recipe[] }) {
   const [search, setSearch] = useState("");
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const [sort, setSort] = useState<SortId>(DEFAULT_SORT.id);
   const [shown, setShown] = useState(PAGE_SIZE);
-  const [cheapFirst, setCheapFirst] = useState(false);
 
   const filters = useMemo(() => availableFilters(recipes), [recipes]);
-  const sortable = useMemo(() => canSortByPrice(recipes), [recipes]);
-  const visible = useMemo(() => {
-    const matching = filterRecipes(recipes, search, filters.filter((filter) => chosen.has(filter.id)));
-    return cheapFirst ? cheapestFirst(matching) : matching;
-  }, [recipes, search, filters, chosen, cheapFirst]);
+  const sorts = useMemo(() => availableSorts(recipes), [recipes]);
+  const active = useMemo(() => filters.filter((filter) => chosen.has(filter.id)), [filters, chosen]);
+  const visible = useMemo(() => sortRecipes(filterRecipes(recipes, search, active), sort), [recipes, search, active, sort]);
 
+  const choose = (next: ReadonlySet<string>) => {
+    setChosen(next);
+    setShown(PAGE_SIZE);
+  };
   const toggle = (id: string) => {
     const next = new Set(chosen);
     if (!next.delete(id)) next.add(id);
-    setChosen(next);
-    setShown(PAGE_SIZE);
+    choose(next);
   };
 
   return (
@@ -103,40 +106,37 @@ function RecipeBrowser({ recipes }: { recipes: Recipe[] }) {
           className={styles.search}
           aria-label="Sök bland matlådorna"
           placeholder="Sök recept eller ingrediens"
+          enterKeyHint="search"
           value={search}
           onChange={(event) => {
             setSearch(event.target.value);
             setShown(PAGE_SIZE);
           }}
         />
-        {(filters.length > 0 || sortable) && (
-          <div className={styles.filters} role="group" aria-label="Filter">
-            {sortable && (
-              <button
-                type="button"
-                className={styles.chip}
-                aria-pressed={cheapFirst}
-                onClick={() => {
-                  setCheapFirst(!cheapFirst);
+        {(filters.length > 0 || sorts.length > 1) && (
+          <div className={styles.controls}>
+            {filters.length > 0 && (
+              <FilterMenu
+                filters={filters}
+                chosen={chosen}
+                matching={visible.length}
+                onToggle={toggle}
+                onClear={() => choose(new Set())}
+              />
+            )}
+            {sorts.length > 1 && (
+              <SortSelect
+                sorts={sorts}
+                value={sort}
+                onChange={(next) => {
+                  setSort(next);
                   setShown(PAGE_SIZE);
                 }}
-              >
-                Billigast först
-              </button>
+              />
             )}
-            {filters.map((filter) => (
-              <button
-                key={filter.id}
-                type="button"
-                className={styles.chip}
-                aria-pressed={chosen.has(filter.id)}
-                onClick={() => toggle(filter.id)}
-              >
-                {filter.label}
-              </button>
-            ))}
           </div>
         )}
+        {active.length > 0 && <ActiveFilters filters={active} onRemove={toggle} />}
       </div>
       <p className={styles.visuallyHidden} role="status">
         {visible.length === 1 ? "1 matlåda" : `${visible.length} matlådor`}
@@ -156,6 +156,47 @@ function RecipeBrowser({ recipes }: { recipes: Recipe[] }) {
         </button>
       )}
     </>
+  );
+}
+
+/** A native select, so a phone shows its own picker. */
+function SortSelect({ sorts, value, onChange }: { sorts: Sort[]; value: SortId; onChange: (id: SortId) => void }) {
+  return (
+    <span className={styles.sort}>
+      <select
+        className={styles.select}
+        aria-label="Sortera"
+        value={value}
+        onChange={(event) => onChange(event.target.value as SortId)}
+      >
+        {sorts.map((option) => (
+          <option key={option.id} value={option.id}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </span>
+  );
+}
+
+/** The chosen filters, each removed with a tap. */
+function ActiveFilters({ filters, onRemove }: { filters: Filter[]; onRemove: (id: string) => void }) {
+  return (
+    <ul className={styles.active} aria-label="Valda filter">
+      {filters.map((filter) => (
+        <li key={filter.id}>
+          <button
+            type="button"
+            className={styles.activeChip}
+            aria-label={`Ta bort filter ${filter.label}`}
+            onClick={() => onRemove(filter.id)}
+          >
+            {filter.label}
+            <span aria-hidden="true">✕</span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 

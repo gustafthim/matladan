@@ -18,6 +18,8 @@ export default defineConfig({
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
     { name: "mobile", use: { ...devices["Pixel 7"] } },
+    // Safari's engine at an iPhone's size: every browser on iOS renders with WebKit.
+    { name: "iphone", use: { ...devices["iPhone 15"] } },
   ],
   webServer: {
     command: "node scripts/serve-static.mjs",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { recipe } from "./fixtures";
-import { availableFilters, cheapestFirst, filterRecipes } from "./filter";
+import { availableFilters, filterRecipes, groupFilters } from "./filter";
 
 const wok = recipe({
   id: "wok",
@@ -71,6 +71,18 @@ describe("availableFilters", () => {
   });
 });
 
+describe("groupFilters", () => {
+  it("sorts the filters into the menu's sections, leaving out empty ones", () => {
+    const groups = groupFilters(availableFilters(all)).map(({ group, filters }) => [group, filters.map((f) => f.label)]);
+
+    expect(groups).toEqual([
+      ["diet", ["Vegetariskt", "Veganskt", "Pescetariskt"]],
+      ["effort", ["Högst 30 min", "Högst 6 varor att köpa"]],
+      ["category", ["Middag"]],
+    ]);
+  });
+});
+
 describe("filterRecipes", () => {
   it("keeps everything, in order, without search or filters", () => {
     expect(ids(filterRecipes(all, "  ", []))).toEqual(["wok", "soup", "salad"]);
@@ -94,10 +106,10 @@ describe("prices", () => {
   const priced = (id: string, perServing: number) => recipe({ id, cost: { perServing, lines: [] } });
   const boxes = [priced("dyr", 52), priced("billig", 18), recipe({ id: "okänd" }), priced("mellan", 34)];
 
-  it("offers the price limits some recipe is under", () => {
-    const labels = availableFilters(boxes).map((filter) => filter.label);
+  it("offers the price limits some recipe is under, in the price section", () => {
+    const prices = availableFilters(boxes).filter((filter) => filter.group === "price");
 
-    expect(labels).toEqual(expect.arrayContaining(["Högst 30 kr/matlåda", "Högst 40 kr/matlåda"]));
+    expect(prices.map((filter) => filter.label)).toEqual(["Högst 30 kr/matlåda", "Högst 40 kr/matlåda"]);
     expect(ids(filterRecipes(boxes, "", availableFilters(boxes).filter((f) => f.label === "Högst 40 kr/matlåda")))).toEqual([
       "billig",
       "mellan",
@@ -106,9 +118,5 @@ describe("prices", () => {
 
   it("offers no price limits without prices", () => {
     expect(availableFilters(all).some((filter) => filter.id.startsWith("price:"))).toBe(false);
-  });
-
-  it("sorts the cheapest lunchbox first and unpriced ones last", () => {
-    expect(ids(cheapestFirst(boxes))).toEqual(["billig", "mellan", "dyr", "okänd"]);
   });
 });

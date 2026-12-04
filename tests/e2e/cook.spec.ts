@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { tab, transitionsDone } from "./helpers";
+import { pickStore, tab, transitionsDone } from "./helpers";
 
 // Runs against the mocked API (scripts/e2e.mjs builds with https://api.e2e.test) and the mock offers of
 // src/lib/offers/mock.ts. No request leaves the test.
@@ -36,8 +36,7 @@ const cookList = (page: Page) => page.getByRole("list", { name: "Recept att laga
 async function chooseStore(page: Page) {
   await page.route(RECIPES, (route: Route) => route.fulfill({ json: { recipes: [wok] } }));
   await page.goto("./");
-  await page.getByLabel("Sök på butik, ort eller postnummer").fill("willys");
-  await page.getByRole("button", { name: /Willys Exempelcentrum/ }).click();
+  await pickStore(page, "willys", /Willys Exempelcentrum/);
   await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
   await expect(ideas(page).first()).toBeVisible();
 }

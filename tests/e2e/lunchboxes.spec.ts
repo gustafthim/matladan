@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { tab, transitionsDone } from "./helpers";
+import { pickStore, tab, transitionsDone } from "./helpers";
 
 // scripts/e2e.mjs builds the app with this as NEXT_PUBLIC_API_URL; no request ever leaves the test.
 // The e2e build has no Primat key, so every store gets the mock offers (src/lib/offers/mock.ts).
@@ -71,8 +71,7 @@ async function serve(page: Page, body: unknown) {
 
 async function chooseStore(page: Page) {
   await page.goto("./");
-  await page.getByLabel("Sök på butik, ort eller postnummer").fill("willys");
-  await page.getByRole("button", { name: /Willys Exempelcentrum/ }).click();
+  await pickStore(page, "willys", /Willys Exempelcentrum/);
 }
 
 const ideas = (page: Page) => page.getByRole("list", { name: "Matlådeidéer" }).getByRole("listitem");

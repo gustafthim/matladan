@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { tab, transitionsDone } from "./helpers";
+import { pickStore, tab, transitionsDone } from "./helpers";
 
 // The demo reads public/demo-data.json, so its packs and amounts are known: Chili con carne med ris makes 5
 // lunchboxes from one 500 g pack of nötfärs (100 g each), Spaghetti bolognese med nötfärs 4 from another
@@ -15,8 +15,7 @@ const hint = (page: Page) => page.getByRole("dialog").getByText(/blir över/);
 async function chooseDemoStore(page: Page) {
   await page.goto("./");
   await page.getByRole("switch", { name: "Demo" }).click();
-  await page.getByLabel("Sök på butik, ort eller postnummer").fill("uppsala");
-  await page.getByRole("button", { name: /Uppsala Centrum/ }).click();
+  await pickStore(page, "uppsala", /Uppsala Centrum/);
   await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
   await expect(ideas(page).first()).toBeVisible();
 }
@@ -137,8 +136,7 @@ test("med riktig data utan förpackningsstorlek visas inga rester", async ({ pag
     route.fulfill({ json: { recipes: [wok, { ...wok, id: "r2", title: "Kycklingsallad", minutes: { ...wok.minutes, total: 15 } }] } }),
   );
   await page.goto("./");
-  await page.getByLabel("Sök på butik, ort eller postnummer").fill("willys");
-  await page.getByRole("button", { name: /Willys Exempelcentrum/ }).click();
+  await pickStore(page, "willys", /Willys Exempelcentrum/);
   await expect(ideas(page).first()).toBeVisible();
 
   await openRecipe(page, "r1");

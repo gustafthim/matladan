@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { tab, transitionsDone } from "./helpers";
+import { pickStore, tab, transitionsDone } from "./helpers";
 
 // The live tests run against the mocked API (scripts/e2e.mjs builds with https://api.e2e.test) and the mock offers
 // of src/lib/offers/mock.ts, where a lime costs 6 kr and is "3 för 10". The demo test reads public/demo-data.json.
@@ -30,16 +30,14 @@ const lime = (page: Page) => page.getByRole("listitem").filter({ has: page.getBy
 async function chooseLiveStore(page: Page) {
   await page.route(RECIPES, (route: Route) => route.fulfill({ json: { recipes: [salsa] } }));
   await page.goto("./");
-  await page.getByLabel("Sök på butik, ort eller postnummer").fill("willys");
-  await page.getByRole("button", { name: /Willys Exempelcentrum/ }).click();
+  await pickStore(page, "willys", /Willys Exempelcentrum/);
   await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
 }
 
 async function chooseDemoStore(page: Page) {
   await page.goto("./");
   await page.getByRole("switch", { name: "Demo" }).click();
-  await page.getByLabel("Sök på butik, ort eller postnummer").fill("uppsala");
-  await page.getByRole("button", { name: /Uppsala Centrum/ }).click();
+  await pickStore(page, "uppsala", /Uppsala Centrum/);
   await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
 }
 

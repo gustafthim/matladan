@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import sharp from "sharp";
-import { tab, transitionsDone } from "./helpers";
+import { pickStore, tab, transitionsDone } from "./helpers";
 
 // Runs against the mocked API (scripts/e2e.mjs builds with https://api.e2e.test) and the mock offers of
 // src/lib/offers/mock.ts. No request leaves the test.
@@ -44,8 +44,7 @@ const heading = (page: Page, name: string) => page.getByRole("heading", { level:
 async function chooseStore(page: Page, recipes: unknown[] = [wok]) {
   await page.route(RECIPES, (route: Route) => route.fulfill({ json: { recipes } }));
   await page.goto("./");
-  await page.getByLabel("Sök på butik, ort eller postnummer").fill("willys");
-  await page.getByRole("button", { name: /Willys Exempelcentrum/ }).click();
+  await pickStore(page, "willys", /Willys Exempelcentrum/);
   await expect(heading(page, "Veckans matlådor")).toBeVisible();
   await expect(ideas(page).first()).toBeVisible();
 }
@@ -120,17 +119,24 @@ test("flikfältet täcker aldrig innehållet längst ner", async ({ page }) => {
   await expectClearAtBottom(page, page.getByRole("list", { name: "Recept att laga" }).getByRole("listitem").last());
 });
 
-test("Lägg i varukorgen stänger receptlådan, och Veckan-fliken räknar matlådorna", async ({ page }) => {
+test("Lägg i varukorgen stänger receptlådan ner i Handla-korgen, som räknar matlådorna", async ({ page }) => {
   await chooseStore(page);
   await openFirstRecipe(page);
   const drawer = page.getByRole("dialog");
 
   await drawer.getByRole("button", { name: "Lägg i varukorgen" }).click();
+  // The basket takes the recipe in once the drawer has landed on it.
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector("[data-basket]")!.getAnimations().length), {
+      intervals: [50],
+    })
+    .toBeGreaterThan(0);
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(page).toHaveURL(/\/matlador\/$/);
   // Said outside the dialog, which is gone by then.
   await expect(page.getByRole("status").filter({ hasText: /^\d+ matlådor? i varukorgen$/ })).toHaveCount(1);
-  await expect(tab(page, "Veckan")).toHaveAccessibleName(/^Veckan, \d+ matlådor?$/);
+  await expect(tab(page, "Handla")).toHaveAccessibleName(/^Handla, \d+ matlådor?$/);
+  await expect(tab(page, "Veckan")).toHaveAccessibleName("Veckan");
 
   // Opened again, the recipe says it is in the basket.
   await openFirstRecipe(page);

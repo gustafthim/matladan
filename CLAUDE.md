@@ -142,7 +142,8 @@ the table).
   the count leaves over of a pack (and a tap to the count that uses it up, when one is near), the
   ingredients, the steps and a link to the original. The address is `/matlador/?recept=…` (`recipeHref`), so reload, shared links and
   Back/Forward work; Escape, ✕ or a tap outside close it, and focus goes back to the recipe's row. "Lägg i varukorgen" closes
-  it too, into its card: the job is done, the Veckan tab's count shows where the lunchboxes went, and a status
+  it too: the job is done, so the drawer shrinks down into the basket on the Handla tab (`basketIcon`), which
+  lifts a little as it takes it in (`receiveInBasket`) and counts the lunchboxes, and a status
   outside the dialog says "4 matlådor i varukorgen" (the drawer has no "Visa veckan"; the tab is the way on). The old
   address `/matlador/recept/?id=…` replaces itself with the new one.
 - Links that open a new tab use `ExternalLink.tsx`: `target="_blank" rel="noopener noreferrer"`, a new-tab
@@ -152,7 +153,7 @@ the table).
   or a product behind it is a `<details>`. Opening it shows the pack to look for (name, brand), its price,
   the offer's last day and what the line costs (progressive disclosure). Keep the closed list that plain.
 - The tab bar (`TabBar.tsx`) is Apple's tab bar, fixed at the bottom of every `/matlador/` view while a store
-  is chosen (not on `/`): Matlådor, Veckan (with a badge of how many lunchboxes the basket holds), Handla and
+  is chosen (not on `/`): Matlådor, Veckan, Handla (with a badge of how many lunchboxes the basket holds) and
   Laga, each an icon over an always visible label, the current one `aria-current="page"` on a tomato capsule
   (`/matlador/klart/` has no tab of its own, so none is current there).
   It is thick cream glass (solid cream under `prefers-reduced-transparency`) over the home indicator's room.

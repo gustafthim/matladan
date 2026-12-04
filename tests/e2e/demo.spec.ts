@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { transitionsDone } from "./helpers";
+import { pickStore, transitionsDone } from "./helpers";
 
 // Demo mode reads public/demo-data.json (scripts/demo/generate.mjs) and calls no API, so nothing is mocked here.
 const ideas = (page: Page) => page.getByRole("list", { name: "Matlådeidéer" }).getByRole("listitem");
@@ -12,8 +12,7 @@ async function turnOnDemo(page: Page) {
 }
 
 async function chooseDemoStore(page: Page) {
-  await page.getByLabel("Sök på butik, ort eller postnummer").fill("uppsala");
-  await page.getByRole("button", { name: /Uppsala Centrum/ }).click();
+  await pickStore(page, "uppsala", /Uppsala Centrum/);
   await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
 }
 

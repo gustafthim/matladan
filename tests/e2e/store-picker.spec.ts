@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { pickStore } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("./");
@@ -73,8 +74,7 @@ test("en vald butik öppnar veckans matlådor i en egen vy, med en övergång", 
     }) as typeof document.startViewTransition;
   });
 
-  await page.getByLabel("Sök på butik, ort eller postnummer").fill("willys");
-  await page.getByRole("button", { name: /Willys Exempelcentrum/ }).click();
+  await pickStore(page, "willys", /Willys Exempelcentrum/);
 
   await expect(page).toHaveURL(/\/matladan\/matlador\/$/);
   await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
@@ -83,8 +83,7 @@ test("en vald butik öppnar veckans matlådor i en egen vy, med en övergång", 
 });
 
 test("minns butiken efter omladdning och kan byta", async ({ page }) => {
-  await page.getByLabel("Sök på butik, ort eller postnummer").fill("willys");
-  await page.getByRole("button", { name: /Willys Exempelcentrum/ }).click();
+  await pickStore(page, "willys", /Willys Exempelcentrum/);
   await expect(page).toHaveURL(/\/matlador\/$/);
 
   await page.reload();

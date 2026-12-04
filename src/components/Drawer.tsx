@@ -3,6 +3,12 @@
 import { useEffect, useReducer, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import styles from "./Drawer.module.css";
 
+/** Where content that closes the drawer sends it: shrunk into `into`, such as the basket's tab, then `landed`. */
+export interface DrawerLanding {
+  into: () => HTMLElement | null;
+  landed?: () => void;
+}
+
 interface DrawerProps {
   /** What the address opens, such as a recipe's id; null closes the drawer. */
   id: string | null;
@@ -12,9 +18,9 @@ interface DrawerProps {
   onClosed: (id: string, byVisitor: boolean) => void;
   /**
    * The content for an id. The last one stays in the drawer while it slides out. `close` closes the drawer as
-   * the visitor's ✕ does, for content that is done once its job is.
+   * the visitor's ✕ does, for content that is done once its job is, and can send it somewhere to land.
    */
-  children: (id: string, close: () => void) => ReactNode;
+  children: (id: string, close: (landing?: DrawerLanding) => void) => ReactNode;
   /** The element an id was opened from, such as its card in the list: the drawer grows out of it while it is on screen. */
   origin?: (id: string) => HTMLElement | null;
 }
@@ -28,6 +34,7 @@ interface DrawerProps {
 export function Drawer({ id, titleId, onClosed, children, origin }: DrawerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closingForAddress = useRef(false);
+  const landing = useRef<DrawerLanding | undefined>(undefined);
   const pressedOutside = useRef(false);
   const [shown, setShown] = useState(id);
   if (id && id !== shown) setShown(id);
@@ -36,7 +43,7 @@ export function Drawer({ id, titleId, onClosed, children, origin }: DrawerProps)
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (id && !dialog.open) {
-      const card = cardOnScreen(origin, id);
+      const card = onScreen(origin?.(id));
       settle(dialog);
       dialog.toggleAttribute("data-grow", Boolean(card));
       dialog.showModal();
@@ -53,18 +60,32 @@ export function Drawer({ id, titleId, onClosed, children, origin }: DrawerProps)
 
   const close = () => dialogRef.current?.close();
   // The content asks, and an effect closes: the content is drawn in render, where the dialog's ref is off limits.
-  const [closeAsked, askToClose] = useReducer((count: number) => count + 1, 0);
+  const [closeAsked, ask] = useReducer(
+    (asked: { count: number; landing?: DrawerLanding }, landing: DrawerLanding | undefined) => ({
+      count: asked.count + 1,
+      landing,
+    }),
+    { count: 0 },
+  );
+  const askToClose = (into?: DrawerLanding) => ask(into);
   useEffect(() => {
-    if (closeAsked > 0) dialogRef.current?.close();
+    if (closeAsked.count === 0) return;
+    landing.current = closeAsked.landing;
+    dialogRef.current?.close();
   }, [closeAsked]);
   const handleClose = () => {
     const byVisitor = !closingForAddress.current;
     closingForAddress.current = false;
-    // Still drawn while it leaves (Drawer.module.css): back into its card, or out to the side.
+    const landed = landing.current;
+    landing.current = undefined;
+    // Still drawn while it leaves (Drawer.module.css): into where the content sent it, back into its card, or
+    // out to the side.
     const dialog = dialogRef.current;
-    const card = shown ? cardOnScreen(origin, shown) : null;
-    if (dialog) dialog.toggleAttribute("data-grow", Boolean(card));
-    if (dialog && card) shrink(dialog, card);
+    const target = landed ? onScreen(landed.into()) : shown ? onScreen(origin?.(shown)) : null;
+    if (dialog) dialog.toggleAttribute("data-grow", Boolean(target));
+    if (dialog && target && landed) land(dialog, target).finished.then(landed.landed, () => {});
+    else if (dialog && target) shrink(dialog, target);
+    else landed?.landed?.();
     if (shown) onClosed(shown, byVisitor);
   };
   // A tap on the backdrop lands on the dialog itself; the drawer's content fills it everywhere else.
@@ -112,10 +133,10 @@ export function DrawerMessage({ titleId, children }: { titleId: string; children
 const SHRINK_MS = 360;
 const GROW_MS = 460;
 
-/** The card an id was opened from, where it is on screen; null without one, out of sight, or under reduced motion. */
-function cardOnScreen(origin: DrawerProps["origin"], id: string): DOMRect | null {
-  if (!origin || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
-  const box = origin(id)?.getBoundingClientRect();
+/** Where an element is on screen, such as the card an id was opened from; null without one, out of sight, or under reduced motion. */
+function onScreen(element: HTMLElement | null | undefined): DOMRect | null {
+  if (!element || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+  const box = element.getBoundingClientRect();
   if (!box || box.width === 0 || box.bottom <= 0 || box.top >= window.innerHeight) return null;
   return box;
 }
@@ -176,4 +197,20 @@ function shrink(dialog: HTMLDialogElement, card: DOMRect) {
     { duration: SHRINK_MS, easing: drawerEase(dialog), fill: "forwards" },
   );
   dialog.firstElementChild?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: "ease-in", fill: "forwards" });
+}
+
+/**
+ * Down into a small target, such as the basket's tab: like `shrink`, but it stays in sight until it is nearly
+ * there, so the eye follows it in.
+ */
+function land(dialog: HTMLDialogElement, target: DOMRect): Animation {
+  dialog.firstElementChild?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: "ease-in", fill: "forwards" });
+  return dialog.animate(
+    [
+      { transform: "none", opacity: 1 },
+      { opacity: 1, offset: 0.8 },
+      { transform: onCard(dialog, target), opacity: 0 },
+    ],
+    { duration: SHRINK_MS, easing: drawerEase(dialog), fill: "forwards" },
+  );
 }

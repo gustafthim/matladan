@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
-import { tab, transitionsDone } from "./helpers";
+import { pickStore, tab, transitionsDone } from "./helpers";
 
 // The live flow runs against the mocked API (scripts/e2e.mjs builds with https://api.e2e.test) and the mock offers of
 // src/lib/offers/mock.ts; the demo flow reads public/demo-data.json. No request leaves the test.
@@ -36,16 +36,14 @@ const atHome = (page: Page) => page.getByText(/^Hemma \(\d+\)$/);
 async function chooseLiveStore(page: Page, recipes: unknown[]) {
   await page.route(RECIPES, (route: Route) => route.fulfill({ json: { recipes } }));
   await page.goto("./");
-  await page.getByLabel("Sök på butik, ort eller postnummer").fill("willys");
-  await page.getByRole("button", { name: /Willys Exempelcentrum/ }).click();
+  await pickStore(page, "willys", /Willys Exempelcentrum/);
   await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
 }
 
 async function chooseDemoStore(page: Page) {
   await page.goto("./");
   await page.getByRole("switch", { name: "Demo" }).click();
-  await page.getByLabel("Sök på butik, ort eller postnummer").fill("uppsala");
-  await page.getByRole("button", { name: /Uppsala Centrum/ }).click();
+  await pickStore(page, "uppsala", /Uppsala Centrum/);
   await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
 }
 
@@ -93,7 +91,7 @@ test("räknar om mängderna för 14 matlådor och planerar veckan med veckans er
   await expect(ingredients).toContainText("7 msk soja");
 
   await addToBasket(page);
-  await expect(tab(page, "Veckan")).toHaveAccessibleName("Veckan, 14 matlådor");
+  await expect(tab(page, "Handla")).toHaveAccessibleName("Handla, 14 matlådor");
 
   await openWeek(page);
   // Only the offers have a price with real data: the totals are theirs, and marked as an estimate.
@@ -134,7 +132,7 @@ test("demoläget räknar veckans kostnad, besparing och pris per matlåda exakt"
   await openFirstRecipe(page);
   await page.getByRole("group", { name: "Antal matlådor" }).getByRole("button", { name: "En matlåda till" }).click();
   await addToBasket(page);
-  await expect(tab(page, "Veckan")).toHaveAccessibleName(/^Veckan, \d+ matlådor$/);
+  await expect(tab(page, "Handla")).toHaveAccessibleName(/^Handla, \d+ matlådor$/);
 
   await openWeek(page);
   const summary = page.getByLabel("Veckans kostnad");

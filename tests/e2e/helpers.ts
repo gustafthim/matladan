@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 declare global {
   interface Document {
@@ -44,3 +44,18 @@ export const TOUR_DONE = [
   { name: "matladan:tour:v1", value: "done" },
   { name: "matladan:tour:intros:v1", value: JSON.stringify({ handla: "done", laga: "done" }) },
 ];
+
+/**
+ * Searches the store picker and picks a result. Typed before React has hydrated the page, the text is lost: the
+ * controlled search box is reset to empty and no result comes. So it types again until the result is there,
+ * which an iPhone under a full run's load needed.
+ */
+export async function pickStore(page: Page, query: string, name: RegExp): Promise<void> {
+  const search = page.getByLabel("Sök på butik, ort eller postnummer");
+  const result = page.getByRole("button", { name });
+  await expect(async () => {
+    await search.fill(query);
+    await expect(result).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await result.click();
+}

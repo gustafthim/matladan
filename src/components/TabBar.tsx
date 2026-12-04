@@ -13,8 +13,10 @@ interface Tab {
   href: string;
   label: string;
   icon: ReactNode;
-  /** A count on the tab: shown, and named after the label ("Veckan, 4 matlådor"), when it is above 0. */
+  /** A count on the tab: shown, and named after the label ("Handla, 4 matlådor"), when it is above 0. */
   badge?: (plan: Plan) => { count: number; text: string };
+  /** The basket: a recipe put in it lands on this tab's icon (`basketIcon`). */
+  basket?: true;
 }
 
 /**
@@ -41,10 +43,6 @@ const TABS: readonly Tab[] = [
         <path d="M3.5 10h17M8 3v4M16 3v4" />
       </>
     ),
-    badge: (plan) => {
-      const count = totalPortions(plan);
-      return { count, text: `${count} ${count === 1 ? "matlåda" : "matlådor"}` };
-    },
   },
   {
     href: "/matlador/handla/",
@@ -55,6 +53,11 @@ const TABS: readonly Tab[] = [
         <path d="M8 9 11 4M16 9l-3-5" />
       </>
     ),
+    badge: (plan) => {
+      const count = totalPortions(plan);
+      return { count, text: `${count} ${count === 1 ? "matlåda" : "matlådor"}` };
+    },
+    basket: true,
   },
   {
     href: "/matlador/laga/",
@@ -115,7 +118,7 @@ function TabLink({ tab, plan, current, move }: TabLinkProps) {
       transitionTypes={current ? undefined : [move]}
       data-tour={`tab-${tab.label.toLowerCase()}`}
     >
-      <span className={styles.iconWrap}>
+      <span className={styles.iconWrap} data-basket={tab.basket ? "" : undefined}>
         <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           {tab.icon}
         </svg>
@@ -128,6 +131,20 @@ function TabLink({ tab, plan, current, move }: TabLinkProps) {
       <span className={styles.label}>{tab.label}</span>
     </Link>
   );
+}
+
+/** The basket's icon in the tab bar, for a recipe put in the basket to land on; null when the bar isn't shown. */
+export function basketIcon(): HTMLElement | null {
+  return document.querySelector<HTMLElement>("[data-tab-bar] [data-basket]");
+}
+
+/** The basket takes the recipe in: a small lift and settle, and nothing under reduced motion. */
+export function receiveInBasket() {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  basketIcon()?.animate([{ scale: 1 }, { scale: 1.18, offset: 0.35 }, { scale: 1 }], {
+    duration: 360,
+    easing: "cubic-bezier(0.33, 1, 0.68, 1)",
+  });
 }
 
 function withSlash(pathname: string): string {

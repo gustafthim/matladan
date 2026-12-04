@@ -397,6 +397,19 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   lives only a minute and never beside a feedback. The owner reads it with `npm run feedback`
   (`scripts/feedback.mjs`, wrangler's own login); tests never call the real namespace.
 - The Rust backend is tested in Docker (no local Rust toolchain); see README.md for the command.
+- Matching a recipe line to an offer (`api/src/recipes.rs`, `markOnSale`) decides what the visitor buys: a match
+  means the same product, never shared letters.
+  - No substring or "run of parts" match, either way round. A compound matches on its head, the last word or id
+    part ("färskpotatis" is potatis, "kycklingbuljong" is no kyckling, `tomato-paste` no tomato), with named,
+    commented exceptions for a head that agrees on another product (sötpotatis, kokosmjölk).
+  - A new or changed matching rule (ids, words, categories, Tiny Plates fields) comes with near-miss tests, a
+    compound with another head (kycklingbuljong vs kyckling, tomatpuré vs tomat, sötpotatis vs potatis, lövbiff vs
+    nötfärs), next to the hits it must keep.
+  - When several offers cover a line, the exact product wins before the cheapest: narrow to it in the Worker, since
+    `cheapest` (`src/lib/plan/shopping.ts`) picks among whatever covers the line.
+  - A change in what matches bumps `pantry:vN` (`api/src/query.rs`): the cache key's fingerprint tracks only fields.
+  - Check matching on fixtures with real product names (the owner's store finds, such as "Lövbiff Färsk ca 500g
+    Hacksta Köttdisk"), never against the live Tiny Plates or Primat APIs.
 - Every change goes through a PR. CI must be green. A merge to `main` deploys to production, so merge
   only when the owner says so.
 - The deploy has two slots, Workers `matladan-api` (a) and `matladan-api-b` (b, `[env.b]` in
@@ -410,7 +423,7 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   - Both slots share slot a's KV namespaces: the deploy reads their ids from slot a's bindings and fills them into
     `api/wrangler.toml` for that deploy only, so nobody copies them by hand. The recipes' cache key carries
     the fingerprint of the response's fields (`recipes::response_shape`), so a new shape never meets an old
-    app. Bump `pantry:v5` only for a change in meaning that keeps the fields. Primat's bodies are cached as
+    app. Bump `pantry:v6` only for a change in meaning that keeps the fields. Primat's bodies are cached as
     Primat sent them.
   - Keep `[vars]` and `[env.b.vars]` in step: an environment inherits neither vars nor KV bindings.
 - UI text is Swedish; code, comments and commit messages are English.

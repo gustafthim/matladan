@@ -54,7 +54,7 @@ impl RecipeQuery {
     /// (`recipes::response_shape`): both deploy slots share the cache, and each finds only bodies of its own
     /// shape. Bump the version for a change in meaning that keeps the fields.
     pub fn cache_key(&self, shape: &str) -> String {
-        format!("pantry:v5:{shape}:{}", self.ingredients.join(","))
+        format!("pantry:v6:{shape}:{}", self.ingredients.join(","))
     }
 }
 
@@ -109,7 +109,7 @@ mod tests {
         let b = parse(&[("ingredients", "Kyckling, lax")]).unwrap();
 
         assert_eq!(a.cache_key("0a1b2c3d"), b.cache_key("0a1b2c3d"));
-        assert_eq!(a.cache_key("0a1b2c3d"), "pantry:v5:0a1b2c3d:kyckling,lax");
+        assert_eq!(a.cache_key("0a1b2c3d"), "pantry:v6:0a1b2c3d:kyckling,lax");
     }
 
     #[test]

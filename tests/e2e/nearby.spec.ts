@@ -159,7 +159,10 @@ test("Värt en omväg: ett förslag när en butik nära sparar nog, och Inte nu 
 test("Handla där också: bekräftelsen, varorna under butiken i Handla, och Ångra tar tillbaka dem", async ({ page }) => {
   await chooseVasastan(page);
   await openLaxpasta(page);
+  // In the basket, which closes the drawer into Handla; open the recipe again for the card.
   await dialog(page).getByRole("button", { name: "Lägg i varukorgen" }).click();
+  await expect(dialog(page)).toBeHidden();
+  await openLaxpasta(page);
   await transitionsDone(page);
 
   await detour(page).getByRole("button", { name: "Handla där också" }).click();

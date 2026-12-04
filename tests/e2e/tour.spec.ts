@@ -324,6 +324,8 @@ test("bubblan ligger ovanför receptlådan, inom skärmen, och Escape där stän
 });
 
 test("Handlas steg visas första gången Handla öppnas, också när turen hoppades över", async ({ page }) => {
+  // A whole week from the basket to Klart, every step a real tap: in WebKit it takes about 30s.
+  test.slow();
   await page.goto("./");
   await bubble(page).getByRole("button", { name: "Hoppa över guiden" }).click();
   await chooseStore(page);

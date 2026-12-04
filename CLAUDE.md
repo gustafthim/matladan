@@ -276,6 +276,10 @@ Every tap answers at once, subtly, so the visitor sees it took and feels in cont
   the chains' campaign data has been seen wrong in the store.
   And the klart view's feedback card (Views), "Hur gick handlingen?", since the owner wants to hear how the
   shopping went: one question, no further explanation.
+  And the filter menu's item limit, a slider with a visible "Varor att köpa" and its value ("Högst 12", "Ingen
+  gräns" at the top, 50, which is the default), since the owner wants to read the limit while setting it
+  (`itemLimitFilter` in `src/lib/recipes/filter.ts`). It counts the items to buy at full price (not on offer,
+  staples aside), and clears as the other filters do ("Rensa", or its "Högst 12 varor att köpa" chip).
 - Screen-reader status messages go in a visually hidden `role="status"` element, not on screen.
 
 ### The guided tour

@@ -87,7 +87,7 @@
 
 /* The whole card sinks, not its title. */
 .cardTitle {
-  --press-to: 1;
+  --press-to: none;
 }
 
 .card:has(.cardTitle:active) {
@@ -151,5 +151,10 @@
   .card:has(.cardTitle:active) {
     scale: none;
     filter: brightness(0.94);
+  }
+
+  /* The card darkens, not its title: a filter on the title, like a transform, would shrink the overlay to it. */
+  .cardTitle:active {
+    filter: none;
   }
 }

@@ -435,6 +435,31 @@ test("lådan växer ur kortet man trycker på och krymper tillbaka in i det", as
   await expect(wokLink(page)).toBeFocused();
 });
 
+/**
+ * A tap on the card's drawing, away from its title: a finger on a phone, the mouse elsewhere. The press must not
+ * shrink the title link's overlay, which covers the card, to the title mid-tap, or the tap misses the link.
+ */
+async function pressCardDrawing(page: Page) {
+  const card = (await ideas(page).first().boundingBox())!;
+  const x = card.x + card.width / 2;
+  const y = card.y + card.height * 0.3;
+  if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+}
+
+test("ett tryck var som helst på kortet öppnar receptet, inte bara på titeln", async ({ page }) => {
+  await serve(page, { recipes: [wok, soup] });
+  await chooseStore(page);
+  // The view is in only once its cards are: until then the store's view transition may not have begun.
+  await expect(ideas(page)).toHaveCount(2);
+  await transitionsDone(page);
+
+  await pressCardDrawing(page);
+
+  await expect(drawer(page)).toBeVisible();
+  await expect(page).toHaveURL(/\?recept=r1$/);
+});
+
 test.describe("med minskad rörelse", () => {
   test.use({ reducedMotion: "reduce" });
 
@@ -446,6 +471,15 @@ test.describe("med minskad rörelse", () => {
     await expect(drawer(page)).not.toHaveAttribute("data-grow", "");
   });
 
+  test("ett tryck på kortets teckning öppnar receptet också här", async ({ page }) => {
+    await serve(page, { recipes: [wok, soup] });
+    await chooseStore(page);
+    await expect(ideas(page)).toHaveCount(2);
+
+    await pressCardDrawing(page);
+
+    await expect(drawer(page)).toBeVisible();
+  });
 });
 
 test("ett recept har en egen adress som tål omladdning, Bakåt och Framåt", async ({ page }) => {

@@ -240,7 +240,8 @@ Every tap answers at once, subtly, so the visitor sees it took and feels in cont
 - **The press is CSS, in one place** (`globals.css`, "A press answers at once"):
   - Every `button`, `summary`, classed link, `[role="button"]` and `select` sinks to `--press-to` while held.
     That is `--press` (0.96) by default; a module sets `--press-small` (0.92) for an icon button,
-    `--press-large` (0.98) for a card or a row, or 1 for none.
+    `--press-large` (0.98) for a card or a row, or `none` for none (not 1: `scale: 1` is a transform, and
+    a card link's overlay shrinks to the link mid-tap, so the tap misses).
   - It takes `--press-time` on `--ease-calm` both ways.
   - A module sets `--press-to`, never `scale` on `:active`, so reduced motion stays in that one rule. Under
     reduced motion nothing moves; the control darkens a touch (`brightness(0.94)`).

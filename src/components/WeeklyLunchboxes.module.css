@@ -290,7 +290,7 @@
 
 /* The whole card sinks under the finger (above), not its title on its own (globals.css, the shared press). */
 .cardTitle {
-  --press-to: 1;
+  --press-to: none;
   font-size: 1rem;
   line-height: 1.25;
   font-weight: 700;
@@ -471,6 +471,11 @@
 
   .card:has(.cardTitle:active) {
     filter: brightness(0.94);
+  }
+
+  /* The card darkens, not its title: a filter on the title, like a transform, would shrink the overlay to it. */
+  .cardTitle:active {
+    filter: none;
   }
 }
 

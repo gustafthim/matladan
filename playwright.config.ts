@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { TOUR_DONE } from "./tests/e2e/helpers";
 
 const port = Number(process.env.E2E_PORT ?? 4173);
 const baseURL = `http://localhost:${port}/matladan/`;
@@ -14,6 +15,8 @@ export default defineConfig({
     baseURL,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    // Every test starts with the guided tour seen, so its bubbles never get in the way; tour.spec.ts clears it.
+    storageState: { cookies: [], origins: [{ origin: `http://localhost:${port}`, localStorage: TOUR_DONE }] },
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },

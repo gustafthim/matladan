@@ -1,0 +1,135 @@
+/* Apple's tab bar: a strip of cream glass along the bottom that the views scroll under, with light along its
+   top edge instead of a line, and the home indicator's room below it. Its height is
+   `--tab-bar-height` (globals.css), which the views leave free at the bottom (shell.module.css). */
+.bar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 5;
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  /* Thick glass: the labels stay legible over a card's text where a browser draws no blur. */
+  background: var(--glass-thick);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow:
+    inset 0 1px 0 var(--sheen),
+    0 -12px 32px color-mix(in srgb, var(--ink) 35%, transparent);
+}
+
+.tabs {
+  list-style: none;
+  width: min(560px, 100%);
+  height: var(--tab-bar-height);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.tab {
+  height: 100%;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--ink-soft);
+  text-decoration: none;
+  border-radius: var(--radius);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tab[aria-current="page"] {
+  color: var(--ink);
+}
+
+.tab[aria-current="page"] .label {
+  font-weight: 600;
+}
+
+/* Inside the tab: the bar sits at the screen's edge, where a ring outside it is cut off. */
+.tab:focus-visible {
+  outline: 3px solid var(--tomato);
+  outline-offset: -3px;
+}
+
+/* The icon sits on a capsule, tomato for the current view. It gives under the finger at once. */
+.iconWrap {
+  position: relative;
+  width: 56px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  transition:
+    scale 120ms ease-out,
+    background-color 200ms ease-out;
+}
+
+.tab[aria-current="page"] .iconWrap {
+  background: var(--tomato);
+}
+
+.tab:active .iconWrap {
+  scale: 0.92;
+}
+
+@media (hover: hover) {
+  .tab:not([aria-current="page"]):hover .iconWrap {
+    background: color-mix(in srgb, var(--oat) 30%, transparent);
+  }
+}
+
+.icon {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.label {
+  font-size: 0.9rem;
+  line-height: 1.1;
+  font-weight: 500;
+  /* Small text over glass: a little more space between letters keeps it legible. */
+  letter-spacing: 0.005em;
+}
+
+.badge {
+  position: absolute;
+  top: -5px;
+  right: 2px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--ink);
+  background: var(--tomato);
+  border: 2px solid var(--cream);
+  border-radius: 999px;
+}
+
+.tab[aria-current="page"] .badge {
+  background: var(--cream);
+  border-color: var(--tomato);
+}
+
+@media (prefers-contrast: more) {
+  .bar {
+    border-top: 1px solid var(--ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iconWrap {
+    transition: none;
+  }
+}

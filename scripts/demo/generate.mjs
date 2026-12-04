@@ -114,6 +114,8 @@ function buildPrices(store, seed) {
           price,
           offer_price: offerPrice,
           offer_label: twoFor ? `2 för ${(offerPrice * 2).toFixed(2).replace(".", ",")}` : "Veckans pris",
+          // As Primat's multi-buy fields: the price of one when buying two. One alone costs the usual price.
+          ...(twoFor && { multi_count: 2, multi_price: offerPrice }),
           // Days left of the offer, counted from the day the app loads the file, so the data never goes stale.
           offer_days_left: 1 + Math.floor(next() * 9),
         },

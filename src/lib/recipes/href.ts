@@ -1,4 +1,4 @@
-/** The query parameter of Veckans matlådor that opens a recipe in the drawer. */
+/** The query parameter of a view with a recipe drawer (Veckans matlådor, Laga) that opens a recipe in it. */
 export const RECIPE_PARAM = "recept";
 
 /**
@@ -7,4 +7,9 @@ export const RECIPE_PARAM = "recept";
  */
 export function recipeHref(id: string): string {
   return `/matlador/?${new URLSearchParams({ [RECIPE_PARAM]: id })}`;
+}
+
+/** A basket recipe open to cook from, in the drawer of the Laga view. */
+export function cookHref(id: string): string {
+  return `/matlador/laga/?${new URLSearchParams({ [RECIPE_PARAM]: id })}`;
 }

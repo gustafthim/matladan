@@ -1,0 +1,78 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+/** The hex tokens in globals.css, read from the file, so the test checks the colours the app ships. */
+const css = readFileSync(join(import.meta.dirname, "globals.css"), "utf8");
+const tokens = Object.fromEntries(
+  [...css.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})\b/gi)].map(([, name, hex]) => [name, hex]),
+);
+
+type Rgb = [number, number, number];
+
+function rgb(token: string): Rgb {
+  const hex = tokens[token];
+  if (!hex) throw new Error(`No colour token --${token} in globals.css`);
+  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
+}
+
+/** `color-mix(in srgb, a share%, b)`: a surface of one colour over another, as glass over the wood. */
+function mix(a: Rgb, share: number, b: Rgb): Rgb {
+  return a.map((channel, i) => channel * share + b[i] * (1 - share)) as Rgb;
+}
+
+function luminance(colour: Rgb): number {
+  const [r, g, b] = colour.map((channel) => {
+    const c = channel / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: Rgb, b: Rgb): number {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+const TEXT = 4.5;
+/** Large text (24px, or 19px bold) and the edges of controls such as focus rings. */
+const LARGE = 3;
+
+const cream = rgb("cream");
+const ink = rgb("ink");
+const inkMuted = rgb("ink-muted");
+const tomato = rgb("tomato");
+const oat = rgb("oat");
+const wood = rgb("wood");
+/** The tinted cream of emoji tiles and empty calendar cells (`--cream-shade`). */
+const creamShade = mix(oat, 0.22, cream);
+/** The glass where a browser draws no blur, over the darkest of the table: the worst case for its text. */
+const glass = mix(cream, 0.8, wood);
+/** `--ink-soft`, ink at 72% over that glass. */
+const inkSoft = mix(ink, 0.72, glass);
+const thickGlass = mix(cream, 0.94, wood);
+
+describe("the palette's pairs pass WCAG AA", () => {
+  it.each([
+    ["ink on cream", ink, cream, TEXT],
+    ["muted ink on cream", inkMuted, cream, TEXT],
+    ["muted ink on the tinted cream", inkMuted, creamShade, TEXT],
+    ["ink on the tinted cream (the shopping list's buttons)", ink, creamShade, TEXT],
+    ["ink on tomato (buttons, tags, the current tab)", ink, tomato, TEXT],
+    ["ink on thin glass without blur", ink, glass, TEXT],
+    ["soft ink (placeholders) on thin glass without blur", inkSoft, glass, TEXT],
+    ["muted ink on thick glass without blur", inkMuted, thickGlass, TEXT],
+    ["cream on the wood", cream, wood, TEXT],
+    ["oat on the wood (muted text on the table)", oat, wood, TEXT],
+    ["a tomato focus ring on cream", tomato, cream, LARGE],
+    ["a tomato focus ring on the wood", tomato, wood, LARGE],
+    ["muted ink lines (button rims) on cream", inkMuted, cream, LARGE],
+    ["muted ink lines (button rims) on the tinted cream", inkMuted, creamShade, LARGE],
+  ])("%s", (_name, text, background, minimum) => {
+    expect(contrast(text as Rgb, background as Rgb)).toBeGreaterThanOrEqual(minimum as number);
+  });
+
+  it("never puts cream text on tomato: it doesn't reach 4.5:1", () => {
+    expect(contrast(cream, tomato)).toBeLessThan(TEXT);
+  });
+});

@@ -3,7 +3,7 @@ import type { OfferRow } from "@/lib/offers/types";
 import type { IngredientLine, LineProduct } from "@/lib/recipes/client";
 import { recipe } from "@/lib/recipes/fixtures";
 import { EMPTY_PLAN, setPortions } from "./plan";
-import { arrangeList, shoppingList, weekTotals, type ShoppingGroup, type ShoppingRow } from "./shopping";
+import { arrangeList, purchase, shoppingList, weekTotals, type ShoppingGroup, type ShoppingRow } from "./shopping";
 
 const product = (overrides: Partial<LineProduct>): LineProduct => ({
   id: "kycklingfile",
@@ -87,6 +87,10 @@ describe("shoppingList in demo mode", () => {
     expect(weekTotals(groups)).toEqual({ cost: 193, usual: 253, saved: 60, exact: true });
   });
 
+  it("leaves what is at home out of the totals, and they stay exact", () => {
+    expect(weekTotals(groups, ["product:gul-lok"])).toEqual({ cost: 178, usual: 238, saved: 60, exact: true });
+  });
+
   it("leaves out recipes that are no longer in the week", () => {
     expect(shoppingList(setPortions(EMPTY_PLAN, "borta", 4), [stew], new Map())).toEqual([]);
   });
@@ -147,6 +151,116 @@ describe("shoppingList with real data", () => {
   });
 });
 
+describe("multi-buys", () => {
+  const cream = (overrides: Partial<OfferRow> = {}): OfferRow => ({
+    chain: "willys",
+    store_id: "1",
+    product_id: "cf",
+    name: "Crème fraiche 34% 2 dl",
+    brand: "Arla",
+    category: "Mejeri, ost & ägg > Grädde",
+    price: 16.9,
+    // Whether this is one item's price or the bundle's, nothing says: the label does.
+    offer_price: 12.5,
+    offer_label: "2 för 25",
+    offer_valid_until: null,
+    ...overrides,
+  });
+  const sauce = recipe({ id: "sas", title: "Pasta", servings: "4 portioner", ingredients: [line("1 dl crème fraiche", { onSale: ["crème fraiche"] })] });
+  const listFor = (portions: number, offer = cream()) =>
+    shoppingList(setPortions(EMPTY_PLAN, "sas", portions), [sauce], new Map([["crème fraiche", [offer]]]));
+
+  it("counts one item of a 2-for at the usual price, so it saves nothing", () => {
+    const groups = listFor(4);
+
+    expect(groups[0].rows[0]).toMatchObject({
+      packs: 1,
+      price: 16.9,
+      cost: 16.9,
+      usualCost: 16.9,
+      offer: { label: "2 för 25 kr", count: 2, total: 25, deal: "usual", need: 1 },
+    });
+    expect(weekTotals(groups)).toMatchObject({ cost: 16.9, saved: 0 });
+  });
+
+  it("counts the multi-buy when the week reaches it", () => {
+    const groups = listFor(12);
+
+    expect(groups[0].rows[0]).toMatchObject({ packs: 2, cost: 25, offer: { deal: "deal", need: 2 } });
+    expect(weekTotals(groups).saved).toBeCloseTo(8.8);
+  });
+
+  it("buys the whole bundle when it costs less than the items needed, and counts the spare as left over", () => {
+    // Two at 6 kr are 12 kr; three are 10 kr.
+    const lime = cream({ name: "Lime 1 st", price: 6, offer_price: null, offer_label: "3 för 10" });
+    const salsa = recipe({ id: "salsa", servings: "4 portioner", ingredients: [line("1 lime", { onSale: ["lime"] })] });
+    const row = shoppingList(setPortions(EMPTY_PLAN, "salsa", 8), [salsa], new Map([["lime", [lime]]]))[0].rows[0];
+
+    expect(row).toMatchObject({ packs: 3, cost: 10, usualCost: 12, leftover: "1 st", offer: { deal: "bundle", need: 2 } });
+  });
+
+  it("does the same in demo mode, where the product carries the multi-buy", () => {
+    const pasta = recipe({
+      id: "sas",
+      servings: "4 portioner",
+      ingredients: [
+        line("1 dl crème fraiche", {
+          product: product({
+            id: "cf",
+            name: "Crème fraiche",
+            category: "Mejeri, ost & ägg",
+            pack: { amount: 200, unit: "ml" },
+            amount: 100,
+            price: 16.9,
+            offerPrice: 12.5,
+            multiBuy: { count: 2, total: 25, label: "2 för 25 kr" },
+          }),
+        }),
+      ],
+    });
+    const one = shoppingList(setPortions(EMPTY_PLAN, "sas", 4), [pasta], new Map())[0].rows[0];
+    const two = shoppingList(setPortions(EMPTY_PLAN, "sas", 12), [pasta], new Map())[0].rows[0];
+
+    expect(one).toMatchObject({ packs: 1, cost: 16.9, offer: { deal: "usual" } });
+    expect(two).toMatchObject({ packs: 2, cost: 25, usualCost: 33.8, offer: { deal: "deal" } });
+  });
+});
+
+describe("purchase", () => {
+  const threeFor10 = { count: 3, total: 10, label: "3 för 10 kr" };
+
+  it("buys plain packs at the pack price, and the usual price without the offer", () => {
+    expect(purchase(2, 89, 119, null)).toEqual({ packs: 2, cost: 178, usualCost: 238, deal: null });
+    expect(purchase(null, 15, 25, null)).toEqual({ packs: null, cost: 15, usualCost: 25, deal: null });
+    expect(purchase(2, null, null, null)).toEqual({ packs: 2, cost: null, usualCost: null, deal: null });
+  });
+
+  it("pays the usual price below the bundle, unless the bundle costs less", () => {
+    expect(purchase(1, 5, 5, threeFor10)).toEqual({ packs: 1, cost: 5, usualCost: 5, deal: "usual" });
+    expect(purchase(2, 4, 4, threeFor10)).toEqual({ packs: 2, cost: 8, usualCost: 8, deal: "usual" });
+    expect(purchase(2, 6, 6, threeFor10)).toEqual({ packs: 3, cost: 10, usualCost: 12, deal: "bundle" });
+  });
+
+  it("buys whole bundles at the offer and the rest at the usual price", () => {
+    expect(purchase(3, 5, 5, threeFor10)).toEqual({ packs: 3, cost: 10, usualCost: 15, deal: "deal" });
+    expect(purchase(4, 5, 5, threeFor10)).toEqual({ packs: 4, cost: 15, usualCost: 20, deal: "deal" });
+    expect(purchase(5, 5, 5, threeFor10)).toEqual({ packs: 5, cost: 20, usualCost: 25, deal: "deal" });
+  });
+
+  it("counts one pack when the count is unknown", () => {
+    expect(purchase(null, 5, 5, threeFor10)).toEqual({ packs: null, cost: 5, usualCost: 5, deal: "usual" });
+  });
+
+  it("buys the bundle when it is the only price known, and counts no saving", () => {
+    expect(purchase(1, null, null, threeFor10)).toEqual({ packs: 3, cost: 10, usualCost: 10, deal: "unpriced" });
+    expect(purchase(3, null, null, threeFor10)).toEqual({ packs: 3, cost: 10, usualCost: 10, deal: "deal" });
+  });
+
+  it("ignores a bundle that costs as much as its items one by one", () => {
+    expect(purchase(2, 5, 5, { count: 2, total: 10, label: "2 för 10 kr" })).toMatchObject({ cost: 10, deal: "usual" });
+  });
+});
+
 describe("arrangeList", () => {
   const row = (key: string, category: string): ShoppingRow => ({
     key,
@@ -159,6 +273,9 @@ describe("arrangeList", () => {
     leftover: null,
     price: null,
     usualPrice: null,
+    offer: null,
+    cost: null,
+    usualCost: null,
     until: null,
     usedIn: [],
   });
@@ -167,37 +284,51 @@ describe("arrangeList", () => {
     { category: "Frukt & grönt", rows: [row("lok", "Frukt & grönt")] },
   ];
   const keys = (rows: readonly ShoppingRow[]) => rows.map((each) => each.key);
+  const ticks = (checked: string[], home: string[] = []) => ({ checked, home });
 
-  it("moves bought rows out of their category into Handlat, in the list's order, and counts them", () => {
-    const list = arrangeList(groups, ["lok", "notfars"]);
+  it("moves rows in the cart out of their category into I korgen, in the list's order, and counts them", () => {
+    const list = arrangeList(groups, ticks(["lok", "notfars"]));
 
     expect(list.open).toEqual([{ category: "Kött", rows: [groups[0].rows[1]] }]);
     expect(keys(list.bought)).toEqual(["notfars", "lok"]);
+    expect(list.home).toEqual([]);
     expect(list).toMatchObject({ done: 2, total: 3 });
   });
 
-  it("keeps a bought row in its category while it slides away, but counts it at once", () => {
-    const list = arrangeList(groups, ["notfars"], new Map([["notfars", "list"]]));
+  it("moves rows at home into Hemma, and counts them as done", () => {
+    const list = arrangeList(groups, ticks(["notfars"], ["lok"]));
+
+    expect(keys(list.bought)).toEqual(["notfars"]);
+    expect(keys(list.home)).toEqual(["lok"]);
+    expect(list.open.map((group) => group.category)).toEqual(["Kött"]);
+    expect(list.done).toBe(2);
+  });
+
+  it("keeps a row in its category while it slides away, but counts it at once", () => {
+    const list = arrangeList(groups, ticks(["notfars"]), new Map([["notfars", "list"]]));
 
     expect(keys(list.open[0].rows)).toEqual(["notfars", "kyckling"]);
     expect(list.bought).toEqual([]);
     expect(list.done).toBe(1);
   });
 
-  it("keeps a restored row in Handlat while it slides away, then back in its category", () => {
-    const leaving = arrangeList(groups, [], new Map([["lok", "bought"]]));
-    expect(keys(leaving.bought)).toEqual(["lok"]);
-    expect(leaving.open.map((group) => group.category)).toEqual(["Kött"]);
+  it("keeps a restored row in its section while it slides away, then back in its category", () => {
+    const fromCart = arrangeList(groups, ticks([]), new Map([["lok", "bought"]]));
+    expect(keys(fromCart.bought)).toEqual(["lok"]);
+    expect(fromCart.open.map((group) => group.category)).toEqual(["Kött"]);
 
-    expect(arrangeList(groups, []).open).toEqual(groups);
+    const fromHome = arrangeList(groups, ticks([]), new Map([["lok", "home"]]));
+    expect(keys(fromHome.home)).toEqual(["lok"]);
+
+    expect(arrangeList(groups, ticks([])).open).toEqual(groups);
   });
 
   it("ignores ticks of rows no longer in the week", () => {
-    expect(arrangeList(groups, ["gone"])).toMatchObject({ done: 0, total: 3, bought: [] });
+    expect(arrangeList(groups, ticks(["gone"], ["away"]))).toMatchObject({ done: 0, total: 3, bought: [], home: [] });
   });
 
-  it("has nothing open once everything is bought", () => {
-    const list = arrangeList(groups, ["notfars", "kyckling", "lok"]);
+  it("has nothing open once everything is in the cart or at home", () => {
+    const list = arrangeList(groups, ticks(["notfars", "kyckling"], ["lok"]));
 
     expect(list.open).toEqual([]);
     expect(list.done).toBe(list.total);

@@ -4,23 +4,14 @@
   gap: 14px;
 }
 
-.back {
-  justify-self: start;
-  font-size: 1.05rem;
-  text-decoration: none;
-}
-
-.back:hover,
-.back:focus-visible {
-  text-decoration: underline;
-  outline: none;
-}
-
+/* Cream on the table, like every view's title. */
 .title {
-  font-size: clamp(2.4rem, 6vw, 4.5rem);
+  font-size: clamp(2.6rem, 6.5vw, 4.75rem);
   line-height: 0.95;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: var(--tracking-display);
+  color: var(--cream);
+  text-shadow: var(--text-on-wood-shadow);
 }
 
 .status {
@@ -35,12 +26,13 @@
 }
 
 .strong {
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .card {
-  padding: 18px 20px;
-  background: var(--white);
+  padding: 20px 22px;
+  color: var(--ink);
+  background: var(--cream);
   border-radius: var(--radius);
   box-shadow: var(--shadow-card);
   display: grid;
@@ -56,31 +48,40 @@
 
 .heading {
   font-size: 1.5rem;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: var(--tracking-title);
 }
 
-/* The week's cost: large figures, the yellow card the eye lands on first. */
+/* The week's cost: heavy cream figures straight on the table, each under a small oat label, the first thing
+   the eye lands on. */
 .summary {
-  padding: 18px 20px;
+  padding: 6px 2px 10px;
   display: flex;
   flex-wrap: wrap;
-  gap: 14px 32px;
-  background: var(--yellow);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-card);
+  gap: 16px 40px;
 }
 
 .figure {
   display: grid;
-  gap: 2px;
+  gap: 4px;
+}
+
+.figure dt {
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+  color: var(--oat);
 }
 
 .big {
-  font-size: 2rem;
-  font-weight: 600;
+  font-size: clamp(2.2rem, 5vw, 3rem);
+  line-height: 1;
+  font-weight: 700;
   letter-spacing: var(--tracking-title);
   font-variant-numeric: tabular-nums;
+  color: var(--cream);
+  text-shadow: var(--text-on-wood-shadow);
 }
 
 /*
@@ -114,20 +115,20 @@
 }
 
 .days::-webkit-scrollbar-thumb {
-  background: var(--sky);
+  background: var(--oat);
   background-clip: padding-box;
   border: 4px solid transparent;
   border-radius: 999px;
 }
 
 .days::-webkit-scrollbar-thumb:hover {
-  background-color: var(--yellow);
+  background-color: var(--tomato);
 }
 
 @supports (-moz-appearance: none) {
   .days {
     scrollbar-width: thin;
-    scrollbar-color: var(--sky) transparent;
+    scrollbar-color: var(--oat) transparent;
   }
 }
 
@@ -158,8 +159,10 @@
 }
 
 .dayName {
-  font-size: 0.85rem;
-  font-weight: 500;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
   color: var(--ink-muted);
 }
 
@@ -180,20 +183,22 @@
 }
 
 .day[data-today] .date {
-  background: var(--yellow);
+  background: var(--tomato);
 }
 
 .slot {
   position: relative;
   min-height: 112px;
   display: block;
-  background: color-mix(in srgb, var(--sky) 14%, var(--white));
+  background: var(--cream-shade);
   border-radius: var(--radius);
   transition: scale 120ms ease-out;
 }
 
+/* A planned meal glows faintly tomato, like a plate set on the table. */
 .slot[data-filled] {
-  background: color-mix(in srgb, var(--yellow) 32%, var(--white));
+  background: color-mix(in srgb, var(--tomato) 16%, var(--cream));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tomato) 30%, transparent);
 }
 
 .slot:active {
@@ -202,7 +207,7 @@
 
 /* Inside the cell: the scrolling row would cut off a ring outside it. */
 .slot:has(.picker:focus-visible) {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--tomato);
   outline-offset: -3px;
 }
 
@@ -216,7 +221,9 @@
 
 .meal {
   font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
   color: var(--ink-muted);
 }
 
@@ -244,7 +251,6 @@
   font-size: 1.5rem;
   line-height: 1;
   color: var(--ink-muted);
-  opacity: 0.6;
 }
 
 /* The native select over the whole cell: invisible, but it takes the tap and opens the phone's picker. */
@@ -278,7 +284,7 @@
 }
 
 .item + .item {
-  border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  border-top: 1px solid var(--line);
 }
 
 .thumb {
@@ -287,13 +293,13 @@
   display: grid;
   place-items: center;
   font-size: 1.5rem;
-  background: color-mix(in srgb, var(--yellow) 22%, var(--white));
+  background: var(--cream-shade);
   border-radius: var(--radius);
 }
 
 .itemTitle {
-  font-size: 1.1rem;
-  font-weight: 500;
+  font-size: 1.125rem;
+  font-weight: 600;
   text-decoration: none;
 }
 
@@ -326,7 +332,11 @@
 .remove:focus-visible {
   color: var(--ink);
   text-decoration: underline;
-  outline: none;
+}
+
+.remove:focus-visible {
+  outline: 3px solid var(--tomato);
+  outline-offset: -3px;
 }
 
 .disclosure > summary {
@@ -342,7 +352,7 @@
 }
 
 .disclosure > summary:focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--tomato);
   outline-offset: 4px;
   border-radius: var(--radius);
 }
@@ -366,7 +376,7 @@
   gap: 8px;
 }
 
-/* A leftover with what it makes: the sentence, and a small yellow tap that adds the lunchboxes. */
+/* A leftover with what it makes: the sentence, and a small tomato tap that adds the lunchboxes. */
 .leftover {
   display: flex;
   flex-wrap: wrap;
@@ -381,7 +391,7 @@
   font-weight: 500;
   letter-spacing: inherit;
   color: var(--ink);
-  background: var(--yellow);
+  background: var(--tomato);
   border: none;
   border-radius: var(--radius);
   cursor: pointer;
@@ -394,7 +404,7 @@
 }
 
 .addMore:focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--tomato);
   outline-offset: 2px;
 }
 
@@ -413,29 +423,31 @@
   place-items: center;
   font: inherit;
   font-size: 1.1rem;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: inherit;
   color: var(--ink);
   text-decoration: none;
-  border: none;
+  border: 1px solid transparent;
   border-radius: var(--radius);
   cursor: pointer;
   touch-action: manipulation;
 }
 
 .primary {
-  background: var(--yellow);
+  background: var(--tomato);
   box-shadow: var(--shadow-row);
 }
 
+/* Quiet beside the tomato one: the table's tint of cream, on a card and on the wood alike. */
 .secondary {
   justify-self: start;
-  background: var(--white);
+  background: var(--cream-shade);
+  border-color: var(--line);
 }
 
 .primary:focus-visible,
 .secondary:focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--tomato);
   outline-offset: 2px;
 }
 

@@ -1,4 +1,5 @@
 import { API_URL } from "@/lib/api";
+import type { MultiBuy } from "@/lib/offers/multibuy";
 
 /** One line of a recipe's ingredient list. */
 export interface IngredientLine {
@@ -26,6 +27,8 @@ export interface LineProduct {
   offerPrice: number | null;
   /** The offer's last day, as `OfferRow.offer_valid_until`. */
   offerUntil: string | null;
+  /** The offer is a multi-buy ("2 för 25 kr"): `offerPrice` then holds only when buying the bundle. */
+  multiBuy?: MultiBuy | null;
   /** A kitchen staple (salt, oil, flour): counted in the price, but not bought each week. */
   staple: boolean;
 }

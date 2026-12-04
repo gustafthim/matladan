@@ -1,19 +1,79 @@
-/* Palette: yellow, sky blue and white (see CLAUDE.md, Design). Ink is for text only.
-   Layout and type follow itsasidejob.com: a medium-weight grotesk with tight negative tracking. */
+/* The palette: cream, espresso ink, tomato and oat on a wooden table (see CLAUDE.md, Design). Every colour in a
+   component is one of these tokens or a mix of them; palette.test.ts checks the pairs against WCAG AA. */
 :root {
-  --white: #ffffff;
-  --yellow: #ffd83d;
-  --sky: #87ceeb;
-  --ink: #11110f;
-  --ink-muted: rgb(17 17 15 / 0.62);
+  --cream: #fff1de;
+  --ink: #1a120b;
+  --tomato: #d9531e;
+  --oat: #b9a68c;
+  /* The table under the photo, while it loads or where it has none: the photo's dark wood. */
+  --wood: #2b1a10;
+  /* Muted text on cream: oat darkened until it reads at 4.5:1. Oat itself is for lines and text on the wood. */
+  --ink-muted: #6b5743;
+  /* Secondary text on thin glass, such as a placeholder: ink that lets the glass through, so it stays at 4.5:1
+     over any of the table. */
+  --ink-soft: color-mix(in srgb, var(--ink) 72%, transparent);
+  /* Hairlines on cream: between rows, around chips. */
+  --line: color-mix(in srgb, var(--oat) 50%, transparent);
+  /* A soft tint of the table on cream: emoji tiles, empty calendar cells, hover. */
+  --cream-shade: color-mix(in srgb, var(--oat) 22%, var(--cream));
+  /* The tour's light tint over everything but the element it points at: dimmed, never blacked out. */
+  --tint: color-mix(in srgb, var(--ink) 32%, transparent);
+  /* Light catching the edge of glass. The only white, and never a surface. */
+  --sheen: rgb(255 255 255 / 0.72);
+
+  /* Glass: frosted cream over the table. Thin for controls, thick for panels full of text, so that text stays
+     legible where a browser draws no blur. Under reduced transparency or more contrast it is solid cream. */
+  --glass: color-mix(in srgb, var(--cream) 80%, transparent);
+  --glass-thick: color-mix(in srgb, var(--cream) 94%, transparent);
+  --glass-filter: blur(24px) saturate(180%);
+  --glass-border: color-mix(in srgb, var(--cream) 55%, transparent);
+  /* A specular line along the top, a thin light rim, a soft inner shadow at the bottom, and its shadow on the
+     table. */
+  --glass-shadow:
+    inset 0 1px 0 var(--sheen),
+    inset 0 0 0 1px color-mix(in srgb, var(--cream) 30%, transparent),
+    inset 0 -14px 28px -18px color-mix(in srgb, var(--ink) 30%, transparent),
+    0 30px 60px -20px color-mix(in srgb, var(--ink) 65%, transparent),
+    0 6px 18px color-mix(in srgb, var(--ink) 25%, transparent);
+
   --radius: 3.6px;
-  --shadow-card: 0 18px 40px rgb(17 17 15 / 0.14), 0 2px 6px rgb(17 17 15 / 0.06);
+  /* Cards lie on dark wood, so their shadows are deeper than on a light page. */
+  --shadow-card:
+    0 24px 48px -18px color-mix(in srgb, var(--ink) 75%, transparent),
+    0 3px 10px color-mix(in srgb, var(--ink) 30%, transparent);
   /* Lighter, for rows and controls that come many to a screen. */
-  --shadow-row: 0 6px 16px rgb(17 17 15 / 0.08), 0 1px 3px rgb(17 17 15 / 0.06);
-  /* Tracking by size, as in Apple's type: tight on display text, near zero on text you read. */
-  --tracking-display: -0.045em;
-  --tracking-title: -0.025em;
-  --tracking: -0.01em;
+  --shadow-row:
+    0 10px 24px -12px color-mix(in srgb, var(--ink) 60%, transparent),
+    0 1px 3px color-mix(in srgb, var(--ink) 25%, transparent);
+  /* Cream type on the photo: a soft dark halo keeps its edge where a plate shows through. */
+  --text-on-wood-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 45%, transparent),
+    0 4px 28px color-mix(in srgb, var(--ink) 55%, transparent);
+
+  /* Tracking by size, as in Apple's type: tight on display text, wide on small uppercase labels, near zero on
+     text you read. */
+  --tracking-display: -0.05em;
+  --tracking-title: -0.02em;
+  --tracking: -0.005em;
+  --tracking-label: 0.12em;
+  /* Calm motion: a long, soft ease-out, for things that arrive and settle. */
+  --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
+  /* The tab bar's row of tabs (TabBar.module.css), without the home indicator's room under it. */
+  --tab-bar-height: 64px;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root {
+    --glass: var(--cream);
+    --glass-thick: var(--cream);
+    --glass-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --glass-border: var(--ink);
+    --line: var(--ink-muted);
+  }
 }
 
 * {
@@ -27,14 +87,15 @@ body {
   min-height: 100%;
 }
 
-/* The sky's gradient sits on the canvas, so it also fills the scrollbar gutter. The gutter is always
-   kept, so the page doesn't jump sideways between a view that scrolls and one that doesn't. */
+/* The wood is the canvas, so the scrollbar gutter and any edge the photo doesn't reach are the table too. The
+   gutter is always kept, so the page doesn't jump sideways between a view that scrolls and one that doesn't. */
 html {
-  background: linear-gradient(180deg, var(--sky) 0%, color-mix(in srgb, var(--sky) 35%, var(--white)) 100%) fixed;
+  background: var(--wood);
   scrollbar-gutter: stable;
 }
 
-/* A white pill on the sky; the search results use the sky-blue twin (StorePicker.module.css). */
+/* An oat pill on the wood that turns tomato under the pointer; panels on cream have their own (see
+   StorePicker.module.css). */
 html::-webkit-scrollbar {
   width: 14px;
 }
@@ -44,42 +105,32 @@ html::-webkit-scrollbar-track {
 }
 
 html::-webkit-scrollbar-thumb {
-  background: var(--white);
+  background: var(--oat);
   background-clip: padding-box;
   border: 4px solid transparent;
   border-radius: 999px;
 }
 
 html::-webkit-scrollbar-thumb:hover {
-  background-color: var(--yellow);
+  background-color: var(--tomato);
 }
 
 @supports (-moz-appearance: none) {
   html {
     scrollbar-width: thin;
-    scrollbar-color: var(--white) transparent;
+    scrollbar-color: var(--oat) transparent;
   }
 }
 
+/* Text on the page is cream on the wood; every cream surface sets ink for its own text. */
 body {
   position: relative;
-  color: var(--ink);
+  color: var(--cream);
   font-family: var(--font-grotesk), system-ui, sans-serif;
   font-weight: 400;
   letter-spacing: var(--tracking);
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
-}
-
-/* Film grain over the whole page, as in the reference. */
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 10;
-  opacity: 0.15;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.25 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 a {
@@ -91,48 +142,102 @@ html:has(dialog:modal) {
   overflow: hidden;
 }
 
-/* View transitions (ViewSlide): the old view slides out and fades, the new one follows in from the
-   other side. The sky, header and footer are outside it and stay put, as if flying over the sky. */
-::view-transition-old(.nav-forward),
-::view-transition-old(.nav-back) {
-  animation:
-    180ms ease-in both fade reverse,
-    420ms cubic-bezier(0.4, 0, 0.2, 1) both slide reverse;
-}
-
-::view-transition-new(.nav-forward),
-::view-transition-new(.nav-back) {
-  animation:
-    260ms ease-out 140ms both fade,
-    420ms cubic-bezier(0.4, 0, 0.2, 1) both slide;
+/* View transitions (ViewSlide). The old view is gone before the new one shows, so two views never overlap: it
+   fades out fast, then the new one settles in, slowly and softly. A tab switch (`nav-tab`) is between peers, so
+   the new view only rises a little into place; a step deeper or back out (`nav-forward`, `nav-back`) drifts
+   out to one side and slides in from the other. The table, header and footer are outside it and stay put. */
+::view-transition-old(.nav-tab) {
+  animation: 140ms ease-out both fade-out;
 }
 
 ::view-transition-old(.nav-forward),
-::view-transition-new(.nav-back) {
-  --slide-offset: -80px;
-}
-
-::view-transition-new(.nav-forward),
 ::view-transition-old(.nav-back) {
-  --slide-offset: 80px;
+  animation:
+    140ms ease-out both fade-out,
+    140ms ease-in both slide-out;
 }
 
-@keyframes fade {
+::view-transition-new(.nav-tab),
+::view-transition-new(.nav-forward),
+::view-transition-new(.nav-back) {
+  animation:
+    300ms ease-out 120ms both fade-in,
+    500ms var(--ease-calm) 120ms both slide-in;
+}
+
+::view-transition-new(.nav-tab) {
+  --slide: 0 12px;
+}
+
+::view-transition-old(.nav-forward) {
+  --slide: -24px 0;
+}
+
+::view-transition-new(.nav-forward) {
+  --slide: 40px 0;
+}
+
+::view-transition-old(.nav-back) {
+  --slide: 24px 0;
+}
+
+::view-transition-new(.nav-back) {
+  --slide: -40px 0;
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-in {
   from {
     opacity: 0;
   }
+}
+
+@keyframes slide-out {
   to {
-    opacity: 1;
+    translate: var(--slide);
   }
 }
 
-@keyframes slide {
+@keyframes slide-in {
   from {
-    translate: var(--slide-offset) 0;
+    translate: var(--slide);
   }
-  to {
-    translate: 0 0;
-  }
+}
+
+/* The tab bar is its own layer, above the views, which pass under it as they scroll under it. The name is set
+   here, not in TabBar.module.css: CSS Modules would hash it there, and the rules below would never match. */
+[data-tab-bar] {
+  view-transition-name: tab-bar;
+}
+
+/* Between two views with the bar it stays put above them, and the current tab changes at once instead of
+   cross-fading two copies of the bar. On the way to or from the landing, where it is in one view only, it
+   fades. */
+::view-transition-group(tab-bar) {
+  z-index: 1;
+  animation: none;
+}
+
+::view-transition-old(tab-bar) {
+  display: none;
+}
+
+::view-transition-new(tab-bar) {
+  animation: none;
+}
+
+::view-transition-old(tab-bar):only-child {
+  display: block;
+  animation: 140ms ease-out both fade-out;
+}
+
+::view-transition-new(tab-bar):only-child {
+  animation: 300ms ease-out 120ms both fade-in;
 }
 
 /* Views swap without moving. */

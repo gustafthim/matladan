@@ -30,7 +30,7 @@ import { useStorePlan } from "@/lib/plan/usePlan";
 import type { Pantry } from "@/lib/offers/ingredients";
 import type { Recipe } from "@/lib/recipes/client";
 import { recipeEmoji } from "@/lib/recipes/emoji";
-import { recipeHref } from "@/lib/recipes/href";
+import { cookHref, recipeHref } from "@/lib/recipes/href";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { useWeek } from "@/lib/useWeek";
 import { wholeKronor } from "@/lib/recipes/price";
@@ -51,13 +51,6 @@ function WeekPlan({ store }: { store: SelectedStore }) {
 
   return (
     <section className={styles.view} aria-labelledby="week-title">
-      <Link
-        className={styles.back}
-        href="/matlador/"
-        transitionTypes={["nav-back"]}
-      >
-        ← Veckans matlådor
-      </Link>
       <h1 id="week-title" className={styles.title}>
         Veckan
       </h1>
@@ -114,14 +107,20 @@ interface PlannedWeekProps {
 }
 
 function PlannedWeek({ plan, update, recipes, pantry, groups }: PlannedWeekProps) {
-  const find = (id: string) => recipes.find((recipe) => recipe.id === id);
+  const inWeek = (id: string) => recipes.find((recipe) => recipe.id === id);
+  // A recipe that fell out of the week is still the one the basket saved.
+  const find = (id: string) => inWeek(id) ?? plan.recipes[id];
   return (
     <>
-      <Summary totals={weekTotals(groups)} portions={totalPortions(plan)} />
+      <Summary
+        totals={weekTotals(groups, plan.home)}
+        portions={totalPortions(plan)}
+      />
       <Calendar plan={plan} update={update} find={find} />
-      <Basket plan={plan} update={update} find={find} />
+      <Basket plan={plan} update={update} find={find} inWeek={inWeek} />
       <Shared
         groups={groups}
+        home={plan.home}
         uses={leftoverUses(plan, recipes, pantry)}
         update={update}
       />
@@ -219,7 +218,7 @@ function Calendar({
   const canFill = out < total && SLOTS.some((slot) => !plan.slots[slot]);
 
   return (
-    <section className={styles.card} aria-labelledby="calendar-title">
+    <section className={styles.card} aria-labelledby="calendar-title" data-tour="calendar">
       <div className={styles.cardHead}>
         <h2 id="calendar-title" className={styles.heading}>
           Kalender
@@ -360,10 +359,13 @@ function Basket({
   plan,
   update,
   find,
+  inWeek,
 }: {
   plan: Plan;
   update: Update;
   find: Find;
+  /** The recipe in this week's list, where it opens to shop for; one that fell out opens to cook from. */
+  inWeek: Find;
 }) {
   return (
     <section className={styles.card} aria-labelledby="basket-title">
@@ -382,9 +384,9 @@ function Basket({
               {recipe ? (
                 <Link
                   className={styles.itemTitle}
-                  href={recipeHref(recipeId)}
-                  // Back out to the list, where the recipe opens in its drawer.
-                  transitionTypes={["nav-back"]}
+                  href={inWeek(recipeId) ? recipeHref(recipeId) : cookHref(recipeId)}
+                  // Back out to the list, where the recipe opens in its drawer, or on to Laga.
+                  transitionTypes={[inWeek(recipeId) ? "nav-back" : "nav-forward"]}
                 >
                   {title}
                 </Link>
@@ -398,7 +400,7 @@ function Basket({
                   <PortionStepper
                     value={portions}
                     onChange={(count) =>
-                      update((next) => setPortions(next, recipeId, count))
+                      update((next) => setPortions(next, recipeId, count, recipe))
                     }
                     label={`Antal matlådor av ${title}`}
                   />
@@ -422,18 +424,23 @@ function Basket({
 
 /**
  * Products that serve several of the week's recipes, and what is left of the packs, each with how many more
- * lunchboxes of a basket recipe it makes and a tap that adds the whole ones: folded away.
+ * lunchboxes of a basket recipe it makes and a tap that adds the whole ones: folded away. What is at home
+ * isn't bought, so it has no packs to share or leave over.
  */
 function Shared({
   groups,
+  home,
   uses,
   update,
 }: {
   groups: ShoppingGroup[];
+  home: readonly string[];
   uses: Map<string, LeftoverUse>;
   update: Update;
 }) {
-  const rows = groups.flatMap((group) => group.rows);
+  const rows = groups
+    .flatMap((group) => group.rows)
+    .filter((row) => !home.includes(row.key));
   const shared = rows.filter((row) => row.usedIn.length > 1);
   const left = rows.filter((row) => row.leftover);
   if (shared.length === 0 && left.length === 0) return null;

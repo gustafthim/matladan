@@ -1,0 +1,100 @@
+/* Fixed behind the page, and as tall as the largest viewport, so no edge shows when a phone's toolbars slide
+   away. The wood colour is under it while the photo loads. */
+.table {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100lvh;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--wood);
+}
+
+.blurred,
+.photo,
+.shade,
+.shade::before,
+.shade::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.blurred,
+.photo {
+  display: block;
+  object-fit: cover;
+}
+
+/* Upscaled from a few hundred pixels, which blurs it further; a little larger than the window, so its soft rim
+   stays outside. */
+.blurred {
+  scale: 1.08;
+}
+
+/* The landing's photo, which settles into the blur on the other views and back, slowly. */
+.photo {
+  transition: opacity 900ms var(--ease-calm);
+}
+
+.table[data-view="inner"] .photo {
+  opacity: 0;
+}
+
+/* The landing: a light veil, so the photo stays bright and warm, darker at the top behind the header and at the
+   bottom behind the footer, and darker towards every edge, as if the light fell on the middle of the table. The
+   wordmark and the label carry a soft shade of their own (page.module.css, StorePicker.module.css). */
+.shade::before {
+  content: "";
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ink) 50%, transparent) 0%,
+      color-mix(in srgb, var(--ink) 26%, transparent) 20%,
+      color-mix(in srgb, var(--ink) 20%, transparent) 50%,
+      color-mix(in srgb, var(--ink) 12%, transparent) 70%,
+      color-mix(in srgb, var(--ink) 8%, transparent) 80%,
+      color-mix(in srgb, var(--ink) 52%, transparent) 100%
+    ),
+    radial-gradient(120% 85% at 50% 48%, transparent 45%, color-mix(in srgb, var(--ink) 48%, transparent) 100%);
+  transition: opacity 900ms var(--ease-calm);
+}
+
+.table[data-view="inner"] .shade::before {
+  opacity: 0;
+}
+
+/* The other views: the blurred table under a deep espresso veil, darkest at the top and towards the edges, a
+   warm dark surface for cream type and cards. It takes over from the landing's veil as the photo blurs. */
+.shade::after {
+  content: "";
+  background:
+    linear-gradient(color-mix(in srgb, var(--ink) 50%, transparent), color-mix(in srgb, var(--ink) 50%, transparent)),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ink) 74%, transparent) 0%,
+      color-mix(in srgb, var(--ink) 54%, transparent) 22%,
+      color-mix(in srgb, var(--ink) 54%, transparent) 50%,
+      color-mix(in srgb, var(--ink) 34%, transparent) 64%,
+      color-mix(in srgb, var(--ink) 12%, transparent) 80%,
+      color-mix(in srgb, var(--ink) 48%, transparent) 100%
+    ),
+    radial-gradient(120% 85% at 50% 48%, transparent 40%, color-mix(in srgb, var(--ink) 62%, transparent) 100%);
+  opacity: 0;
+  transition: opacity 900ms var(--ease-calm);
+}
+
+.table[data-view="inner"] .shade::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo,
+  .shade::before,
+  .shade::after {
+    transition: none;
+  }
+}

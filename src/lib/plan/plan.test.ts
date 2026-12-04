@@ -6,14 +6,17 @@ import {
   MAX_PORTIONS,
   parsePlan,
   placed,
+  placeRows,
   remaining,
   removeItem,
   setPortions,
   SLOTS,
   setChecked,
+  setHome,
   totalPortions,
   weekDates,
 } from "./plan";
+import { recipe } from "@/lib/recipes/fixtures";
 
 describe("weekDates", () => {
   const day = (date: Date) => `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
@@ -114,11 +117,58 @@ describe("setChecked", () => {
     expect(setChecked(once, "notfars", true)).toBe(once);
     expect(setChecked(EMPTY_PLAN, "notfars", false)).toBe(EMPTY_PLAN);
   });
+
+  it("takes a row in the cart off Hemma", () => {
+    const plan = setChecked(setHome(EMPTY_PLAN, "lime", true), "lime", true);
+
+    expect(plan).toMatchObject({ checked: ["lime"], home: [] });
+  });
+});
+
+describe("setHome", () => {
+  it("puts a row at home and back on the list", () => {
+    const once = setHome(EMPTY_PLAN, "fetaost", true);
+
+    expect(once).toMatchObject({ checked: [], home: ["fetaost"] });
+    expect(setHome(once, "fetaost", false).home).toEqual([]);
+    expect(setHome(once, "fetaost", true)).toBe(once);
+  });
+
+  it("takes a row at home out of the cart", () => {
+    const plan = setHome(setChecked(EMPTY_PLAN, "fetaost", true), "fetaost", true);
+
+    expect(plan).toMatchObject({ checked: [], home: ["fetaost"] });
+  });
+});
+
+describe("placeRows", () => {
+  const shopped = setHome(setChecked(setChecked(EMPTY_PLAN, "lime", true), "notfars", true), "fetaost", true);
+
+  it("puts every row back on the list, from the cart and from home, and leaves the others", () => {
+    const back = placeRows(shopped, ["lime", "fetaost"], "list");
+    expect(back.checked).toEqual(["notfars"]);
+    expect(back.home).toEqual([]);
+  });
+
+  it("puts them back where they were, as an undo does", () => {
+    const back = placeRows(shopped, ["lime", "notfars"], "list");
+    const undone = placeRows(back, ["lime", "notfars"], "bought");
+    expect(undone.checked).toEqual(["lime", "notfars"]);
+    expect(undone.home).toEqual(["fetaost"]);
+  });
+
+  it("moves rows between the cart and home, and changes nothing for rows already there", () => {
+    const home = placeRows(shopped, ["lime"], "home");
+    expect(home.checked).toEqual(["notfars"]);
+    expect(home.home).toEqual(["fetaost", "lime"]);
+    expect(placeRows(shopped, ["fetaost"], "home")).toBe(shopped);
+    expect(placeRows(shopped, [], "list")).toBe(shopped);
+  });
 });
 
 describe("parsePlan", () => {
   it("reads back what was stored", () => {
-    const plan = setChecked(fillWeek(withSoupAndWok), "notfars", true);
+    const plan = setHome(setChecked(fillWeek(withSoupAndWok), "notfars", true), "lime", true);
 
     expect(parsePlan(JSON.stringify(plan))).toEqual(plan);
   });
@@ -134,8 +184,59 @@ describe("parsePlan", () => {
       items: [{ recipeId: "soppa", portions: 2 }],
       slots: { "mon-lunch": "soppa" },
       checked: ["a"],
+      home: [],
+      recipes: {},
     });
+    expect(parsePlan(JSON.stringify({ checked: ["a"], home: ["a", "b", null] })).home).toEqual(["b"]);
     expect(parsePlan("{")).toEqual(EMPTY_PLAN);
     expect(parsePlan(null)).toEqual(EMPTY_PLAN);
+  });
+
+  it("reads a plan stored before the recipe snapshots with none", () => {
+    const stored = JSON.stringify({ items: [{ recipeId: "soppa", portions: 2 }], slots: {}, checked: [] });
+
+    expect(parsePlan(stored).recipes).toEqual({});
+  });
+
+  it("keeps the snapshots of the basket's recipes, and drops the rest and what isn't a recipe", () => {
+    const stored = JSON.stringify({
+      items: [
+        { recipeId: "soppa", portions: 2 },
+        { recipeId: "wok", portions: 1 },
+      ],
+      slots: {},
+      checked: [],
+      recipes: { soppa: soup, wok: { id: "wok", title: "Wok" }, gone: recipe({ id: "gone" }), other: soup },
+    });
+
+    expect(parsePlan(stored).recipes).toEqual({ soppa: soup });
+  });
+});
+
+const soup = recipe({ id: "soppa", title: "Linssoppa" });
+
+describe("recipe snapshots", () => {
+  it("are saved when the recipe goes into the basket", () => {
+    const plan = setPortions(EMPTY_PLAN, "soppa", 4, soup);
+
+    expect(plan.recipes).toEqual({ soppa: soup });
+    expect(parsePlan(JSON.stringify(plan))).toEqual(plan);
+  });
+
+  it("are kept when the count changes, and refreshed when the recipe comes with it", () => {
+    const plan = setPortions(EMPTY_PLAN, "soppa", 4, soup);
+    const newer = { ...soup, title: "Linssoppa med citron" };
+
+    expect(setPortions(plan, "soppa", 6).recipes).toEqual({ soppa: soup });
+    expect(setPortions(plan, "soppa", 6, newer).recipes).toEqual({ soppa: newer });
+    expect(fillWeek(plan).recipes).toBe(plan.recipes);
+    expect(setChecked(plan, "linser", true).recipes).toBe(plan.recipes);
+  });
+
+  it("go with the recipe out of the basket", () => {
+    const plan = setPortions(setPortions(EMPTY_PLAN, "soppa", 4, soup), "wok", 2, recipe({ id: "wok" }));
+
+    expect(Object.keys(setPortions(plan, "soppa", 0).recipes)).toEqual(["wok"]);
+    expect(Object.keys(removeItem(plan, "wok").recipes)).toEqual(["soppa"]);
   });
 });

@@ -20,11 +20,14 @@
   }
 }
 
+/* Cream on the table, like every view's title. */
 .title {
-  font-size: clamp(2.4rem, 6vw, 4.5rem);
+  font-size: clamp(2.6rem, 6.5vw, 4.75rem);
   line-height: 0.95;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: var(--tracking-display);
+  color: var(--cream);
+  text-shadow: var(--text-on-wood-shadow);
 }
 
 .store {
@@ -36,23 +39,37 @@
 }
 
 .storeName {
-  font-size: 1.3rem;
+  font-size: 1.25rem;
+  font-weight: 500;
+  color: var(--cream);
 }
 
+/* A small pane of glass on the table, like the Demo switch. */
 .change {
-  padding: 6px 12px;
+  min-height: 40px;
+  padding: 6px 14px;
   font: inherit;
   font-size: 1rem;
+  font-weight: 600;
   letter-spacing: inherit;
   color: var(--ink);
-  background: var(--white);
-  border: none;
+  background: var(--glass-thick);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
   border-radius: var(--radius);
   cursor: pointer;
+  touch-action: manipulation;
+  transition: scale 120ms ease-out;
+}
+
+.change:active {
+  scale: 0.96;
 }
 
 .change:focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--tomato);
   outline-offset: 2px;
 }
 
@@ -84,7 +101,7 @@
 
 .skeletonControl {
   height: 48px;
-  background: var(--white);
+  background: var(--cream);
   border-radius: var(--radius);
   box-shadow: var(--shadow-row);
   opacity: 0.7;
@@ -94,7 +111,7 @@
 .bone {
   position: relative;
   overflow: hidden;
-  background: color-mix(in srgb, var(--sky) 20%, var(--white));
+  background: var(--cream-shade);
   border-radius: var(--radius);
 }
 
@@ -102,7 +119,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--white) 75%, transparent), transparent);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--cream) 75%, transparent), transparent);
   translate: -100% 0;
   animation: shimmer 1.6s ease-in-out infinite;
 }
@@ -141,7 +158,8 @@
   grid-template-columns: 56px 1fr;
   align-items: center;
   gap: 14px;
-  background: var(--white);
+  color: var(--ink);
+  background: var(--cream);
   border-radius: var(--radius);
   box-shadow: var(--shadow-row);
   transition: transform 120ms ease-out;
@@ -153,7 +171,7 @@
 }
 
 .card:has(.cardTitle:focus-visible) {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--tomato);
   outline-offset: 2px;
 }
 
@@ -164,7 +182,7 @@
   place-items: center;
   font-size: 1.9rem;
   line-height: 1;
-  background: color-mix(in srgb, var(--yellow) 22%, var(--white));
+  background: var(--cream-shade);
   border-radius: var(--radius);
 }
 
@@ -176,8 +194,8 @@
 
 .cardTitle {
   font-size: 1.15rem;
-  line-height: 1.2;
-  font-weight: 500;
+  line-height: 1.25;
+  font-weight: 600;
   letter-spacing: var(--tracking-title);
   text-decoration: none;
   display: -webkit-box;
@@ -205,7 +223,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px;
-  font-size: 0.95rem;
+  font-size: 1rem;
   color: var(--ink-muted);
 }
 
@@ -216,27 +234,29 @@
 
 .tag {
   padding: 1px 8px;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
+  font-weight: 600;
   color: var(--ink);
-  background: var(--yellow);
+  background: var(--tomato);
   border-radius: var(--radius);
 }
 
 .button {
   margin-top: 20px;
-  padding: 12px 18px;
+  padding: 12px 20px;
   font: inherit;
   font-size: 1.15rem;
+  font-weight: 600;
   letter-spacing: inherit;
   color: var(--ink);
-  background: var(--yellow);
+  background: var(--tomato);
   border: none;
   border-radius: var(--radius);
   cursor: pointer;
 }
 
 .button:focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--tomato);
   outline-offset: 2px;
 }
 
@@ -285,9 +305,10 @@
 }
 
 .tools[data-stuck] {
-  background: color-mix(in srgb, var(--white) 72%, transparent);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
+  background: var(--glass-thick);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: inset 0 -1px 0 var(--glass-border);
 }
 
 .tools[data-stuck]::after {
@@ -296,17 +317,9 @@
   left: 0;
   right: 0;
   top: 100%;
-  height: 14px;
-  background: linear-gradient(color-mix(in srgb, var(--white) 40%, transparent), transparent);
+  height: 18px;
+  background: linear-gradient(color-mix(in srgb, var(--ink) 30%, transparent), transparent);
   pointer-events: none;
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .tools[data-stuck] {
-    background: var(--white);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -333,8 +346,8 @@
   font-size: 1.1rem;
   letter-spacing: inherit;
   color: var(--ink);
-  background: var(--white);
-  border: none;
+  background: var(--cream);
+  border: 1px solid transparent;
   border-radius: var(--radius);
   box-shadow: var(--shadow-row);
   /* Safari otherwise draws its own inset, rounded search field. */
@@ -346,7 +359,7 @@
 }
 
 .search:focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--tomato);
   outline-offset: 2px;
 }
 
@@ -398,7 +411,7 @@
   font-weight: 500;
   letter-spacing: inherit;
   color: var(--ink);
-  background: var(--white);
+  background: var(--cream);
   border: none;
   border-radius: var(--radius);
   box-shadow: var(--shadow-row);
@@ -408,7 +421,7 @@
 }
 
 .select:focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--tomato);
   outline-offset: 2px;
 }
 
@@ -422,6 +435,7 @@
 
 .activeChip {
   min-height: 40px;
+  font-weight: 600;
   padding: 6px 12px;
   display: inline-flex;
   align-items: center;
@@ -430,7 +444,7 @@
   font-size: 1rem;
   letter-spacing: inherit;
   color: var(--ink);
-  background: var(--yellow);
+  background: var(--tomato);
   border: none;
   border-radius: var(--radius);
   cursor: pointer;
@@ -442,6 +456,6 @@
 }
 
 .activeChip:focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--tomato);
   outline-offset: 2px;
 }

@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { transitionsDone } from "./helpers";
+import { tab, transitionsDone } from "./helpers";
 
 // The demo reads public/demo-data.json, so its packs and amounts are known: Chili con carne med ris makes 5
 // lunchboxes from one 500 g pack of nötfärs (100 g each), Spaghetti bolognese med nötfärs 4 from another
@@ -9,7 +9,6 @@ const CHILI = "chili-con-carne-med-ris";
 const BOLOGNESE = "spaghetti-bolognese";
 
 const ideas = (page: Page) => page.getByRole("list", { name: "Matlådeidéer" }).getByRole("listitem");
-const basketButton = (page: Page) => page.getByRole("link", { name: /^Varukorg/ });
 const stepper = (page: Page) => page.getByRole("dialog").getByRole("group", { name: "Antal matlådor" });
 const hint = (page: Page) => page.getByRole("dialog").getByText(/blir över/);
 
@@ -38,7 +37,7 @@ async function addToBasket(page: Page) {
   await expect(page.getByRole("dialog").getByRole("button", { name: "I varukorgen" })).toBeVisible();
 }
 
-/** Closes the recipe drawer, which covers the basket button while it is open. */
+/** Closes the recipe drawer, which covers the tab bar while it is open. */
 async function closeRecipe(page: Page) {
   await transitionsDone(page);
   await page.keyboard.press("Escape");
@@ -47,7 +46,7 @@ async function closeRecipe(page: Page) {
 
 async function openWeek(page: Page) {
   await transitionsDone(page);
-  await basketButton(page).click();
+  await tab(page, "Veckan").click();
   await expect(page.getByRole("heading", { name: "Veckan", exact: true })).toBeVisible();
 }
 

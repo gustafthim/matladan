@@ -1,44 +1,60 @@
+/* A small pane of glass in the header corner: an uppercase label beside the switch, tomato while it is on. */
 .toggle {
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
+  gap: 10px;
+  padding: 8px 14px;
   font: inherit;
-  font-size: 1.05rem;
-  letter-spacing: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
   color: var(--ink);
-  background: var(--white);
-  border: none;
+  background: var(--glass-thick);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius);
+  box-shadow: var(--glass-shadow);
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: scale 120ms ease-out;
 }
 
-.toggle[aria-checked="true"] {
-  background: var(--yellow);
+.toggle:active {
+  scale: 0.96;
 }
 
 .toggle:focus-visible {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
+  outline: 3px solid var(--tomato);
+  outline-offset: 3px;
 }
 
 .track {
   position: relative;
-  width: 30px;
-  height: 18px;
+  width: 32px;
+  height: 20px;
+  background: transparent;
   border: 2px solid var(--ink);
   border-radius: 999px;
+  transition: background-color 200ms ease-out;
+}
+
+.toggle[aria-checked="true"] .track {
+  background: var(--tomato);
 }
 
 .thumb {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   background: var(--ink);
   border-radius: 50%;
-  transition: translate 0.15s ease;
+  transition: translate 240ms var(--ease-calm);
 }
 
 .toggle[aria-checked="true"] .thumb {
@@ -46,11 +62,26 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .toggle,
+  .track,
   .thumb {
     transition: none;
   }
 }
 
+/* The data credit, small and cream at the foot of the table. */
 .credits {
-  font-size: 1.05rem;
+  font-size: 0.95rem;
+  color: var(--cream);
+  text-shadow: var(--text-on-wood-shadow);
+}
+
+.credits a {
+  text-underline-offset: 3px;
+  border-radius: var(--radius);
+}
+
+.credits a:focus-visible {
+  outline: 3px solid var(--tomato);
+  outline-offset: 2px;
 }

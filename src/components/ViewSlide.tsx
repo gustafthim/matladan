@@ -1,10 +1,10 @@
 import { ViewTransition, type ReactNode } from "react";
 
-const SLIDE = { "nav-forward": "nav-forward", "nav-back": "nav-back", default: "none" };
+const SLIDE = { "nav-tab": "nav-tab", "nav-forward": "nav-forward", "nav-back": "nav-back", default: "none" };
 
 /**
- * Slides a view out and the next one in when a navigation carries `nav-forward` or `nav-back`
- * (the CSS is in globals.css). Wrap each page's content, not the layout: layouts never enter or exit.
+ * Takes a view out and brings the next one in when a navigation carries `nav-tab` (a tab switch), `nav-forward`
+ * or `nav-back` (the CSS is in globals.css). Wrap each page's content, not the layout: layouts never enter or exit.
  */
 export function ViewSlide({ children }: { children: ReactNode }) {
   return (

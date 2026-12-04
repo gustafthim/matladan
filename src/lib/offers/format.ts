@@ -1,3 +1,4 @@
+import { multiBuy } from "./multibuy";
 import type { OfferRow } from "./types";
 
 const PRICE = new Intl.NumberFormat("sv-SE", { style: "currency", currency: "SEK" });
@@ -5,18 +6,31 @@ const DAY = new Intl.DateTimeFormat("sv-SE", { day: "numeric", month: "short", t
 
 /** How an offer reads in the recipe drawer: its price, the usual price when higher, and the last day. */
 export interface OfferFacts {
+  /** One item's price, or a multi-buy's text ("3 för 10 kr"): its price per item only holds for the bundle. */
   price: string | null;
   usualPrice: string | null;
+  /** The chain's own text ("Veckans pris"), unless the price already says it. */
+  label: string | null;
   until: string | null;
 }
 
-export function offerFacts(offer: Pick<OfferRow, "price" | "offer_price" | "offer_valid_until">): OfferFacts {
+export function offerFacts(
+  offer: Pick<OfferRow, "price" | "offer_price" | "offer_label" | "offer_valid_until" | "multi_count" | "multi_price">,
+): OfferFacts {
+  const until = offerUntil(offer.offer_valid_until);
+  const multi = multiBuy(offer);
+  if (multi) {
+    const usual = offer.price !== null && offer.price * multi.count > multi.total ? offer.price : null;
+    // "ord. 5,00 kr/st": the usual price is per item, the multi-buy's for them all.
+    return { price: multi.label, usualPrice: usual === null ? null : `${PRICE.format(usual)}/st`, label: null, until };
+  }
   const price = offer.offer_price ?? offer.price;
   const usual = offer.price !== null && price !== null && offer.price > price ? offer.price : null;
   return {
     price: price === null ? null : PRICE.format(price),
     usualPrice: usual === null ? null : PRICE.format(usual),
-    until: offerUntil(offer.offer_valid_until),
+    label: offer.offer_label,
+    until,
   };
 }
 

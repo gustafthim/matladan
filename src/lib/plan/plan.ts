@@ -3,6 +3,8 @@
  * day, and what has been ticked off while shopping. Plain data and pure updates, kept in localStorage.
  */
 
+import type { Recipe } from "@/lib/recipes/client";
+
 export const DAYS = [
   { id: "mon", label: "Måndag", short: "Mån" },
   { id: "tue", label: "Tisdag", short: "Tis" },
@@ -42,11 +44,18 @@ export interface Plan {
   items: PlanItem[];
   /** The recipe each slot eats, by slot. */
   slots: Partial<Record<SlotId, string>>;
-  /** The shopping list rows ticked off, by key. */
+  /** The shopping list rows ticked off, in the cart, by key. */
   checked: string[];
+  /** The shopping list rows already at home, by key: not bought, so not counted in the week's cost. */
+  home: string[];
+  /**
+   * Each basket recipe as it was when it went into the basket, by id: the Laga view cooks from it without the
+   * network, also once the week's offers have moved on.
+   */
+  recipes: Record<string, Recipe>;
 }
 
-export const EMPTY_PLAN: Plan = { items: [], slots: {}, checked: [] };
+export const EMPTY_PLAN: Plan = { items: [], slots: {}, checked: [], home: [], recipes: {} };
 
 /** The most lunchboxes of one recipe; a hundred is past any week. */
 export const MAX_PORTIONS = 99;
@@ -71,9 +80,10 @@ export function remaining(plan: Plan, recipeId: string): number {
 
 /**
  * The recipe with this many lunchboxes, added when new and removed at 0. With fewer lunchboxes than days it
- * is on, the last days lose it.
+ * is on, the last days lose it. Given the recipe, its snapshot is saved (or refreshed); without, the one
+ * there is kept.
  */
-export function setPortions(plan: Plan, recipeId: string, portions: number): Plan {
+export function setPortions(plan: Plan, recipeId: string, portions: number, recipe?: Recipe): Plan {
   const count = Math.min(MAX_PORTIONS, Math.max(0, Math.round(portions)));
   if (count === 0) return removeItem(plan, recipeId);
 
@@ -81,7 +91,8 @@ export function setPortions(plan: Plan, recipeId: string, portions: number): Pla
   const items = exists
     ? plan.items.map((item) => (item.recipeId === recipeId ? { ...item, portions: count } : item))
     : [...plan.items, { recipeId, portions: count }];
-  return { ...plan, items, slots: keepPlaced(plan.slots, recipeId, count) };
+  const recipes = recipe ? { ...plan.recipes, [recipeId]: recipe } : plan.recipes;
+  return { ...plan, items, slots: keepPlaced(plan.slots, recipeId, count), recipes };
 }
 
 export function removeItem(plan: Plan, recipeId: string): Plan {
@@ -89,6 +100,7 @@ export function removeItem(plan: Plan, recipeId: string): Plan {
     ...plan,
     items: plan.items.filter((item) => item.recipeId !== recipeId),
     slots: keepPlaced(plan.slots, recipeId, 0),
+    recipes: Object.fromEntries(Object.entries(plan.recipes).filter(([id]) => id !== recipeId)),
   };
 }
 
@@ -121,13 +133,49 @@ export function fillWeek(plan: Plan): Plan {
   return next;
 }
 
-/** The row ticked off (bought) or back on the list. Ticking a ticked row again changes nothing. */
+/**
+ * The row ticked off (in the cart) or back on the list. A row in the cart isn't at home, so ticking it takes
+ * it off "Hemma". Ticking a ticked row again changes nothing.
+ */
 export function setChecked(plan: Plan, key: string, checked: boolean): Plan {
   if (plan.checked.includes(key) === checked) return plan;
   return {
     ...plan,
-    checked: checked ? [...plan.checked, key] : plan.checked.filter((other) => other !== key),
+    checked: toggled(plan.checked, key, checked),
+    home: checked ? toggled(plan.home, key, false) : plan.home,
   };
+}
+
+/** The row already at home, or back on the list: the other way to be done with a row, so it leaves the cart. */
+export function setHome(plan: Plan, key: string, home: boolean): Plan {
+  if (plan.home.includes(key) === home) return plan;
+  return {
+    ...plan,
+    home: toggled(plan.home, key, home),
+    checked: home ? toggled(plan.checked, key, false) : plan.checked,
+  };
+}
+
+/** Where a shopping list row is: still to buy on the list, in the cart ("I korgen"), or at home already ("Hemma"). */
+export type Side = "list" | "bought" | "home";
+
+/**
+ * The rows all moved to one side: "Alla tillbaka till listan" under I korgen or Hemma, and the undo that puts
+ * them back. A row already there stays as it is.
+ */
+export function placeRows(plan: Plan, keys: readonly string[], side: Side): Plan {
+  return keys.reduce((next, key) => placeRow(next, key, side), plan);
+}
+
+function placeRow(plan: Plan, key: string, side: Side): Plan {
+  if (side === "bought") return setChecked(plan, key, true);
+  if (side === "home") return setHome(plan, key, true);
+  return setHome(setChecked(plan, key, false), key, false);
+}
+
+function toggled(keys: string[], key: string, on: boolean): string[] {
+  if (keys.includes(key) === on) return keys;
+  return on ? [...keys, key] : keys.filter((other) => other !== key);
 }
 
 /** A stored plan, or the empty plan for anything else (an old shape, a hand-edited value). */
@@ -146,11 +194,46 @@ export function parsePlan(raw: string | null): Plan {
         ([slot, recipeId]) => SLOTS.includes(slot as SlotId) && items.some((item) => item.recipeId === recipeId),
       ),
     ) as Plan["slots"];
-    const checked = Array.isArray(value.checked) ? value.checked.filter((key) => typeof key === "string") : [];
-    return { items, slots, checked };
+    const checked = keys(value.checked);
+    // Plans stored before "Hemma" have none at home. A row can't be both: the cart wins.
+    const home = keys(value.home).filter((key) => !checked.includes(key));
+    return { items, slots, checked, home, recipes: parseRecipes(value.recipes, items) };
   } catch {
     return EMPTY_PLAN;
   }
+}
+
+/**
+ * The snapshots of the basket's recipes that look like recipes. A plan stored before snapshots has none, and
+ * reads as `{}`.
+ */
+function parseRecipes(value: unknown, items: readonly PlanItem[]): Plan["recipes"] {
+  if (typeof value !== "object" || value === null) return {};
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      ([id, recipe]) => items.some((item) => item.recipeId === id) && isRecipe(recipe) && recipe.id === id,
+    ),
+  );
+}
+
+/** Enough of a recipe to cook from: the views read nothing else unchecked. */
+function isRecipe(value: unknown): value is Recipe {
+  const recipe = value as Partial<Recipe> | null;
+  return (
+    typeof recipe?.id === "string" &&
+    typeof recipe.title === "string" &&
+    typeof recipe.minutes === "object" &&
+    recipe.minutes !== null &&
+    Array.isArray(recipe.matchedIngredients) &&
+    Array.isArray(recipe.missingIngredients) &&
+    Array.isArray(recipe.ingredients) &&
+    Array.isArray(recipe.steps) &&
+    Array.isArray(recipe.notes)
+  );
+}
+
+function keys(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((key): key is string => typeof key === "string") : [];
 }
 
 /** The slots that eat the recipe, the first `count` of them kept. */

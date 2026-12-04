@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { transitionsDone } from "./helpers";
+import { tab, transitionsDone } from "./helpers";
 
 // scripts/e2e.mjs builds the app with this as NEXT_PUBLIC_API_URL; no request ever leaves the test.
 // The e2e build has no Primat key, so every store gets the mock offers (src/lib/offers/mock.ts).
@@ -434,7 +434,7 @@ test("visar veckan direkt utan skelett när sidan redan har den", async ({ page 
   });
 
   await transitionsDone(page);
-  await page.getByRole("link", { name: /^Varukorg/ }).click();
+  await tab(page, "Veckan").click();
   await expect(page.getByRole("heading", { name: "Veckan", exact: true })).toBeVisible();
   await transitionsDone(page);
   await page.getByRole("link", { name: "Välj matlådor" }).click();

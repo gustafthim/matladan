@@ -1,5 +1,7 @@
 import { cleanProductName } from "@/lib/offers/ingredients";
+import { multiBuy } from "@/lib/offers/multibuy";
 import type { OfferRow } from "@/lib/offers/types";
+import { purchase } from "@/lib/plan/shopping";
 import type { IngredientLine, LineProduct, Recipe } from "@/lib/recipes/client";
 import { byOfferShare } from "@/lib/recipes/onSale";
 import type { Week } from "@/lib/week";
@@ -55,6 +57,9 @@ function offersAt(
       offer_price: price.offer_price,
       offer_label: price.offer_label ?? null,
       offer_valid_until: lastDayOfOffer(now, price.offer_days_left ?? 1),
+      multi_count: price.multi_count ?? null,
+      multi_price: price.multi_price ?? null,
+      member_price: null,
     });
   }
   return offers;
@@ -77,9 +82,11 @@ function toRecipe(
   prices: Record<string, DemoPrice>,
   offers: Map<string, OfferRow>,
 ): Recipe {
-  const lineCosts = recipe.ingredients.map(({ product, amount }) => lineCost(products.get(product), prices[product], amount));
+  const lineCosts = recipe.ingredients.map(({ product, amount }) =>
+    lineCost(products.get(product), prices[product], amount, offers.get(product)),
+  );
   const usualLines = recipe.ingredients.map(({ product, amount }) =>
-    lineCost(products.get(product), prices[product], amount, false),
+    lineCost(products.get(product), prices[product], amount),
   );
   const ingredients: IngredientLine[] = recipe.ingredients.map(({ product, amount, text, group }) => ({
     text,
@@ -117,10 +124,21 @@ function toRecipe(
   };
 }
 
-/** What the recipe's share of the pack costs at this store, at the offer price when there is one. */
-function lineCost(product: DemoProduct | undefined, price: DemoPrice | undefined, amount: number, withOffer = true): number {
+/** What the recipe's share of the pack costs at this store: at the offer's price with `offer`, else the usual. */
+function lineCost(product: DemoProduct | undefined, price: DemoPrice | undefined, amount: number, offer?: OfferRow): number {
   if (!product || !price) return 0;
-  return (amount / product.pack.amount) * ((withOffer ? price.offer_price : undefined) ?? price.price);
+  const packs = amount / product.pack.amount;
+  return packs * (offer ? offerPackPrice(price, Math.ceil(packs), offer) : price.price);
+}
+
+/**
+ * One pack's price on offer for the packs the recipe alone needs, by the shopping list's rule (`purchase`): a
+ * multi-buy counts only where the recipe reaches it, or where the whole bundle costs less; else the usual price.
+ */
+function offerPackPrice(price: DemoPrice, packs: number, offer: OfferRow): number {
+  const offerPrice = price.offer_price ?? price.price;
+  const bought = purchase(packs, offerPrice, price.price, multiBuy(offer));
+  return bought.cost !== null && bought.packs ? bought.cost / bought.packs : offerPrice;
 }
 
 function lineProduct(product: DemoProduct, price: DemoPrice | undefined, amount: number, offer: OfferRow | undefined): LineProduct {
@@ -134,6 +152,7 @@ function lineProduct(product: DemoProduct, price: DemoPrice | undefined, amount:
     price: price?.price ?? 0,
     offerPrice: offer?.offer_price ?? null,
     offerUntil: offer?.offer_valid_until ?? null,
+    multiBuy: offer ? multiBuy(offer) : null,
     staple: STAPLES.has(product.id),
   };
 }

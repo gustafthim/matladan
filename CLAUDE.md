@@ -14,30 +14,69 @@ the rules below win: they hold the owner's choices, like the palette, Geist and 
 
 ### Palette
 
-Only these three colours, defined as tokens in `src/app/globals.css`:
+A warm table: cream plates and an espresso ink on dark wood, with one tomato accent. The visitor may be 60,
+so contrast comes before looks. Only these tokens, defined in `src/app/globals.css`:
 
-| Token      | Value     | Use                                                   |
-| ---------- | --------- | ----------------------------------------------------- |
-| `--yellow` | `#FFD83D` | Primary accent: buttons, tags, highlighted cards      |
-| `--sky`    | `#87CEEB` | The sky background, hover/focus                       |
-| `--white`  | `#FFFFFF` | Clouds, boxes, dropdowns, the bottom of the sky       |
+| Token          | Value     | Use                                                                 |
+| -------------- | --------- | ------------------------------------------------------------------- |
+| `--cream`      | `#FFF1DE` | Cards, glass, the wordmark and view titles on the wood              |
+| `--ink`        | `#1A120B` | Text on cream, glass and tomato; borders; shadows                   |
+| `--tomato`     | `#D9531E` | The one accent: primary buttons, the current tab, tags, focus rings |
+| `--oat`        | `#B9A68C` | Small labels on the wood, chip borders, the "Hemma" swipe, scrollbars |
+| `--wood`       | `#2B1A10` | The table where the photo doesn't reach (and while it loads)        |
+| `--ink-muted`  | `#6B5743` | Secondary text on cream (oat darkened until it passes AA)           |
 
-- `--ink` (`#11110F`) and `--ink-muted` are for text, borders and outlines only, so text stays legible.
-  Never use ink as a surface (background) colour.
-- Text on yellow or sky is always ink, never white.
+Mixes of them, also tokens: `--ink-soft` (secondary text on thin glass), `--line` (separators),
+`--cream-shade` (quiet buttons, hover, thumbs), `--sheen` (the one white: glass's top highlight) and `--tint`
+(the tour's light dimming around the element it points at).
+
+- Text on tomato is ink, never cream (cream on tomato is 3.6:1).
+- Every text pair passes WCAG AA (4.5:1; 3:1 for big text and controls). `src/app/palette.test.ts` checks
+  the pairs from the tokens in `globals.css`: add a line there when you put text on a new surface.
 - No new colours or hard-coded hex values in components: use the tokens.
 
 ### Background
 
-- The background is a sky: a sky-blue-to-white gradient on `<html>` and the `Sky` component's white clouds
-  drifting across it. The clouds are fixed, decorative (`aria-hidden`, no pointer events) and behind the page.
-- Animate only `transform`/`translate`, and freeze the motion under `prefers-reduced-motion: reduce`.
-- Surfaces on top of the sky are white or yellow, never sky blue, so they don't vanish into it.
+- The background is a dining table seen from above (`Table.tsx`): one photo, fixed behind the page,
+  decorative (`aria-hidden`, `alt=""`). On `/` it is sharp under a light veil, darker only towards the edges,
+  and the wordmark and its label each have a soft, blurred shade right behind them (`page.module.css`,
+  `StorePicker.module.css`), so cream type keeps its contrast over a white plate while the photo stays bright;
+  on every other view it is the same table heavily blurred and darker, so cards and cream titles sit on a calm
+  surface. The blurred twin is a tiny 240px file the browser scales up; the sharp photo loads only once the
+  landing is shown, with `fetchpriority="high"` there.
+- The files come from `scripts/images.mjs` (sharp): a portrait and a landscape crop at 640, 1080, 1600 and
+  2400px wide as webp, each under about 250 kB, with the warm grade and vignette baked in, served with
+  `<picture>` and `srcset` under the base path. Never commit the source photo; credit is in
+  `public/images/CREDITS.md`. `tests/e2e/table.spec.ts` checks that every image comes from the site itself
+  and the table is hidden from screen readers.
+- No decoration on top of the table: no clouds, cards or grain. The photo is the decoration.
+
+### Glass
+
+Apple's materials, in cream: `backdrop-filter: var(--glass-filter)` (blur and saturate), a thin light edge
+(`--glass-border`) and `--glass-shadow` (a specular top line in `--sheen`, an inner shadow, a soft shadow on
+the table).
+
+- Thin glass (`--glass`, 80% cream) only for big controls over the photo: the landing search.
+- Thick glass (`--glass-thick`, 94% cream) for everything that holds lists or small text: the search
+  results, the filter menu, the stuck search bar, the tab bar, the undo bar, the Demo switch. Muted text
+  on glass is `--ink-soft` or `--ink-muted` on thick glass only, since thin glass without blur fails AA.
+- The drawer is `--cream-shade` glass over an espresso backdrop; on a phone it is solid.
+- Under `prefers-reduced-transparency: reduce` or `prefers-contrast: more` the glass tokens turn solid cream
+  in one place (`globals.css`), and more contrast also gives glass an ink edge. Windows WebKit draws no
+  blur: judge glass in Chromium or on a real iPhone.
 
 ### Views and transitions
 
-- Four views:
+- Five views:
   - `/`: the landing, with only the store search and the big wordmark as its `h1` (no header wordmark there).
+    The search's hint types itself, so a visitor sees what to type: it deletes "t.ex. Uppsala eller Willys"
+    back to "t.ex. " and types a city and a chain by turns (`src/lib/stores/placeholder.ts`; the demo's own
+    in demo mode, and every example must find stores), calmly (80 ms a letter, 1.6 s on the word, deleted
+    faster), on one timer that waits while the tab is hidden (`src/lib/typing.ts`,
+    `src/lib/useTypingPlaceholder.ts`). It stops for good on that visit once the field has focus or text, and
+    never starts under reduced motion. The typing is an `aria-hidden` overlay laid exactly over the
+    placeholder; the `placeholder` attribute stays static, so a screen reader hears one stable hint.
   - `/matlador/`: Veckans matlådor, with search, a filter menu, a sort order and the recipe list. While the
     week loads it shows a skeleton of the list (`aria-busy`, a hidden "Laddar veckans matlådor" status, a
     shimmer that stops under reduced motion); a week the page load already has shows at once.
@@ -47,18 +86,43 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
     is a week view: Monday to Sunday side by side with this week's dates, today marked, and lunch above
     dinner. Each cell shows the lunchbox's emoji and name under an invisible native select, so a phone opens
     its own picker. On a phone the week scrolls sideways and opens on today.
-  - `/matlador/handla/`: the shopping list, with a checkbox per pack count and product, grouped by store
-    category. Swiping a row to the right, or ticking it, marks it bought: it slides away, with "Ångra" in a
-    floating bar for 5 seconds, into a closed "Handlat (N)" at the bottom. There a tick or a swipe to the
-    left puts it back (`src/components/useSwipeRow.ts`, `src/lib/swipe.ts`).
+  - `/matlador/handla/`: the shopping list, a row per pack count and product, grouped by store category.
+    Under each row's text, on a line of its own so a long name never crowds them, are two big labelled
+    buttons with icons: "Hemma" (a house) and "I korgen" (a basket), quiet cream-shade with an ink-muted rim,
+    at least 48px tall, named with the product for a screen reader ("Fetaost: hemma"). No checkbox: the
+    buttons are the controls, and the chevron opens the row's details. "I korgen", or a swipe to the right,
+    puts the row in the cart: it slides away, with "Ångra" in a floating bar for 5 seconds, into a closed
+    "I korgen (N)" at the bottom. "Hemma", or a swipe to the left, puts it in "Hemma (N)": it is at home
+    already and leaves the week's cost (`Plan.home`). In a section each row has "Tillbaka till listan", as
+    does a swipe the other way, and with two rows or more "Alla tillbaka till listan" puts the whole section
+    back at once (`placeRows` in `src/lib/plan/plan.ts`), with no question first but an "Ångra" that puts
+    them back where they were. A row leaving with the focus hands it to the same button on the next row, and
+    an undo focuses what it brought back (`src/components/useSwipeRow.ts`, `src/lib/swipe.ts`). Rows clip
+    with `overflow: clip`, never `hidden`: a hidden overflow is a scroll container, and a focus inside a row
+    still sliding in once scrolled it sideways for good. A multi-buy ("3 för 10") counts only where the
+    week reaches it, or where the whole bundle costs less than the packs needed (`src/lib/offers/multibuy.ts`,
+    `purchase` in `src/lib/plan/shopping.ts`); the row says which. When every row is in the cart or at home,
+    "Allt klart!" (a check that draws itself) links on to the next view.
+  - `/matlador/laga/`: Laga, the basket's recipes to cook at home (emoji, title, "8 matlådor"), or "Inga
+    recept än" with a way to the lunchboxes. A recipe opens in the drawer to cook from (`CookingRecipe` in
+    `RecipeView.tsx`): no stepper and no basket, the amounts for the basket's lunchboxes, the steps in large
+    type that a tap ticks off (not saved), and the screen kept on while it is open (`src/lib/useWakeLock.ts`).
+    It reads only the plan's recipe snapshots, never the week, so it works offline and after the week has
+    moved on.
+  - `/matlador/klart/`: what the week cost without what was at home, what the offers saved, the price per
+    lunchbox and each recipe's part of the cost (`src/lib/plan/cost.ts`). An estimate from the list, not a
+    receipt: exact in demo mode, the offers' alone and marked "≈" with real data.
 
   Picking a store remembers it and opens `/matlador/`. Without a remembered store, every `/matlador/` view
   sends the visitor to `/`.
-- A recipe opens in a drawer over the list (`RecipeDrawer.tsx`, a native modal `<dialog>`): a side panel on
+- A recipe opens in a drawer over the list (`Drawer.tsx`, a native modal `<dialog>`; `RecipeDrawer.tsx` and
+  Laga use it, with the address in `useDrawerAddress.ts`): a side panel on
   the right on a wide screen, with the list moving left beside it, and a full-height sheet from the bottom on
   a phone. It shows `RecipeDetails` (`RecipeView.tsx`): the facts, a portion stepper ("− 14 matlådor +") that
   scales every amount (`src/lib/recipes/quantity.ts`), "Lägg i varukorgen" with a quiet line under it on what
-  the count leaves over of a pack (and a tap to the count that uses it up, when one is near), the
+  the count leaves over of a pack (and a tap to the count that uses it up, when one is near), "Visa veckan"
+  beside it once the recipe is in the basket (it takes the drawer's place in the history, so Back from the
+  week goes to the list), the
   ingredients, the steps and a link to the original. The address is `/matlador/?recept=…` (`recipeHref`), so reload, shared links and
   Back/Forward work; Escape, ✕ or a tap outside close it, and focus goes back to the recipe's row. The old
   address `/matlador/recept/?id=…` replaces itself with the new one.
@@ -68,10 +132,20 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
 - The ingredient list is made to cook from: the amount, the food and a small "Rea" tag. A line with an offer
   or a product behind it is a `<details>`. Opening it shows the pack to look for (name, brand), its price,
   the offer's last day and what the line costs (progressive disclosure). Keep the closed list that plain.
-- The basket button (`BasketButton.tsx`) is a round yellow button in the bottom right corner, over
-  `/matlador/`, with how many lunchboxes the basket holds. Views it floats over leave room at the bottom, and
-  the recipe drawer is in the top layer above it (`plan.spec.ts` checks that it never covers content).
-- The plan (basket, calendar, ticks) lives in `localStorage` per store and per mode (`src/lib/plan/`). In demo
+- The tab bar (`TabBar.tsx`) is Apple's tab bar, fixed at the bottom of every `/matlador/` view while a store
+  is chosen (not on `/`): Matlådor, Veckan (with a badge of how many lunchboxes the basket holds), Handla and
+  Laga, each an icon over an always visible label, the current one `aria-current="page"` on a tomato capsule
+  (`/matlador/klart/` has no tab of its own, so none is current there).
+  It is thick cream glass (solid cream under `prefers-reduced-transparency`) over the home indicator's room.
+- No back links ("← Veckan"): the tab bar is the way between views, and the browser's Back works as ever.
+  The klart view ends with "Laga mat" (primary) and "Till veckan".
+  The tabs are a list in `TabBar.tsx`: a new view is one more entry, and a tab navigates with `nav-tab`. The
+  views leave room for it at the bottom
+  (`shell.module.css`, `--tab-bar-height`), and the recipe drawer is in the top layer above it
+  (`tabs.spec.ts` checks that it never covers content).
+- The plan (basket, calendar, ticks) lives in `localStorage` per store and per mode (`src/lib/plan/`). It
+  keeps a snapshot of each basket recipe (`Plan.recipes`), saved when it goes into the basket and dropped
+  with it, for Laga. In demo
   mode every product has a price, so the week's cost is exact. With real data only the offers have one, so
   the totals are the offers' and are marked "≈".
 - Every `/matlador/` view reads one load of the store's week (`src/lib/week.ts`), so opening a recipe, the
@@ -80,8 +154,17 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
   name. `scripts/flatten-segments.mjs` (part of `npm run build`) writes the dotted copies. Without them, a
   navigation in WebKit can stall on an empty page.
 - Every navigation between views animates: wrap each page's content in `ViewSlide` and navigate with
-  `transitionTypes: ["nav-forward"]` (deeper) or `["nav-back"]` (back out). The header, footer
-  and sky live in the layout and stay put. The CSS is in `globals.css`; it turns off under reduced motion.
+  `transitionTypes: ["nav-tab"]` (a tab), `["nav-forward"]` (deeper) or `["nav-back"]` (back out). The header,
+  footer and table live in the layout and stay put. The CSS is in `globals.css`: calm, not bouncy, and two
+  views never show at once. The old view fades out in 140ms (drifting 24px to the side on `nav-forward` and
+  `nav-back`); after 120ms the new one fades in over 300ms while it settles over 500ms on `--ease-calm`, rising
+  12px on a tab switch and sliding 40px in from the side on a step deeper or back. It turns off under reduced
+  motion, as does the table's fade between sharp and blurred.
+- The tab bar is its own layer in a transition (`view-transition-name: tab-bar`), above the views, still, and
+  without a cross-fade. Name layers in `globals.css`, never in a CSS module: CSS Modules hash the name, and the
+  rules for it stop matching (`src/app/transitions.test.ts`; `tabs.spec.ts` checks that a view comes in under
+  the bar). A layer's snapshot has no backdrop, so mid-transition the bar's glass shows what passes under it
+  unblurred, at its 6%.
 
 ### Minimalism
 
@@ -89,9 +172,48 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
 - No visible form labels: name inputs with `aria-label` (and keep a short `placeholder` as the hint).
 - No mock or data-source notices in the UI. The only data credit is the footer line
   "Prisdata från primat.nu | Recept från Tiny Plates", which the data sources require.
-- The one exception is demo mode, which the owner asked for: a "Demo" switch in the header, off by default.
+- The exceptions are what the owner asked for. Demo mode: a "Demo" switch in the header, off by default.
   While it is on, the footer reads "Påhittad demodata", so made-up prices are never taken for real ones.
+  The guided tour (below), since without it a visitor didn't understand what to do or how to use the app.
+  And by the shopping list's total: "Kolla priset på hyllan. Kedjornas kampanjdata kan vara fel.", since
+  the chains' campaign data has been seen wrong in the store.
 - Screen-reader status messages go in a visually hidden `role="status"` element, not on screen.
+
+### The guided tour
+
+The owner's second exception to "no help text": a tour of coach marks, one short sentence at a time, from the
+store search to Laga, so a 60-year-old knows what to do on every view without too much at once.
+
+- The steps are data in `src/lib/tour/steps.ts`: id, view, the `data-tour` name of the element to point at,
+  one sentence, and how the step moves on: "Nästa", a view opened (`until`), or something the visitor did
+  (`on`), which the component sends with `tourEvent()` (a `CustomEvent("matladan:tour")`). The rules (which
+  step shows where, skip, restart) are pure functions in `src/lib/tour/progress.ts`, unit tested.
+- On Handla the tour teaches "Hemma", then "I korgen" (the buttons and the swipe; doing either moves it on),
+  then the multi-buy, then waits on "Markera alla varor, hemma eller i korgen, så är du klar." by "N av M
+  klara" until the list is done. That step catches up (`catchUp`): the list sends `all-done` whenever it is
+  done and the tour moves on, so a list done before the step showed skips straight past it. Then "Se vad det
+  kostade", the klart view's "Laga mat", and Laga's step.
+- `useTour.ts` keeps the progress in localStorage: the main tour's step, `done` or `skipped` under
+  `matladan:tour:v1`, and Handla's and Laga's first-visit intros under `matladan:tour:intros:v1`. It carries
+  across views and visits. Handla's four steps (ending when the list is done) and Laga's one also show the
+  first time those views open, even when the tour was skipped; the main tour leaves out an intro's steps the
+  visitor has seen.
+- `Tour.tsx` draws it: a tomato ring around the real element, a light `--tint` over the rest (never black),
+  and a bubble of thick cream glass beside it with the sentence, "Nästa" where the step needs it ("Klar" on
+  the last) and "Hoppa över guiden". Ring and bubble are manual popovers in the top layer; while the drawer
+  is open they go inside it, opened after it, so they are above it and not inert. The bubble is placed by
+  script each frame (it follows scrolls, resizes, transitions), faces the element, stays inside the screen
+  and clear of the tab bar, and the element scrolls into view with room for it.
+- On Handla's four steps there is no tint (`tint: false`): the visitor marks rows there, and tinted rows look
+  disabled. "Markera alla varor" keeps its bubble above the progress line (`sideOnly`): with no room there
+  (the list scrolled down) the bubble hides rather than cover the rows, and comes back on the way up. Rows on
+  their way off the list are never tour targets, or the tour would jump, and scroll, to the next one.
+- The bubble takes the focus (so a screen reader reads the step); Tab out of it goes to the element, and
+  Escape or "Hoppa över guiden" ends the tour for good. No animation under reduced motion, and on Handla the
+  first row's peek (it slides left to show "Hemma", right to show "I korgen") is off there too.
+- "Visa guiden" in the footer starts the tour over from the landing.
+- Every e2e test starts with the tour seen (`TOUR_DONE`, seeded by `playwright.config.ts`); `tour.spec.ts`
+  starts from nothing and walks the whole tour with real taps.
 
 ### Layout
 
@@ -102,21 +224,28 @@ Only these three colours, defined as tokens in `src/app/globals.css`:
 - Phones first: inputs and selects at least 16px (iOS zooms in on smaller ones),
   `appearance: none` on search fields and selects. The `iphone` Playwright project runs every test in WebKit.
 - Search, filter and sort sit in a sticky bar above the results (Apple's floating chrome): once stuck it
-  turns into frosted white glass (`backdrop-filter`) that the cards scroll under, with a soft fade
-  instead of a line at its edge, and solid white under `prefers-reduced-transparency`.
-- Layout reference: itsasidejob.com: a big wordmark, one centred white box, decorative cards around it.
+  turns into thick cream glass that the cards scroll under, with a soft shadow instead of a line at its
+  edge, and solid cream under `prefers-reduced-transparency`.
+- Layout reference: oryzo.ai, for its style only (never its images, fonts, text or code): one full-bleed
+  photo, a huge tight wordmark, one glass control in the middle, nothing else on the landing.
+- Cards on the inner views are solid cream with ink text; titles, summaries and figures above them sit
+  straight on the blurred table in cream, with small uppercase oat labels.
 
 ### Scrollbars
 
-- Custom everywhere: a rounded pill on a transparent track. White on the sky (the page), sky blue on white
-  (the search results), yellow under the pointer. `scrollbar-gutter: stable` keeps views from jumping.
+- Custom everywhere: a thin oat pill on a transparent track, tomato under the pointer, on the page and in
+  every panel that scrolls. `scrollbar-gutter: stable` keeps views from jumping.
 
 ### Type and shape
 
-- Geist (`next/font`). Weight builds the hierarchy: 400 for text, 500 for controls and card titles, 600 for
-  view titles and the wordmark.
-- Tracking by size, never one value for all: `--tracking-display` on big titles, `--tracking-title` on
-  card titles, `--tracking` (near zero) on text. Tight line height on big titles, 1.45 on text.
+- Geist (`next/font`, 400–800). Weight builds the hierarchy: 800 for the wordmark, 700 for view titles and
+  big figures, 600 for card titles, buttons and labels, 500 for controls, 400 for text.
+- Tracking by size, never one value for all: `--tracking-display` on big titles (tighter still on the
+  wordmark), `--tracking-title` on card titles, `--tracking` (near zero) on text, `--tracking-label` (wide)
+  on small uppercase labels. Tight line height on big titles, 1.45 on text, never under 16px.
+- Cream text on the photo carries `--text-on-wood-shadow`, and the veil and the shades behind the wordmark and
+  the label keep it at AA without it (measured per glyph pixel: the wordmark at 3:1, the label and the footer
+  at 4.5:1, on desktop, iPhone and Pixel).
 - Corner radius `--radius` (3.6px), card shadow `--shadow-card`.
 - No recipe images: they belong to their publishers. Link to the recipe instead. A card shows an emoji for
   the dish's main ingredient (`src/lib/recipes/emoji.ts`), drawn by the visitor's own system.

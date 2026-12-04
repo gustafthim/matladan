@@ -2,29 +2,35 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, type MouseEvent, type PointerEvent } from "react";
 import {
-  isArmed,
+  armedSide,
+  commitSide,
+  follow,
   isSettled,
   lockAxis,
   releaseVelocity,
-  rubberband,
-  shouldCommit,
+  sideOf,
+  signOf,
   springStep,
   type Axis,
   type Motion,
   type Sample,
+  type Side,
 } from "@/lib/swipe";
 
 /** "leaving": ticked or restored, on its way out. "entering": back from an undo or a restore. */
 export type RowPhase = "idle" | "leaving" | "entering";
 
+/** What a swipe does once it goes past the threshold. The row is already on its way out. */
+export type Action = () => void;
+
 interface Options {
-  /** 1: the action shows on the left and the row leaves to the right. -1: the other way. */
-  direction: 1 | -1;
+  /** What a swipe each way does. A way without an action resists the finger and springs back. */
+  directions: Partial<Record<Side, Action>>;
+  /** The way the row leaves when it is moved without a swipe (a tick, a button), and comes back from. */
+  travel: Side;
   phase: RowPhase;
   /** The row is its group's only one, so the whole group closes (and opens) with it. */
   alone: boolean;
-  /** The swipe went past the threshold. The row is already on its way out. */
-  onCommit: () => void;
   /** The row is out of sight and has closed. */
   onLeft: (row: HTMLLIElement) => void;
   onEntered: () => void;
@@ -53,12 +59,12 @@ const PAST_EDGE = 1.15;
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
- * An iOS-style swipe action on a list row: the row's surface follows the finger and reveals the action behind
- * it, then either springs back or slides out and the row closes, so the rows below move up. Driven by Pointer
- * Events and written straight to the DOM (a CSS variable), so a drag never re-renders. Under reduced motion
- * the row fades instead of sliding and closing.
+ * iOS-style swipe actions on a list row, one each way: the row's surface follows the finger and reveals the
+ * action for the way it is pulled (the row's `data-swipe`), then either springs back or slides out and the
+ * row closes, so the rows below move up. Driven by Pointer Events and written straight to the DOM (a CSS
+ * variable), so a drag never re-renders. Under reduced motion the row fades instead of sliding and closing.
  */
-export function useSwipeRow({ direction, phase, alone, onCommit, onLeft, onEntered }: Options) {
+export function useSwipeRow({ directions, travel, phase, alone, onLeft, onEntered }: Options) {
   const rowRef = useRef<HTMLLIElement>(null);
   const motion = useRef<Motion>({ x: 0, v: 0 });
   const frame = useRef(0);
@@ -67,20 +73,22 @@ export function useSwipeRow({ direction, phase, alone, onCommit, onLeft, onEnter
   const swipeEndedAt = useRef(-Infinity);
   const leaving = useRef(false);
   const mounted = useRef(false);
-  const latest = useRef({ direction, phase, alone, onLeft, onEntered });
+  const latest = useRef({ directions, travel, phase, alone, onLeft, onEntered });
 
   useLayoutEffect(() => {
-    latest.current = { direction, phase, alone, onLeft, onEntered };
+    latest.current = { directions, travel, phase, alone, onLeft, onEntered };
   });
 
   const place = useCallback((x: number) => {
     const row = rowRef.current;
     if (!row) return;
     const width = row.getBoundingClientRect().width;
-    const { direction } = latest.current;
     row.style.setProperty("--swipe-x", `${x}px`);
-    row.toggleAttribute("data-moved", Math.abs(x) >= 0.5);
-    const armed = isArmed(x * direction, width);
+    const side = Math.abs(x) >= 0.5 ? sideOf(x) : null;
+    row.toggleAttribute("data-moved", side !== null);
+    if (side) row.dataset.swipe = side;
+    else delete row.dataset.swipe;
+    const armed = armedSide(x, width, latest.current.directions) !== null;
     if (armed && !row.hasAttribute("data-armed") && gesture.current) navigator.vibrate?.(8);
     row.toggleAttribute("data-armed", armed);
   }, []);
@@ -133,7 +141,8 @@ export function useSwipeRow({ direction, phase, alone, onCommit, onLeft, onEnter
     return latest.current.alone ? (row.closest<HTMLElement>("[data-group]") ?? row) : row;
   }, []);
 
-  const leave = useCallback(() => {
+  /** Slides the row out toward `side`, then closes it. */
+  const leave = useCallback((side: Side) => {
     const row = rowRef.current;
     const element = closingElement();
     if (leaving.current || !row || !element) return;
@@ -149,10 +158,11 @@ export function useSwipeRow({ direction, phase, alone, onCommit, onLeft, onEnter
       return;
     }
     const width = row.getBoundingClientRect().width;
-    const { direction } = latest.current;
-    void springTo(direction * width * PAST_EDGE, (now) => now.x * direction >= width).then(() => {
+    const sign = signOf(side);
+    void springTo(sign * width * PAST_EDGE, (now) => now.x * sign >= width).then(() => {
       if (!leaving.current) return;
-      element.style.overflow = "hidden";
+      // Clip, not hidden: a focus inside would scroll a hidden overflow sideways, and it would stay scrolled.
+      element.style.overflow = "clip";
       closing.current = element.animate([boxOf(element), closedBox(element === row)], {
         ...CLOSE,
         fill: "forwards",
@@ -192,12 +202,11 @@ export function useSwipeRow({ direction, phase, alone, onCommit, onLeft, onEnter
       }
 
       const width = row.getBoundingClientRect().width;
-      const { direction } = latest.current;
       if (fresh) {
-        motion.current = { x: direction * width * PAST_EDGE, v: 0 };
+        motion.current = { x: signOf(latest.current.travel) * width * PAST_EDGE, v: 0 };
         place(motion.current.x);
       }
-      element.style.overflow = "hidden";
+      element.style.overflow = "clip";
       const opening = element.animate([from, boxOf(element)], CLOSE);
       const opened = opening.finished.then(
         () => (element.style.overflow = ""),
@@ -215,7 +224,7 @@ export function useSwipeRow({ direction, phase, alone, onCommit, onLeft, onEnter
   useLayoutEffect(() => {
     const fresh = !mounted.current;
     mounted.current = true;
-    if (phase === "leaving") leave();
+    if (phase === "leaving") leave(latest.current.travel);
     else if (phase === "entering") enter(fresh);
   }, [phase, leave, enter]);
 
@@ -257,7 +266,7 @@ export function useSwipeRow({ direction, phase, alone, onCommit, onLeft, onEnter
       rowRef.current?.setAttribute("data-dragging", "");
     }
     current.samples = [...current.samples.slice(-7), { t: event.timeStamp, x: event.clientX }];
-    motion.current = { x: follow(current.origin + dx, current.width, latest.current.direction), v: 0 };
+    motion.current = { x: follow(current.origin + dx, current.width, latest.current.directions), v: 0 };
     place(motion.current.x);
   };
 
@@ -271,12 +280,13 @@ export function useSwipeRow({ direction, phase, alone, onCommit, onLeft, onEnter
     }
     rowRef.current?.removeAttribute("data-dragging");
     swipeEndedAt.current = performance.now();
-    const { direction } = latest.current;
     const velocity = releaseVelocity([...current.samples, { t: event.timeStamp, x: event.clientX }]);
     motion.current = { ...motion.current, v: velocity };
-    if (shouldCommit(motion.current.x * direction, velocity * direction, current.width)) {
-      leave();
-      onCommit();
+    const { directions } = latest.current;
+    const side = commitSide(motion.current.x, velocity, current.width, directions);
+    if (side) {
+      leave(side);
+      directions[side]?.();
     } else {
       snapBack();
     }
@@ -298,14 +308,6 @@ export function useSwipeRow({ direction, phase, alone, onCommit, onLeft, onEnter
     rowRef,
     surfaceProps: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onClickCapture },
   };
-}
-
-/** 1:1 toward the action, resisting the other way and past the row's edge. */
-function follow(offset: number, width: number, direction: 1 | -1): number {
-  const toward = offset * direction;
-  if (toward < 0) return rubberband(offset, width);
-  if (toward > width) return direction * (width + rubberband(toward - width, width));
-  return offset;
 }
 
 function boxOf(element: HTMLElement): Box {

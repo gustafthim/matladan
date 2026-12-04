@@ -1,4 +1,4 @@
-import { loadDemoData, type DemoData } from "@/lib/demo/data";
+import { loadDemoData, loadedDemoData, type DemoData } from "@/lib/demo/data";
 import { demoRecipes, demoWeek } from "@/lib/demo/week";
 import { offersToPantry, type Pantry } from "@/lib/offers/ingredients";
 import type { Neighbour } from "@/lib/offers/nearby";
@@ -32,9 +32,16 @@ export function loadWeek(store: StoreRef, demo = false): Promise<Week> {
   );
 }
 
-/** The store's week if this page load already has it, so a view can show it in its first render. */
+/**
+ * The store's week if this page load already has it, so a view can show it in its first render. A demo week is
+ * made here from the demo data the store picker has loaded: waiting for the view's effect, the list slid in on its
+ * skeleton and swapped to the cards mid-slide, since React runs the effects of a view only after the transition.
+ */
 export function loadedWeek(store: StoreRef, demo = false): Week | undefined {
-  return weeks.loaded(weekKey(store, demo));
+  const key = weekKey(store, demo);
+  const week = weeks.loaded(key);
+  const data = demo && !week ? loadedDemoData() : null;
+  return data ? weeks.keep(key, demoWeek(data, store)) : week;
 }
 
 /**
@@ -76,6 +83,12 @@ function pageCache<T>() {
       return value;
     },
     loaded: (key: string): T | undefined => done.get(key),
+    /** Keeps a value made at once, as if it had loaded. */
+    keep(key: string, value: T): T {
+      done.set(key, value);
+      pending.set(key, Promise.resolve(value));
+      return value;
+    },
   };
 }
 

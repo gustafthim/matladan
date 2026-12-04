@@ -247,6 +247,13 @@ the table).
     (`leave` in `Drawer.tsx`, `data-leaving`), Escape included: Safari has no `overlay` transition and hides a
     dialog the moment it closes, so closing first left nothing to see leave.
   - All of it turns off under reduced motion: views swap, the drawer fades where it stands, the table cuts.
+  - A view comes in whole: what slides in is the page as it is when the transition starts. So no `Suspense` inside
+    a `ViewSlide` (`transitions.test.ts`): a boundary there is new on every navigation, and React showed its empty
+    fallback while the view's code loaded, so Veckans matlådor slid in empty and popped in after. Without one, the
+    navigation waits. For the same reason the store picker prefetches `/matlador/`, a demo week is made in the
+    list's first render from the demo data the picker has loaded (`loadedWeek`; React runs a view's effects only
+    after the transition, so the list slid in on its skeleton), and the first six cards' icons are eager, not lazy:
+    React holds a transition for eager images on screen (up to 500ms), so the icons don't pop in mid-slide.
 - The tab bar is its own layer in a transition (`view-transition-name: tab-bar`), above the views, still, and
   without a cross-fade. Name layers in `globals.css`, never in a CSS module: CSS Modules hash the name, and the
   rules for it stop matching (`src/app/transitions.test.ts`; `tabs.spec.ts` checks that a view comes in under

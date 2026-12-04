@@ -99,3 +99,34 @@ test("att slå av demoläget glömmer demobutiken och börjar om vid butiksvälj
   await expect(page.getByRole("heading", { name: "Välj din matbutik" })).toBeVisible();
   await expect(page.getByText("Prisdata från")).toBeVisible();
 });
+
+// The list once came in empty: its code loaded under a Suspense boundary inside the view transition, whose empty
+// fallback is what slid in, and the cards popped in once the slide was over. Their icons were lazy, and popped in
+// later still, and the demo week waited for the list's effect, which runs after the slide. What the transition
+// shows is the page as it is when the transition is ready to animate.
+test("listan kommer in hel med övergången: korten och deras ikoner finns när den börjar", async ({ page }) => {
+  await turnOnDemo(page);
+  await page.evaluate(() => {
+    const original = document.startViewTransition.bind(document);
+    document.startViewTransition = ((...args: Parameters<typeof original>) => {
+      const transition = original(...args);
+      void transition.ready.then(() => {
+        const icon = document.querySelector<HTMLImageElement>("[data-recipe-card] img");
+        Object.assign(window, {
+          atReady: {
+            heading: document.querySelector("h1")?.textContent,
+            cards: document.querySelectorAll("[data-recipe-card]").length,
+
+            icon: Boolean(icon?.complete && icon.naturalWidth > 0),
+          },
+        });
+      });
+      return transition;
+    }) as typeof document.startViewTransition;
+  });
+
+  await chooseDemoStore(page);
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { atReady?: unknown }).atReady))
+    .toEqual({ heading: "Veckans matlådor", cards: 10, icon: true });
+});

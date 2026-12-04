@@ -41,6 +41,9 @@ import styles from "./WeeklyLunchboxes.module.css";
 /** Recipes shown at first, and added by each "Visa fler". */
 const PAGE_SIZE = 10;
 
+/** The cards that can be above the fold: two rows of three on a wide screen, three rows of two on a phone. */
+const ABOVE_THE_FOLD = 6;
+
 interface WeeklyLunchboxesProps {
   store: SelectedStore;
   onChangeStore: () => void;
@@ -264,6 +267,7 @@ function RecipeList({ recipes, matches, listRef, onOpen }: RecipeListProps) {
               match={matches.get(recipe.id)}
               onOpen={onOpen}
               tour={index === 0}
+              eager={index < ABOVE_THE_FOLD}
             />
           ))}
         </ol>
@@ -349,12 +353,15 @@ function RecipeCard({
   match,
   onOpen,
   tour,
+  eager,
 }: {
   recipe: Recipe;
   match?: LeftoverMatch;
   onOpen: () => void;
   /** The card the tour points at: the first. */
   tour: boolean;
+  /** Its icon loads at once (DishIcon). */
+  eager: boolean;
 }) {
   const kind = recipeKind(recipe);
   const onSale = recipe.matchedIngredients.length;
@@ -367,7 +374,7 @@ function RecipeCard({
       data-tour={tour ? "recipe" : undefined}
       data-recipe-card={recipe.id}
     >
-      <DishIcon kind={kind} className={styles.dish} />
+      <DishIcon kind={kind} className={styles.dish} eager={eager} />
       <div className={styles.cardBody}>
         <Link
           className={styles.cardTitle}

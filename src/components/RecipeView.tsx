@@ -436,7 +436,8 @@ interface Removed extends Notice {
 /**
  * "Ta bort ur varukorgen" in the drawer, and its "Ångra". The drawer stays open, now offering "Lägg i
  * varukorgen". The focus follows the button that replaces the one it was on: from "Ta bort" to "Lägg i
- * varukorgen", and back to "Ta bort" once undone, from "Ångra" or from the disabled "I varukorgen" (Ctrl+Z).
+ * varukorgen", and back to "Ta bort" once undone, from "Ångra" or from "Lägg i varukorgen" (Ctrl+Z), which
+ * turns into the disabled "I varukorgen" and would drop the focus.
  */
 function useRemoval(store: SelectedStore, recipe: Recipe, recipes: readonly Recipe[], pantry: Pantry) {
   const { plan, update } = useStorePlan(store);

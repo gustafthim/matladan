@@ -181,10 +181,16 @@ test("kalendern har veckodagarna bredvid varandra, med veckans datum, och öppna
   await expect(days.first()).toContainText("Mån30");
   await expect(days.last()).toContainText("Sön6");
 
+  // The week scrolls smoothly to today: let it arrive, then measure every slot in one go, so no box is read
+  // mid-scroll while another was read before it.
+  await expect(calendar.getByLabel("Torsdag lunch")).toBeInViewport();
+  await page.waitForFunction(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   // Side by side: Monday to Sunday along one row, lunch above dinner in each.
-  const box = async (label: string) => (await calendar.getByLabel(label).boundingBox())!;
-  const [monday, tuesday, sunday, mondayDinner] = await Promise.all(
-    ["Måndag lunch", "Tisdag lunch", "Söndag lunch", "Måndag middag"].map(box),
+  const [monday, tuesday, sunday, mondayDinner] = await calendar.evaluate((element) =>
+    ["Måndag lunch", "Tisdag lunch", "Söndag lunch", "Måndag middag"].map((label) => {
+      const slot = element.querySelector(`[aria-label="${label}"]`)!.getBoundingClientRect();
+      return { x: slot.x, y: slot.y };
+    }),
   );
   expect(Math.round(tuesday.y)).toBe(Math.round(monday.y));
   expect(tuesday.x).toBeGreaterThan(monday.x);

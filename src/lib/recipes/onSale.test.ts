@@ -66,6 +66,23 @@ describe("markOnSale", () => {
     expect(markOnSale(tacos, ["lövbiff", "färs av nöt"])).toBe(tacos);
     expect(markOnSale(tacos, ["nötfärs"]).ingredients[0].onSale).toEqual(["nötfärs"]);
   });
+
+  it("never marks a line by a compound with another head, either way round", () => {
+    const soppa = recipe({
+      missingIngredients: ["kycklingbuljong", "tomatpuré", "sötpotatis", "potatis"],
+      ingredients: [
+        line("1 l kycklingbuljong"),
+        line("2 msk tomatpuré"),
+        line("1 sötpotatis"),
+        line("600 g potatis"),
+      ],
+    });
+    const marked = (names: string[]) => markOnSale(soppa, names).ingredients.map((l) => l.onSale);
+
+    expect(markOnSale(soppa, ["kyckling", "tomat"])).toBe(soppa);
+    expect(marked(["potatis"])).toEqual([[], [], [], ["potatis"]]);
+    expect(marked(["sötpotatis"])).toEqual([[], [], ["sötpotatis"], []]);
+  });
 });
 
 describe("byOfferShare", () => {

@@ -203,6 +203,42 @@ test("kalendern har veckodagarna bredvid varandra, med veckans datum, och öppna
   await expect(calendar.getByLabel("Torsdag lunch")).toBeInViewport();
 });
 
+test("kalenderns väljare visar matlådorna i appens lista, inom skärmen, och går att använda med tangentbordet", async ({
+  page,
+}) => {
+  await chooseLiveStore(page, [wok]);
+  await openFirstRecipe(page);
+  await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
+  await closeRecipe(page);
+  await openWeek(page);
+  const calendar = page.getByRole("region", { name: "Kalender" });
+
+  // A tap opens the list (Picker.module.css): each lunchbox with how many are left, inside the screen.
+  const monday = calendar.getByLabel("Måndag lunch");
+  await monday.click();
+  const wokChoice = monday.getByRole("option", { name: /Kycklingwok/ });
+  await expect(wokChoice).toBeVisible();
+  await expect(wokChoice).toContainText("4 kvar");
+  const box = (await wokChoice.boundingBox())!;
+  const screen = page.viewportSize()!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(screen.width);
+  expect(box.y + box.height).toBeLessThanOrEqual(screen.height);
+  await wokChoice.click();
+  await expect(monday).toHaveValue("r1");
+  await expect(calendar.getByRole("status")).toHaveText("1 av 4 utlagda");
+
+  // The keyboard alone: Space opens it, the arrows move, Enter picks.
+  const tuesday = calendar.getByLabel("Tisdag lunch");
+  await tuesday.focus();
+  await page.keyboard.press("Space");
+  await expect(tuesday.getByRole("option", { name: /Kycklingwok/ })).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(tuesday).toHaveValue("r1");
+  await expect(calendar.getByRole("status")).toHaveText("2 av 4 utlagda");
+});
+
 test.describe("inköpslistan", () => {
   // The chicken's row wherever it shows: on the list, or in an open section.
   const chicken = (page: Page) => page.getByRole("listitem").filter({ hasText: "Kycklingfilé" });

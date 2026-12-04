@@ -5,6 +5,9 @@
   --ink: #1a120b;
   --tomato: #d9531e;
   --oat: #b9a68c;
+  /* The veil that darkens the table photo behind the views (Table.module.css): a lighter, warm black than ink,
+     so the table stays a warm surface rather than going brown-black. Ink stays the colour of text. */
+  --veil: #2c2723;
   /* The table under the photo, while it loads or where it has none: the photo's dark wood. */
   --wood: #2b1a10;
   /* Muted text on cream: oat darkened until it reads at 4.5:1. Oat itself is for lines and text on the wood. */
@@ -66,6 +69,13 @@
   --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
   /* A camera move: a slow start, a quick middle and a soft landing (a view settling in, the table's zoom). */
   --ease-camera: cubic-bezier(0.65, 0, 0.35, 1);
+  /* A press (see "A press answers at once" below): how far a control sinks under the finger, and how long it
+     takes. With --ease-calm most of the way is in the first 80ms, so the press is felt at once and the release
+     settles. */
+  --press: 0.96;
+  --press-small: 0.92;
+  --press-large: 0.98;
+  --press-time: 240ms;
   /* The tab bar's row of tabs (TabBar.module.css), without the home indicator's room under it. */
   --tab-bar-height: 64px;
   /* On a wider screen, how far the tab bar's dock floats above the bottom edge. */
@@ -146,6 +156,53 @@ body {
 
 a {
   color: inherit;
+}
+
+/* A press answers at once. Every control sinks a little under the finger, to `--press-to`, which is `--press`
+   unless its module says otherwise: `--press-small` for an icon button, `--press-large` for a card or a row, and
+   1 for none. The release settles back the same calm way. Under reduced motion nothing moves; the control darkens a touch
+   instead. :where keeps all of it at zero specificity, so a module's own rules always win. A module that sets its
+   own `transition` lists `scale` in it, and sets `--press-to` rather than `scale`, so reduced motion stays here.
+   On iOS there is no grey tap flash and no wait for a double-tap zoom. */
+:where(button, summary, a[class], [role="button"], select) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: scale var(--press-time) var(--ease-calm);
+}
+
+:where(button, summary, a[class], [role="button"], select):where(:active:not(:disabled)) {
+  scale: var(--press-to, var(--press));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(button, summary, a[class], [role="button"], select):where(:active:not(:disabled)) {
+    scale: none;
+    filter: brightness(0.94);
+  }
+}
+
+/* What a disclosure opens comes into view as its chevron turns, rather than at once: it fades in and settles
+   down into place. Only where the browser can style a details' content; elsewhere it opens as before. */
+@supports selector(::details-content) {
+  details::details-content {
+    opacity: 0;
+    translate: 0 -4px;
+    transition:
+      opacity 200ms ease-out,
+      translate 240ms var(--ease-calm),
+      content-visibility 240ms allow-discrete;
+  }
+
+  details[open]::details-content {
+    opacity: 1;
+    translate: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  details::details-content {
+    transition: none;
+  }
 }
 
 /* The page under a modal (the recipe drawer) stays put; the gutter is kept, so nothing shifts sideways. */

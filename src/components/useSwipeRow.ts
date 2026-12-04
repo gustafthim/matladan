@@ -16,6 +16,7 @@ import {
   type Sample,
   type Side,
 } from "@/lib/swipe";
+import { reducedMotion, tick } from "@/lib/motion/feedback";
 
 /** "leaving": ticked or restored, on its way out. "entering": back from an undo or a restore. */
 export type RowPhase = "idle" | "leaving" | "entering";
@@ -56,8 +57,6 @@ const CLICK_AFTER_SWIPE_MS = 400;
 /** A thrown row travels a little past the edge, so it leaves at speed instead of easing into it. */
 const PAST_EDGE = 1.15;
 
-const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 /**
  * iOS-style swipe actions on a list row, one each way: the row's surface follows the finger and reveals the
  * action for the way it is pulled (the row's `data-swipe`), then either springs back or slides out and the
@@ -89,7 +88,7 @@ export function useSwipeRow({ directions, travel, phase, alone, onLeft, onEntere
     if (side) row.dataset.swipe = side;
     else delete row.dataset.swipe;
     const armed = armedSide(x, width, latest.current.directions) !== null;
-    if (armed && !row.hasAttribute("data-armed") && gesture.current) navigator.vibrate?.(8);
+    if (armed && !row.hasAttribute("data-armed") && gesture.current) tick();
     row.toggleAttribute("data-armed", armed);
   }, []);
 

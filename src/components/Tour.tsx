@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
+import { reducedMotion } from "@/lib/motion/feedback";
 import { activeStep, advance, arrive, restart, skip, type Active } from "@/lib/tour/progress";
 import { viewOf, type Step } from "@/lib/tour/steps";
 import { updateProgress, useTour } from "@/lib/tour/useTour";
@@ -328,6 +329,3 @@ function focusIn(element: HTMLElement): boolean {
   return control !== null;
 }
 
-function reducedMotion(): boolean {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}

@@ -155,11 +155,6 @@
   box-shadow: var(--shadow-row);
   cursor: pointer;
   touch-action: manipulation;
-  transition: scale 120ms ease-out;
-}
-
-.add:active:not(:disabled) {
-  scale: 0.97;
 }
 
 .add:disabled {
@@ -192,11 +187,6 @@
   border: none;
   border-radius: var(--radius);
   cursor: pointer;
-  transition: scale 100ms ease-out;
-}
-
-.hintAction:active {
-  scale: 0.97;
 }
 
 .hintAction:focus-visible {
@@ -210,6 +200,10 @@
   .add,
   .cookNumber {
     transition: none;
+  }
+
+  .cookStep:active .cookNumber {
+    scale: none;
   }
 }
 
@@ -287,7 +281,7 @@
 }
 
 .cookStep:active .cookNumber {
-  scale: 0.9;
+  scale: var(--press-small);
 }
 
 .cookStep[data-done] .cookNumber {
@@ -333,11 +327,17 @@
   border-radius: var(--radius);
 }
 
-.original:hover,
 .original:focus-visible {
   text-decoration: underline;
   outline: 3px solid var(--tomato);
   outline-offset: 2px;
+}
+
+/* Only under a pointer, and without the ring: on a phone it would stay after the tap and look focused. */
+@media (hover: hover) {
+  .original:hover {
+    text-decoration: underline;
+  }
 }
 
 /* Where the offer is from: the chain's own page for the product, a finger-sized link under the offer. */
@@ -538,17 +538,11 @@
   border-radius: var(--radius);
   cursor: pointer;
   touch-action: manipulation;
-  transition: scale 120ms ease-out;
 }
 
 /* By the confirmation the drawer itself is cream-shade, so "Ångra" is cream, as the leftover hint's tap. */
 .detourUndo {
   background: var(--cream);
-}
-
-.detourLater:active,
-.detourUndo:active {
-  scale: 0.97;
 }
 
 .detourLater:focus-visible,

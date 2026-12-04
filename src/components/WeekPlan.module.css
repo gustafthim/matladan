@@ -192,17 +192,20 @@
   display: block;
   background: var(--cream-shade);
   border-radius: var(--radius);
-  transition: scale 120ms ease-out;
+  /* The cell gives under the finger, through the select over it; a meal set in it fills in. */
+  transition:
+    scale var(--press-time) var(--ease-calm),
+    background-color 160ms ease-out;
+}
+
+.slot:has(.picker:active) {
+  scale: var(--press);
 }
 
 /* A planned meal glows faintly tomato, like a plate set on the table. */
 .slot[data-filled] {
   background: color-mix(in srgb, var(--tomato) 16%, var(--cream));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tomato) 30%, transparent);
-}
-
-.slot:active {
-  scale: 0.96;
 }
 
 /* Inside the cell: the scrolling row would cut off a ring outside it. */
@@ -253,8 +256,10 @@
   color: var(--ink-muted);
 }
 
-/* The native select over the whole cell: invisible, but it takes the tap and opens the phone's picker. */
+/* The native select over the whole cell: invisible, but it takes the tap and opens the phone's picker. The cell
+   sinks, not the select. */
 .picker {
+  --press-to: 1;
   position: absolute;
   inset: 0;
   width: 100%;
@@ -302,9 +307,14 @@
   text-decoration: none;
 }
 
-.itemTitle:hover,
 .itemTitle:focus-visible {
   text-decoration: underline;
+}
+
+@media (hover: hover) {
+  .itemTitle:hover {
+    text-decoration: underline;
+  }
 }
 
 .itemControls {
@@ -327,10 +337,16 @@
   cursor: pointer;
 }
 
-.remove:hover,
 .remove:focus-visible {
   color: var(--ink);
   text-decoration: underline;
+}
+
+@media (hover: hover) {
+  .remove:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
 }
 
 .remove:focus-visible {
@@ -395,11 +411,6 @@
   border-radius: var(--radius);
   cursor: pointer;
   touch-action: manipulation;
-  transition: scale 100ms ease-out;
-}
-
-.addMore:active {
-  scale: 0.97;
 }
 
 .addMore:focus-visible {
@@ -457,7 +468,8 @@
     transition: none;
   }
 
-  .slot:active {
+  .slot:has(.picker:active) {
     scale: none;
+    filter: brightness(0.94);
   }
 }

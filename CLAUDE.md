@@ -24,6 +24,7 @@ so contrast comes before looks. Only these tokens, defined in `src/app/globals.c
 | `--tomato`     | `#D9531E` | The one accent: primary buttons, the current tab, tags, focus rings |
 | `--oat`        | `#B9A68C` | Small labels on the wood, chip borders, the "Hemma" swipe, scrollbars |
 | `--wood`       | `#2B1A10` | The table where the photo doesn't reach (and while it loads)        |
+| `--veil`       | `#2C2723` | The veil darkening the table photo: a lighter, warm black than ink  |
 | `--ink-muted`  | `#6B5743` | Secondary text on cream (oat darkened until it passes AA)           |
 
 Mixes of them, also tokens: `--ink-soft` (secondary text on thin glass), `--line` (separators),
@@ -233,6 +234,33 @@ the table).
   rules for it stop matching (`src/app/transitions.test.ts`; `tabs.spec.ts` checks that a view comes in under
   the bar). A layer's snapshot has no backdrop, so mid-transition the bar's glass shows what passes under it
   unblurred, at its 6%.
+
+### Feedback on a tap
+Every tap answers at once, subtly, so the visitor sees it took and feels in control.
+- **The press is CSS, in one place** (`globals.css`, "A press answers at once"):
+  - Every `button`, `summary`, classed link, `[role="button"]` and `select` sinks to `--press-to` while held.
+    That is `--press` (0.96) by default; a module sets `--press-small` (0.92) for an icon button,
+    `--press-large` (0.98) for a card or a row, or 1 for none.
+  - It takes `--press-time` on `--ease-calm` both ways.
+  - A module sets `--press-to`, never `scale` on `:active`, so reduced motion stays in that one rule. Under
+    reduced motion nothing moves; the control darkens a touch (`brightness(0.94)`).
+  - A module with its own `transition` lists `scale` in it.
+  - Where something else sinks than the element that is pressed, the module says so and handles reduced motion
+    itself. That covers a card through its title's link, a week cell through its invisible select, the tab's
+    icon capsule and a rating's digit.
+- **What a tap changes moves a little** (`src/lib/motion/feedback.ts`):
+  - A count that changes lifts and settles (`bump`, `useBumpOnChange`, `Bumped` for a number in running text).
+    That covers the stepper, the Handla badge, "N av M klara", the total, the filter count and a week cell.
+  - A check or a choice just made grows in (`pop`): a cooking step's ✓ and the rating's digit.
+  - A colour that changes with the state glides for 160ms (a chip, a digit, a cell).
+  - What a disclosure opens fades in and settles 4px down. That is `::details-content` where the browser has
+    it, `@starting-style` for the row details and the filter panel.
+  - Never on the first render: a value that is just shown stays still. Never under reduced motion.
+- **Haptics:** `tick()` gives a short vibration when something is confirmed: an item in the cart or at home, a
+  recipe in the basket, a cooking step done, and a swipe that arms. Only Chrome on Android has the Vibration
+  API; iPhone has no web haptics, so there it is silent. Don't use the hidden-switch trick, which iOS closed.
+- **Hover is for pointers:** wrap `:hover` in `@media (hover: hover)`, or it sticks after a tap on a phone. Keep
+  the focus ring off `:hover`, or a tapped link looks focused.
 
 ### Minimalism
 

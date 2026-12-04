@@ -51,6 +51,13 @@ const glass = mix(cream, 0.8, wood);
 /** `--ink-soft`, ink at 72% over that glass. */
 const inkSoft = mix(ink, 0.72, glass);
 const thickGlass = mix(cream, 0.94, wood);
+/** A bright plate in the table photo, the worst case for cream type on the table. */
+const plate: Rgb = [242, 234, 223];
+/** The inner views' veil over that plate (Table.module.css): 50% all over, then the gradient's 54% at mid-screen
+    and its 34% lower down, where the cards begin. */
+const veil = rgb("veil");
+const veiledMid = mix(veil, 0.54, mix(veil, 0.5, plate));
+const veiledLow = mix(veil, 0.34, mix(veil, 0.5, plate));
 
 describe("the palette's pairs pass WCAG AA", () => {
   it.each([
@@ -63,6 +70,8 @@ describe("the palette's pairs pass WCAG AA", () => {
     ["soft ink (placeholders) on thin glass without blur", inkSoft, glass, TEXT],
     ["muted ink on thick glass without blur", inkMuted, thickGlass, TEXT],
     ["cream on the wood", cream, wood, TEXT],
+    ["cream on a bright plate under the veil, mid-screen", cream, veiledMid, TEXT],
+    ["cream on a bright plate under the veil, lower down", cream, veiledLow, TEXT],
     ["oat on the wood (muted text on the table)", oat, wood, TEXT],
     ["a tomato focus ring on cream", tomato, cream, LARGE],
     ["a tomato focus ring on the wood", tomato, wood, LARGE],

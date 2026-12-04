@@ -11,7 +11,8 @@ jobs:
   test:
     name: Lint, typer, enhetstester, bygge och Playwright
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Playwright alone takes 16-19 minutes over three projects; 20 left no room for a retry.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

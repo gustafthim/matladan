@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useBumpOnChange } from "@/lib/motion/feedback";
 import { FILTER_GROUP_LABELS, groupFilters, type Filter } from "@/lib/recipes/filter";
 import { useSpaceBelow } from "@/lib/useSpaceBelow";
 import styles from "./FilterMenu.module.css";
@@ -20,6 +21,7 @@ interface FilterMenuProps {
 /** A "Filter" button opening every filter in a panel that floats over the page, grouped by kind. */
 export function FilterMenu({ filters, chosen, matching, onToggle, onClear }: FilterMenuProps) {
   const [open, setOpen] = useState(false);
+  const count = useBumpOnChange<HTMLSpanElement>(chosen.size);
   const panelId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const rootRef = useSpaceBelow<HTMLDivElement>(open, MIN_PANEL_PX);
@@ -43,7 +45,7 @@ export function FilterMenu({ filters, chosen, matching, onToggle, onClear }: Fil
       >
         Filter
         {chosen.size > 0 && (
-          <span className={styles.count} aria-hidden="true">
+          <span ref={count} className={styles.count} aria-hidden="true">
             {chosen.size}
           </span>
         )}

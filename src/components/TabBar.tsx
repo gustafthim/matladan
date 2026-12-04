@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { bump, useBumpOnChange } from "@/lib/motion/feedback";
 import { totalPortions, type Plan } from "@/lib/plan/plan";
 import { useStorePlan } from "@/lib/plan/usePlan";
 import { useSelectedStore } from "@/lib/stores/useSelectedStore";
@@ -122,14 +123,20 @@ function TabLink({ tab, plan, current, move }: TabLinkProps) {
         <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           {tab.icon}
         </svg>
-        {counted && (
-          <span className={styles.badge} aria-hidden="true">
-            {counted.count}
-          </span>
-        )}
+        {counted && <Badge count={counted.count} />}
       </span>
       <span className={styles.label}>{tab.label}</span>
     </Link>
+  );
+}
+
+/** The count on a tab: it lifts a moment each time it changes, so a tap elsewhere shows here too. */
+function Badge({ count }: { count: number }) {
+  const ref = useBumpOnChange<HTMLSpanElement>(count);
+  return (
+    <span ref={ref} className={styles.badge} aria-hidden="true">
+      {count}
+    </span>
   );
 }
 
@@ -140,11 +147,7 @@ export function basketIcon(): HTMLElement | null {
 
 /** The basket takes the recipe in: a small lift and settle, and nothing under reduced motion. */
 export function receiveInBasket() {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  basketIcon()?.animate([{ scale: 1 }, { scale: 1.18, offset: 0.35 }, { scale: 1 }], {
-    duration: 360,
-    easing: "cubic-bezier(0.33, 1, 0.68, 1)",
-  });
+  bump(basketIcon(), 1.18);
 }
 
 function withSlash(pathname: string): string {

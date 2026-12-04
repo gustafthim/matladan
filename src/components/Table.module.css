@@ -56,14 +56,14 @@
   background:
     linear-gradient(
       180deg,
-      color-mix(in srgb, var(--ink) 50%, transparent) 0%,
-      color-mix(in srgb, var(--ink) 26%, transparent) 20%,
-      color-mix(in srgb, var(--ink) 20%, transparent) 50%,
-      color-mix(in srgb, var(--ink) 12%, transparent) 70%,
-      color-mix(in srgb, var(--ink) 8%, transparent) 80%,
-      color-mix(in srgb, var(--ink) 52%, transparent) 100%
+      color-mix(in srgb, var(--veil) 50%, transparent) 0%,
+      color-mix(in srgb, var(--veil) 26%, transparent) 20%,
+      color-mix(in srgb, var(--veil) 20%, transparent) 50%,
+      color-mix(in srgb, var(--veil) 12%, transparent) 70%,
+      color-mix(in srgb, var(--veil) 8%, transparent) 80%,
+      color-mix(in srgb, var(--veil) 52%, transparent) 100%
     ),
-    radial-gradient(120% 85% at 50% 48%, transparent 45%, color-mix(in srgb, var(--ink) 48%, transparent) 100%);
+    radial-gradient(120% 85% at 50% 48%, transparent 45%, color-mix(in srgb, var(--veil) 48%, transparent) 100%);
   transition: opacity 700ms var(--ease-camera);
 }
 
@@ -76,17 +76,17 @@
 .shade::after {
   content: "";
   background:
-    linear-gradient(color-mix(in srgb, var(--ink) 50%, transparent), color-mix(in srgb, var(--ink) 50%, transparent)),
+    linear-gradient(color-mix(in srgb, var(--veil) 50%, transparent), color-mix(in srgb, var(--veil) 50%, transparent)),
     linear-gradient(
       180deg,
-      color-mix(in srgb, var(--ink) 74%, transparent) 0%,
-      color-mix(in srgb, var(--ink) 54%, transparent) 22%,
-      color-mix(in srgb, var(--ink) 54%, transparent) 50%,
-      color-mix(in srgb, var(--ink) 34%, transparent) 64%,
-      color-mix(in srgb, var(--ink) 12%, transparent) 80%,
-      color-mix(in srgb, var(--ink) 48%, transparent) 100%
+      color-mix(in srgb, var(--veil) 74%, transparent) 0%,
+      color-mix(in srgb, var(--veil) 54%, transparent) 22%,
+      color-mix(in srgb, var(--veil) 54%, transparent) 50%,
+      color-mix(in srgb, var(--veil) 34%, transparent) 64%,
+      color-mix(in srgb, var(--veil) 12%, transparent) 80%,
+      color-mix(in srgb, var(--veil) 48%, transparent) 100%
     ),
-    radial-gradient(120% 85% at 50% 48%, transparent 40%, color-mix(in srgb, var(--ink) 62%, transparent) 100%);
+    radial-gradient(120% 85% at 50% 48%, transparent 40%, color-mix(in srgb, var(--veil) 62%, transparent) 100%);
   opacity: 0;
   transition: opacity 700ms var(--ease-camera);
 }

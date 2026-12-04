@@ -43,7 +43,10 @@
   background: var(--cream-shade);
   border: 1px solid var(--ink-muted);
   border-radius: var(--radius);
-  transition: scale 100ms ease-out;
+  transition:
+    scale var(--press-time) var(--ease-calm),
+    background-color 160ms ease-out,
+    color 160ms ease-out;
 }
 
 .radio:checked + .digit {
@@ -58,7 +61,7 @@
 }
 
 .choice:active .digit {
-  scale: 0.95;
+  scale: var(--press);
 }
 
 .comment {
@@ -116,10 +119,6 @@
   border-color: var(--line);
   box-shadow: none;
   cursor: default;
-}
-
-.form button:disabled:active {
-  scale: none;
 }
 
 /* In the card's place, on the table. Focused by script only, so it needs no ring. */

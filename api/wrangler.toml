@@ -12,17 +12,18 @@ TINYPLATES_BASE_URL = "https://api.tinyplates.dev"
 PRIMAT_BASE_URL = "https://primat.nu/api/v3"
 
 # Two deploy slots share these namespaces (the deploy's slot a is this top-level Worker, slot b `[env.b]`), so
-# they need their ids: without one, wrangler would give slot b namespaces of its own, an empty cache and a
-# second feedback store. The ids are not secrets. `npx wrangler kv namespace list` shows them.
+# both need their ids: without one, wrangler would give slot b namespaces of its own, an empty cache and a
+# second feedback store. The deploy fills in the ids before it deploys, read from slot a's own bindings
+# (deploy.yml, "Hämta KV-id:n från slot a"), so nobody has to look them up.
 [[kv_namespaces]]
 binding = "RECIPE_CACHE"
-id = "REPLACE_WITH_RECIPE_CACHE_ID"
+id = "FILLED_IN_BY_DEPLOY_RECIPE_CACHE"
 
 # The visitors' feedback from the klart view (`POST /feedback`), and its short per-client cooldowns.
 # `npm run feedback` lists and prints it.
 [[kv_namespaces]]
 binding = "FEEDBACK"
-id = "REPLACE_WITH_FEEDBACK_ID"
+id = "FILLED_IN_BY_DEPLOY_FEEDBACK"
 
 # Slot b: the same Worker under another name and URL. The deploy alternates between a and b, so the app on
 # the site keeps the API it was built for until the next deploy (.github/workflows/deploy.yml). Vars and KV
@@ -38,8 +39,8 @@ PRIMAT_BASE_URL = "https://primat.nu/api/v3"
 
 [[env.b.kv_namespaces]]
 binding = "RECIPE_CACHE"
-id = "REPLACE_WITH_RECIPE_CACHE_ID"
+id = "FILLED_IN_BY_DEPLOY_RECIPE_CACHE"
 
 [[env.b.kv_namespaces]]
 binding = "FEEDBACK"
-id = "REPLACE_WITH_FEEDBACK_ID"
+id = "FILLED_IN_BY_DEPLOY_FEEDBACK"

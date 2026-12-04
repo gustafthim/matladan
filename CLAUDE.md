@@ -362,7 +362,8 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
     two deploys, and reloads once (`checkBuild` in `src/lib/api.ts`). What the visitor saved is in localStorage.
   - "Byt tillbaka" (`.github/workflows/swap-back.yml`, run by hand) publishes the previous build again, which
     talks to the other slot, still on its code. It builds nothing and takes about a minute.
-  - Both slots share the KV namespaces (their ids are in `api/wrangler.toml`). The recipes' cache key carries
+  - Both slots share slot a's KV namespaces: the deploy reads their ids from slot a's bindings and fills them into
+    `api/wrangler.toml` for that deploy only, so nobody copies them by hand. The recipes' cache key carries
     the fingerprint of the response's fields (`recipes::response_shape`), so a new shape never meets an old
     app. Bump `pantry:v4` only for a change in meaning that keeps the fields. Primat's bodies are cached as
     Primat sent them.

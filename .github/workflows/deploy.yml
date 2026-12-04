@@ -64,10 +64,26 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - name: Kontrollera att KV-id:na är ifyllda
+      # Both slots share slot a's KV namespaces. Their ids are read from slot a's bindings each time, so they
+      # never have to be copied by hand, and written into wrangler.toml for this deploy only.
+      - name: Hämta KV-id:n från slot a
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          if grep -q REPLACE_WITH wrangler.toml; then
-            echo "::error::api/wrangler.toml saknar KV-id:n (REPLACE_WITH_…). Båda slots måste dela namnrymderna."
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/matladan-api/settings"
+          settings=$(curl -fsS --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api")
+          for binding in RECIPE_CACHE FEEDBACK; do
+            filter='.result.bindings[] | select(.type == "kv_namespace" and .name == $name) | .namespace_id'
+            id=$(jq -r --arg name "$binding" "$filter" <<<"$settings")
+            if ! [[ "$id" =~ ^[0-9a-f]{32}$ ]]; then
+              echo "::error::Hittade inget KV-id för $binding på matladan-api."
+              exit 1
+            fi
+            sed -i "s/FILLED_IN_BY_DEPLOY_$binding/$id/g" wrangler.toml
+          done
+          if grep -q FILLED_IN_BY_DEPLOY wrangler.toml; then
+            echo "::error::wrangler.toml har kvar en plats för ett KV-id."
             exit 1
           fi
 

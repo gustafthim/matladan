@@ -49,7 +49,8 @@ Mixes of them, also tokens: `--ink-soft` (secondary text on thin glass), `--line
   `<picture>` and `srcset` under the base path. Never commit the source photo; credit is in
   `public/images/CREDITS.md`. `tests/e2e/table.spec.ts` checks that every image comes from the site itself
   and the table is hidden from screen readers.
-- No decoration on top of the table: no clouds, cards or grain. The photo is the decoration.
+- No decoration on top of the table: no clouds, cards or grain. The photo is the decoration. The one
+  exception is the landing's notes (below, Views), which the owner chose in the design lab.
 
 ### Glass
 
@@ -77,6 +78,17 @@ the table).
     `src/lib/useTypingPlaceholder.ts`). It stops for good on that visit once the field has focus or text, and
     never starts under reduced motion. The typing is an `aria-hidden` overlay laid exactly over the
     placeholder; the `placeholder` attribute stays static, so a screen reader hears one stable hint.
+    Around the wordmark and the search lie three notes, as if dropped on the table (`DishNotes.tsx`, idea E3
+    from the design lab): a question about what may be cheap and a dish for it ("Fisk på rea? → Laxsoppa"),
+    cream or tomato slips with ink text, a small icon, a slight tilt. Never a price or a product, so the
+    landing promises nothing the visitor's store may not have (`src/lib/landing/dishes.ts`;
+    `rotation.test.ts` checks for prices). One note changes at a time, at an uneven pace around 5.5 s,
+    leaving and coming in with a drop, a pop or a slide (`src/lib/landing/rotation.ts`). They hold while the
+    search has the focus and wait while the tab is hidden; a pause button beside the Demo switch, on the
+    landing only, stops them (WCAG 2.2.2). Under reduced motion the first three just lie there and the
+    button is gone. They are for the eye only (`aria-hidden`, no pointer events), lie under the search's
+    results, never on the wordmark, the search, the header or the footer at any size (`dish-notes.spec.ts`),
+    two on a short phone and none on a landscape one.
   - `/matlador/`: Veckans matlådor, with search, a filter menu, a sort order and the recipe list. While the
     week loads it shows a skeleton of the list (`aria-busy`, a hidden "Laddar veckans matlådor" status, a
     shimmer that stops under reduced motion); a week the page load already has shows at once.
@@ -174,6 +186,7 @@ the table).
   "Prisdata från primat.nu | Recept från Tiny Plates", which the data sources require.
 - The exceptions are what the owner asked for. Demo mode: a "Demo" switch in the header, off by default.
   While it is on, the footer reads "Påhittad demodata", so made-up prices are never taken for real ones.
+  The landing's notes (Views), a question and a dish each, to make the landing less still.
   The guided tour (below), since without it a visitor didn't understand what to do or how to use the app.
   And by the shopping list's total: "Kolla priset på hyllan. Kedjornas kampanjdata kan vara fel.", since
   the chains' campaign data has been seen wrong in the store.
@@ -227,7 +240,7 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   turns into thick cream glass that the cards scroll under, with a soft shadow instead of a line at its
   edge, and solid cream under `prefers-reduced-transparency`.
 - Layout reference: oryzo.ai, for its style only (never its images, fonts, text or code): one full-bleed
-  photo, a huge tight wordmark, one glass control in the middle, nothing else on the landing.
+  photo, a huge tight wordmark, one glass control in the middle, and on the landing only the notes beside.
 - Cards on the inner views are solid cream with ink text; titles, summaries and figures above them sit
   straight on the blurred table in cream, with small uppercase oat labels.
 

@@ -16,6 +16,13 @@
   gap: 16px;
 }
 
+/* The header's controls on the right: the landing's pause button, then the Demo switch. */
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .logo {
   font-size: 1.75rem;
   line-height: 1;

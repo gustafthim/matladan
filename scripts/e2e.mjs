@@ -5,7 +5,8 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
-const env = { ...process.env, NEXT_PUBLIC_API_URL: "https://api.e2e.test" };
+// A build id, so the build check runs (src/lib/api.ts, checkBuild): the mocked API names none unless a test does.
+const env = { ...process.env, NEXT_PUBLIC_API_URL: "https://api.e2e.test", NEXT_PUBLIC_BUILD_ID: "e2e" };
 
 function runNode(script, args) {
   const result = spawnSync(process.execPath, [script, ...args], { stdio: "inherit", env });

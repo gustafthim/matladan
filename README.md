@@ -143,8 +143,15 @@ Därför valdes Primat och inte [Fyndkartan](https://github.com/Armandur/fyndkar
 
 - **Pull request:** `.github/workflows/ci.yml` kör lint, typkontroll, Vitest och Playwright för frontenden,
   och `cargo fmt`, `clippy`, `cargo test` och ett wasm32-bygge för backenden.
-- **Merge till `main`:** `.github/workflows/deploy.yml` kör samma CI, deployar Worker:n med `wrangler`
-  och bygger sedan frontenden med Worker:ns URL och publicerar den till GitHub Pages.
+- **Merge till `main`:** `.github/workflows/deploy.yml` kör samma CI och deployar sedan till en av två slots.
+  - Worker:n finns i två exemplar, `matladan-api` (a) och `matladan-api-b` (b). `slot.json` på sajten visar
+    vilken som är live.
+  - Deployen uppdaterar den som inte är live och bygger frontenden mot den. Publiceringen till GitHub Pages är
+    själva bytet.
+  - Den gamla slotten står orörd till nästa deploy, så öppna flikar fortsätter mot det API de byggdes för.
+  - En flik som står öppen över två deployer laddar om sig en gång.
+- **Byt tillbaka:** kör `.github/workflows/swap-back.yml` för hand (Actions → Byt tillbaka). Den publicerar
+  förra bygget igen, som pratar med den andra slotten, och bygger inget. Kör den igen för att byta framåt.
 
 Secrets som deployen behöver: `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, Workers KV Storage: Edit,
 Account Settings: Read), `CLOUDFLARE_ACCOUNT_ID`, `TINYPLATES_API_KEY` och, för riktiga butiker, `PRIMAT_API_TOKEN`.

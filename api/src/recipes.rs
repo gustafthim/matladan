@@ -1,7 +1,11 @@
 //! The lunchbox recipes the API serves: everything the list and the recipe view show, and for each
 //! ingredient line the pantry names (the store's discounted products) that cover it.
 
+use std::sync::LazyLock;
+
 use serde::Serialize;
+
+use crate::shape;
 
 use crate::tinyplates::{PantryIngredient, PantryRecipe};
 
@@ -324,8 +328,77 @@ fn words_overlap(pantry_name: &str, line_words: &[String]) -> bool {
         })
 }
 
+/// The fingerprint of the shape of `RecipesResponse` (`shape.rs`), from one recipe with every field filled
+/// in, computed once per isolate. It goes into the recipes' cache key, so a slot whose code sends other
+/// fields never serves a body cached by the other slot.
+pub fn response_shape() -> &'static str {
+    static SHAPE: LazyLock<String> = LazyLock::new(|| {
+        let body = serde_json::to_value(full_response()).expect("a recipes response serializes");
+        shape::fingerprint(&body)
+    });
+    &SHAPE
+}
+
+fn full_response() -> RecipesResponse {
+    let text = || "x".to_owned();
+    RecipesResponse {
+        recipes: vec![Recipe {
+            id: text(),
+            title: text(),
+            url: text(),
+            source: Some(text()),
+            description: Some(text()),
+            servings: Some(text()),
+            minutes: Minutes {
+                prep: Some(1),
+                cook: Some(1),
+                total: Some(1),
+            },
+            rating: Some(Rating {
+                value: 1.0,
+                best: Some(1.0),
+                count: 1,
+            }),
+            categories: vec![text()],
+            diets: vec![text()],
+            matched_ingredients: vec![text()],
+            missing_ingredients: vec![text()],
+            ingredients: vec![IngredientLine {
+                text: text(),
+                group: Some(text()),
+                note: Some(text()),
+                optional: false,
+                on_sale: vec![text()],
+            }],
+            steps: vec![Step {
+                text: text(),
+                group: Some(text()),
+            }],
+            notes: vec![text()],
+        }],
+    }
+}
+
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_response_shape_reaches_every_nested_field_and_stays_put() {
+        let paths = shape::key_paths(&serde_json::to_value(full_response()).unwrap());
+        for path in [
+            "recipes[].rating.count",
+            "recipes[].minutes.total",
+            "recipes[].ingredients[].onSale",
+            "recipes[].steps[].group",
+        ] {
+            assert!(
+                paths.iter().any(|p| p == path),
+                "{path} missing from {paths:?}"
+            );
+        }
+        assert_eq!(response_shape(), response_shape());
+        assert_eq!(response_shape().len(), 8);
+    }
     use super::*;
     use crate::tinyplates::parse_pantry;
 

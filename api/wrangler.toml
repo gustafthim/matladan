@@ -11,11 +11,36 @@ ALLOWED_ORIGINS = "https://gustafthim.github.io"
 TINYPLATES_BASE_URL = "https://api.tinyplates.dev"
 PRIMAT_BASE_URL = "https://primat.nu/api/v3"
 
-# No id: the first `wrangler deploy` creates the namespace, later deploys inherit it from the Worker.
+# Two deploy slots share these namespaces (the deploy's slot a is this top-level Worker, slot b `[env.b]`), so
+# both need their ids: without one, wrangler would give slot b namespaces of its own, an empty cache and a
+# second feedback store. The deploy fills in the ids before it deploys, read from slot a's own bindings
+# (deploy.yml, "Hämta KV-id:n från slot a"), so nobody has to look them up.
 [[kv_namespaces]]
 binding = "RECIPE_CACHE"
+id = "FILLED_IN_BY_DEPLOY_RECIPE_CACHE"
 
-# The visitors' feedback from the klart view (`POST /feedback`), and its short per-client cooldowns. No id
-# either: the next `wrangler deploy` creates it. `npm run feedback` lists and prints it.
+# The visitors' feedback from the klart view (`POST /feedback`), and its short per-client cooldowns.
+# `npm run feedback` lists and prints it.
 [[kv_namespaces]]
 binding = "FEEDBACK"
+id = "FILLED_IN_BY_DEPLOY_FEEDBACK"
+
+# Slot b: the same Worker under another name and URL. The deploy alternates between a and b, so the app on
+# the site keeps the API it was built for until the next deploy (.github/workflows/deploy.yml). Vars and KV
+# bindings are not inherited by an environment, so they are repeated here: keep the two in step.
+[env.b]
+name = "matladan-api-b"
+workers_dev = true
+
+[env.b.vars]
+ALLOWED_ORIGINS = "https://gustafthim.github.io"
+TINYPLATES_BASE_URL = "https://api.tinyplates.dev"
+PRIMAT_BASE_URL = "https://primat.nu/api/v3"
+
+[[env.b.kv_namespaces]]
+binding = "RECIPE_CACHE"
+id = "FILLED_IN_BY_DEPLOY_RECIPE_CACHE"
+
+[[env.b.kv_namespaces]]
+binding = "FEEDBACK"
+id = "FILLED_IN_BY_DEPLOY_FEEDBACK"

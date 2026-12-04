@@ -186,6 +186,11 @@ the table).
 - The ingredient list is made to cook from: the amount, the food and a small "Rea" tag. A line with an offer
   or a product behind it is a `<details>`. Opening it shows the pack to look for (name, brand), its price,
   the offer's last day and what the line costs (progressive disclosure). Keep the closed list that plain.
+- A members-only offer (Primat folds it into `offer_price` and sets `member_price` while it runs:
+  `isMemberOffer` in `src/lib/offers/member.ts`) is tagged with the chain's name for it instead of "Rea" and
+  "På rea": "Stammispris" at ICA, "Klubbpris" at Hemköp, "Medlemspris" elsewhere. The app doesn't know whether
+  the visitor is a member, so Handla buys it at the usual price, with the member price beside it, and the
+  week's cost and savings never count it.
 - The tab bar (`TabBar.tsx`) is Apple's tab bar, fixed at the bottom of every `/matlador/` view while a store
   is chosen (not on `/`): Matlådor, Veckan, Handla (with a badge of how many lunchboxes the basket holds) and
   Laga, each an icon over an always visible label, the current one `aria-current="page"` on a tomato capsule
@@ -393,7 +398,7 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   - Both slots share slot a's KV namespaces: the deploy reads their ids from slot a's bindings and fills them into
     `api/wrangler.toml` for that deploy only, so nobody copies them by hand. The recipes' cache key carries
     the fingerprint of the response's fields (`recipes::response_shape`), so a new shape never meets an old
-    app. Bump `pantry:v4` only for a change in meaning that keeps the fields. Primat's bodies are cached as
+    app. Bump `pantry:v5` only for a change in meaning that keeps the fields. Primat's bodies are cached as
     Primat sent them.
   - Keep `[vars]` and `[env.b.vars]` in step: an environment inherits neither vars nor KV bindings.
 - UI text is Swedish; code, comments and commit messages are English.

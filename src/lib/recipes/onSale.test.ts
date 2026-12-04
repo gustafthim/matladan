@@ -59,6 +59,13 @@ describe("markOnSale", () => {
   it("leaves the recipe as it is when nothing more is on offer", () => {
     expect(markOnSale(gryta, ["falukorv", "laxfilé"])).toBe(gryta);
   });
+
+  it("marks mince only by mince, never by a whole cut", () => {
+    const tacos = recipe({ missingIngredients: ["nötfärs"], ingredients: [line("500 g nötfärs")] });
+
+    expect(markOnSale(tacos, ["lövbiff", "färs av nöt"])).toBe(tacos);
+    expect(markOnSale(tacos, ["nötfärs"]).ingredients[0].onSale).toEqual(["nötfärs"]);
+  });
 });
 
 describe("byOfferShare", () => {

@@ -311,6 +311,35 @@ test("öppnar ett recept i en låda bredvid listan, med steg, detaljer och bevis
   await expect(ideas(page)).toHaveCount(2);
 });
 
+test("ett medlemspris visas som det, och en anteckning som raden redan säger visas en gång", async ({ page }) => {
+  const tacos = recipe(4, {
+    title: "Tacos",
+    matchedIngredients: ["lövbiff"],
+    ingredients: [
+      { text: "400 g lövbiff", group: null, note: null, optional: false, onSale: ["lövbiff"] },
+      { text: "5 tortillabröd, 22 cm i diameter", group: null, note: "22 cm i diameter", optional: false, onSale: [] },
+    ],
+  });
+  await serve(page, { recipes: [tacos] });
+  await chooseStore(page);
+  await transitionsDone(page);
+  await page.getByRole("link", { name: "Tacos" }).click();
+  const ingredients = drawer(page).getByRole("region", { name: "Ingredienser" });
+
+  await expect(ingredients.getByText("5 tortillabröd, 22 cm i diameter", { exact: true })).toBeVisible();
+  await expect(ingredients).not.toContainText("22 cm i diameter, 22 cm i diameter");
+
+  // The mock Lövbiff is a members' offer; at Willys it is a Medlemspris, never "Rea" or "På rea".
+  const line = ingredients.getByText("400 g lövbiff").locator("..");
+  await expect(line).toContainText("Medlemspris");
+  await expect(line).not.toContainText("Rea");
+  await ingredients.getByText("400 g lövbiff").click();
+  const proof = ingredients.getByRole("list", { name: "Erbjudanden för 400 g lövbiff" });
+  await expect(proof).toContainText(/Medlemspris\s*99,50\skr/);
+  await expect(proof).toContainText(/ord\. 115,95\skr/);
+  await expect(proof).not.toContainText("På rea");
+});
+
 test("länkar som öppnas i en ny flik säger det och visar var erbjudandet kommer ifrån", async ({ page }) => {
   await serve(page, { recipes: [wok] });
   await chooseStore(page);

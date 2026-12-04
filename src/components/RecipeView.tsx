@@ -5,6 +5,7 @@ import { pop, tick } from "@/lib/motion/feedback";
 import { formatPrice, offerFacts, offerUntil } from "@/lib/offers/format";
 import type { Pantry } from "@/lib/offers/ingredients";
 import { offerLink } from "@/lib/offers/link";
+import { isMemberOffer, memberPriceName } from "@/lib/offers/member";
 import {
   detour,
   nearbySavings,
@@ -21,6 +22,7 @@ import { shoppingList } from "@/lib/plan/shopping";
 import { useDetours } from "@/lib/plan/useDetours";
 import { useStorePlan } from "@/lib/plan/usePlan";
 import type { IngredientLine, LineProduct, Recipe } from "@/lib/recipes/client";
+import { lineNote } from "@/lib/recipes/note";
 import { kronor } from "@/lib/recipes/price";
 import { scaleLine, scaleParts, servingsCount } from "@/lib/recipes/quantity";
 import { distanceText, nameWithoutCity } from "@/lib/stores/nearby";
@@ -466,7 +468,7 @@ function Ingredient({
       ) : (
         <LineText line={line} factor={factor} />
       )}
-      {offers.length > 0 && <span className={styles.tag}>Rea</span>}
+      {offers.length > 0 && <span className={styles.tag}>{offerTag(offers)}</span>}
     </>
   );
 
@@ -757,7 +759,7 @@ function PinIcon() {
 
 /** The proof of the discount: the product on offer, as Primat lists it for the store, and where to see it. */
 function Offer({ offer }: { offer: OfferRow }) {
-  const { price, usualPrice, label, until } = offerFacts(offer);
+  const { price, usualPrice, label, until, member } = offerFacts(offer);
   const link = offerLink(offer);
   return (
     <li className={styles.offer}>
@@ -766,7 +768,7 @@ function Offer({ offer }: { offer: OfferRow }) {
         {offer.brand && <span className={styles.muted}> · {offer.brand}</span>}
       </span>
       <span>
-        <span className={styles.tag}>På rea</span> {price}
+        <span className={styles.tag}>{member ? memberPriceName(offer.chain) : "På rea"}</span> {price}
         {usualPrice && <span className={styles.muted}> ord. {usualPrice}</span>}
         {label && <span className={styles.muted}> · {label}</span>}
       </span>
@@ -806,14 +808,20 @@ function Product({ product }: { product: LineProduct }) {
 /** The line's amount for the lunchboxes chosen, set apart, then the food and its note. */
 function LineText({ line, factor }: { line: IngredientLine; factor: number }) {
   const { amount, rest } = scaleParts(line.text, factor);
+  const note = lineNote(line);
   return (
     <span className={styles.lineText}>
       {amount && <span className={styles.amount}>{amount}</span>}
       {rest}
-      {line.note && <span className={styles.muted}>, {line.note}</span>}
+      {note && <span className={styles.muted}>, {note}</span>}
       {line.optional && <span className={styles.muted}> (valfritt)</span>}
     </span>
   );
+}
+
+/** "Rea", or the members' price's name ("Stammispris") when only members get any of the line's offers. */
+function offerTag(offers: readonly OfferRow[]): string {
+  return offers.every(isMemberOffer) ? memberPriceName(offers[0].chain) : "Rea";
 }
 
 function uniqueOffers(offers: readonly OfferRow[]): OfferRow[] {

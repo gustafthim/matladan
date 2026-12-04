@@ -85,6 +85,7 @@ pub struct PantryName {
 const MIN_MATCH_WORD: usize = 4;
 
 pub fn to_recipe(recipe: PantryRecipe, pantry: &[PantryName]) -> Recipe {
+    let (matched, missing) = recount(&recipe, pantry);
     let ingredients = recipe
         .ingredients
         .iter()
@@ -98,8 +99,8 @@ pub fn to_recipe(recipe: PantryRecipe, pantry: &[PantryName]) -> Recipe {
         .collect();
 
     Recipe {
-        matched_ingredients: local_names(&recipe.matched_ingredients, &recipe.ingredients),
-        missing_ingredients: local_names(&recipe.missing_ingredients, &recipe.ingredients),
+        matched_ingredients: local_names(&matched, &recipe.ingredients),
+        missing_ingredients: local_names(&missing, &recipe.ingredients),
         ingredients,
         id: recipe.id,
         title: recipe.title,
@@ -161,34 +162,134 @@ fn line_for<'a>(name: &str, lines: &'a [PantryIngredient]) -> Option<&'a PantryI
     })
 }
 
+/// Tiny Plates' matched and missing names, with a line it matched only by the wrong cut moved to missing:
+/// the store has lövbiff on offer, not the nötfärs the recipe needs.
+fn recount(recipe: &PantryRecipe, pantry: &[PantryName]) -> (Vec<String>, Vec<String>) {
+    let wrong_cut: Vec<&str> = recipe
+        .ingredients
+        .iter()
+        .filter(|line| matched_by_wrong_cut(line, &recipe.matched_ingredients, pantry))
+        .map(|line| line.name.as_str())
+        .collect();
+    let is_wrong_cut = |name: &String| wrong_cut.iter().any(|cut| name.eq_ignore_ascii_case(cut));
+
+    let matched = recipe
+        .matched_ingredients
+        .iter()
+        .filter(|name| !is_wrong_cut(name))
+        .cloned()
+        .collect();
+    let mut missing = recipe.missing_ingredients.clone();
+    missing.extend(
+        recipe
+            .matched_ingredients
+            .iter()
+            .filter(|name| is_wrong_cut(name))
+            .cloned(),
+    );
+    (matched, missing)
+}
+
 /// Which pantry names cover a line Tiny Plates counted as matched. Tiny Plates doesn't say, so this
 /// compares canonical ids first ("chicken" covers "chicken-breast"), then the Swedish words
 /// ("kyckling" in "kycklingbröst"). Only matched lines are compared, so "chicken" never claims
-/// a "chicken-broth" line that the pantry didn't cover.
+/// a "chicken-broth" line that the pantry didn't cover; and only the same cut, so lövbiff never claims
+/// a nötfärs line.
 fn covered_by(line: &PantryIngredient, matched: &[String], pantry: &[PantryName]) -> Vec<String> {
-    let is_matched = matched
-        .iter()
-        .any(|name| name.eq_ignore_ascii_case(&line.name));
-    if !is_matched {
+    if !is_matched(line, matched) {
         return Vec::new();
     }
-
-    let by_id: Vec<String> = pantry
-        .iter()
-        .filter(|entry| ids_overlap(entry.id.as_deref(), line.ingredient_id.as_deref()))
+    covering(line, pantry, true)
+        .into_iter()
         .map(|entry| entry.name.clone())
+        .collect()
+}
+
+/// Tiny Plates matched the line, but only a product of another cut would cover it.
+fn matched_by_wrong_cut(
+    line: &PantryIngredient,
+    matched: &[String],
+    pantry: &[PantryName],
+) -> bool {
+    is_matched(line, matched)
+        && covering(line, pantry, true).is_empty()
+        && !covering(line, pantry, false).is_empty()
+}
+
+fn is_matched(line: &PantryIngredient, matched: &[String]) -> bool {
+    matched
+        .iter()
+        .any(|name| name.eq_ignore_ascii_case(&line.name))
+}
+
+/// The pantry entries that cover the line: by id where any does, else by its Swedish words. With
+/// `same_cut`, mince and whole cuts never cover each other.
+fn covering<'a>(
+    line: &PantryIngredient,
+    pantry: &'a [PantryName],
+    same_cut: bool,
+) -> Vec<&'a PantryName> {
+    let line_mince = line_is_mince(line);
+    let candidates: Vec<&PantryName> = pantry
+        .iter()
+        .filter(|entry| !same_cut || entry_is_mince(entry) == line_mince)
+        .collect();
+
+    let by_id: Vec<&PantryName> = candidates
+        .iter()
+        .copied()
+        .filter(|entry| ids_overlap(entry.id.as_deref(), line.ingredient_id.as_deref()))
         .collect();
     if !by_id.is_empty() {
         return by_id;
     }
 
     let words = line_words(line);
-    pantry
-        .iter()
+    candidates
+        .into_iter()
         .filter(|entry| words_overlap(&entry.name, &words))
-        .map(|entry| entry.name.clone())
         .collect()
 }
+
+/// Mince is its own shopping: a recipe that needs nötfärs can't be cooked from lövbiff, nor a stew
+/// from mince. Tiny Plates resolves a cut to its animal ("lövbiff" to "beef"), counts "beef" as
+/// matching "ground-beef", and "beef" is a run of "ground-beef", so the ids alone let them meet.
+/// The Swedish word says it more surely than the id: "nötfärs", "blandfärs", "färs av nöt" (and
+/// "färsk", fresh, is not "färs").
+fn line_is_mince(line: &PantryIngredient) -> bool {
+    [line.local_name.as_deref(), line.display.as_deref()]
+        .into_iter()
+        .flatten()
+        .any(says_mince)
+        || id_is_mince(line.ingredient_id.as_deref())
+}
+
+fn entry_is_mince(entry: &PantryName) -> bool {
+    says_mince(&entry.name) || id_is_mince(entry.id.as_deref())
+}
+
+/// A word that ends in "färs": "färs", "nötfärs", "kycklingfärs"; never "färsk" or "färska".
+fn says_mince(text: &str) -> bool {
+    text.to_lowercase()
+        .split(|c: char| !c.is_alphabetic())
+        .any(|word| word.ends_with("färs"))
+}
+
+/// Tiny Plates' ids for mince: "ground-beef", "mixed-ground-meat", "minced-pork". "ground" alone is not
+/// enough: "ground-black-pepper" and "ground-cinnamon" are spices, so it counts only beside a meat.
+fn id_is_mince(id: Option<&str>) -> bool {
+    id.is_some_and(|id| {
+        let parts: Vec<&str> = id.split('-').collect();
+        let minced = parts.iter().any(|part| matches!(*part, "mince" | "minced"));
+        let ground_meat =
+            parts.contains(&"ground") && parts.iter().any(|part| MEATS.contains(part));
+        minced || ground_meat
+    })
+}
+
+const MEATS: &[&str] = &[
+    "beef", "pork", "meat", "chicken", "turkey", "lamb", "veal", "elk", "moose", "venison",
+];
 
 /// One id is the other or a run of its parts: "chicken" and "chicken-breast", "ground-meat" and
 /// "mixed-ground-meat".
@@ -409,6 +510,94 @@ mod tests {
 
         assert_eq!(recipe.ingredients[0].on_sale, ["innerfilé av kyckling"]);
         assert!(recipe.ingredients[1].on_sale.is_empty());
+    }
+
+    // The owner's case at ICA: "500 g nötfärs" showed "Lövbiff Färsk ca 500g Hacksta Köttdisk", which the
+    // app cleans to "lövbiff" and Tiny Plates resolves to its animal.
+    const MINCE: &str = r#"{ "recipes": [
+      { "id": "r2", "title": "Tacos", "url": "https://example.test/tacos", "courses": ["main-course"],
+        "matchedIngredients": ["ground beef", "beef", "coriander"],
+        "missingIngredients": ["tortilla"],
+        "ingredients": [
+          { "name": "ground beef", "ingredientId": "ground-beef", "localName": "nötfärs",
+            "display": "500 g nötfärs", "original": "500 g nötfärs", "optional": false },
+          { "name": "beef", "ingredientId": "beef", "localName": "nötkött",
+            "display": "400 g nötkött i bitar", "original": "400 g nötkött i bitar", "optional": false },
+          { "name": "coriander", "display": "1 kruka färsk koriander",
+            "original": "1 kruka färsk koriander", "optional": false },
+          { "name": "tortilla", "ingredientId": "tortilla", "localName": "tortillabröd",
+            "display": "8 tortillabröd", "original": "8 tortillabröd", "optional": false }
+        ] }
+    ] }"#;
+
+    fn tacos(pantry: &[PantryName]) -> Recipe {
+        let mut recipes = parse_pantry(MINCE).unwrap();
+        to_recipe(recipes.remove(0), pantry)
+    }
+
+    #[test]
+    fn a_whole_cut_never_covers_mince() {
+        for cut in ["lövbiff", "entrecôte", "rostbiff"] {
+            let recipe = tacos(&pantry(&[(cut, Some("beef"))]));
+
+            assert!(
+                recipe.ingredients[0].on_sale.is_empty(),
+                "{cut} covered nötfärs"
+            );
+            assert_eq!(recipe.ingredients[1].on_sale, [cut]);
+        }
+    }
+
+    #[test]
+    fn mince_never_covers_a_whole_cut() {
+        let recipe = tacos(&pantry(&[("nötfärs", Some("ground-beef"))]));
+
+        assert_eq!(recipe.ingredients[0].on_sale, ["nötfärs"]);
+        assert!(recipe.ingredients[1].on_sale.is_empty());
+    }
+
+    #[test]
+    fn a_line_matched_only_by_another_cut_is_missing() {
+        let recipe = tacos(&pantry(&[("lövbiff", Some("beef"))]));
+
+        assert!(!recipe.matched_ingredients.contains(&"nötfärs".to_string()));
+        assert!(recipe.missing_ingredients.contains(&"nötfärs".to_string()));
+        assert!(recipe.matched_ingredients.contains(&"nötkött".to_string()));
+    }
+
+    #[test]
+    fn mince_named_either_way_covers_mince() {
+        // "Nötfärs 12% 500g" cleans to "nötfärs"; "Färs av nöt" may resolve to the animal alone.
+        let by_id = tacos(&pantry(&[
+            ("nötfärs", Some("ground-beef")),
+            ("färs av nöt", Some("beef")),
+        ]));
+        let by_words = tacos(&pantry(&[("färs av nöt", None)]));
+
+        assert_eq!(by_id.ingredients[0].on_sale, ["nötfärs", "färs av nöt"]);
+        assert_eq!(by_words.ingredients[0].on_sale, ["färs av nöt"]);
+        assert!(by_id.matched_ingredients.contains(&"nötfärs".to_string()));
+    }
+
+    #[test]
+    fn fresh_is_not_mince() {
+        // Without ids "färs" sits inside "färsk", but fresh coriander is no mince.
+        let recipe = tacos(&pantry(&[("färs av nöt", None)]));
+
+        assert!(recipe.ingredients[2].on_sale.is_empty());
+    }
+
+    #[test]
+    fn tells_mince_by_word_and_id() {
+        assert!(says_mince("Blandfärs"));
+        assert!(says_mince("färs av nöt"));
+        assert!(!says_mince("lövbiff färsk"));
+        assert!(!says_mince("färska örter"));
+        assert!(id_is_mince(Some("mixed-ground-meat")));
+        assert!(!id_is_mince(Some("beef")));
+        assert!(!id_is_mince(Some("ground-black-pepper")));
+        assert!(!id_is_mince(Some("ground-cinnamon")));
+        assert!(!id_is_mince(None));
     }
 
     #[test]

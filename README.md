@@ -60,7 +60,9 @@ Appen söker, filtrerar och visar 10 åt gången själv, och receptlådan läser
   (`language=sv`, `limit=100`) med varje namns kanoniska id där det finns. `/pantry` matchar bara id:n och
   hela kanoniska namn, så butikens produktnamn ("kotlett benfri") hittar recept först som id. Id:na säger
   också vilken reavara som täcker vilken receptrad (`onSale`); utan dem skickas och jämförs de svenska
-  orden. Svaret sparas i KV i 7 dygn (en timme om id:na inte gick att hämta).
+  orden. Färs och hela styckningsdetaljer täcker aldrig varandra (lövbiff täcker inte nötfärs, och "färsk"
+  är inte "färs"); en rad som Tiny Plates matchade bara med fel detalj räknas som saknad.
+  Svaret sparas i KV i 7 dygn (en timme om id:na inte gick att hämta).
   Gratisnivån ger 50 anrop per dygn.
 - Appen söker med upp till 100 av butikens rabatterade matvaror, 20 per anrop (fem anrop till Worker:n,
   tio till Tiny Plates för en stor butik), och slår ihop svaren. Sedan markerar den varje receptrad som

@@ -12,6 +12,7 @@ import { wholeKronor } from "@/lib/recipes/price";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { useWeek } from "@/lib/useWeek";
 import styles from "./Done.module.css";
+import { Feedback } from "./Feedback";
 import { StoreRequired } from "./StoreRequired";
 
 /** What the week's shopping cost, all in all and per lunchbox: an estimate from the list, not a receipt. */
@@ -45,11 +46,14 @@ function Done({ store }: { store: SelectedStore }) {
         (plan.items.length === 0 ? (
           <p className={styles.status}>Varukorgen är tom.</p>
         ) : (
-          <Costs
-            plan={plan}
-            recipes={state.week.recipes}
-            pantry={state.week.pantry}
-          />
+          <>
+            <Costs
+              plan={plan}
+              recipes={state.week.recipes}
+              pantry={state.week.pantry}
+            />
+            <Feedback chain={store.chain} />
+          </>
         ))}
       <div className={styles.actions}>
         <Link className={styles.primary} href="/matlador/laga/" transitionTypes={["nav-forward"]} data-tour="cook-link">

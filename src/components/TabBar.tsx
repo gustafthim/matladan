@@ -113,6 +113,7 @@ function TabLink({ tab, plan, current }: TabLinkProps) {
       aria-current={current ? "page" : undefined}
       aria-label={counted ? `${tab.label}, ${counted.text}` : undefined}
       transitionTypes={current ? undefined : TAB_SWITCH}
+      data-tour={`tab-${tab.label.toLowerCase()}`}
     >
       <span className={styles.iconWrap}>
         <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">

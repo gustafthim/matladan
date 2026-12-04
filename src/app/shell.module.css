@@ -37,10 +37,13 @@
   visibility: hidden;
 }
 
+/* "Visa guiden" on the left, the data credit on the right. */
 .footer {
   display: flex;
-  justify-content: flex-end;
-  align-items: flex-end;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 24px;
   padding-top: 24px;
 }
 

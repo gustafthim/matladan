@@ -4,6 +4,7 @@ import { Credits, DemoToggle } from "@/components/DemoToggle";
 import { HomeLink } from "@/components/HomeLink";
 import { TabBar } from "@/components/TabBar";
 import { Table } from "@/components/Table";
+import { Tour, TourRestart } from "@/components/Tour";
 import "./globals.css";
 import styles from "./shell.module.css";
 
@@ -30,10 +31,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </header>
           {children}
           <footer className={styles.footer}>
+            <TourRestart />
             <Credits />
           </footer>
         </div>
         <TabBar />
+        <Tour />
       </body>
     </html>
   );

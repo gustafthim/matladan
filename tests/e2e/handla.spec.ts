@@ -25,7 +25,7 @@ const salsa = {
 };
 
 const ideas = (page: Page) => page.getByRole("list", { name: "Matlådeidéer" }).getByRole("listitem");
-const lime = (page: Page) => page.getByRole("listitem").filter({ has: page.getByRole("checkbox", { name: /Lime/ }) });
+const lime = (page: Page) => page.getByRole("listitem").filter({ has: page.getByRole("button", { name: /^Lime/ }) });
 
 async function chooseLiveStore(page: Page) {
   await page.route(RECIPES, (route: Route) => route.fulfill({ json: { recipes: [salsa] } }));
@@ -119,16 +119,15 @@ test("när allt är klart visar en egen vy vad det kostade, exakt i demoläget o
   await openWeek(page);
   await openShopping(page);
 
-  // One row at home, by the button under its details; the rest in the cart.
-  await page.getByRole("button", { name: /^Mer om / }).first().click();
-  await page.getByRole("button", { name: "Hemma", exact: true }).click();
+  // One row at home, the rest in the cart, each by its button.
+  await page.getByRole("button", { name: /: hemma$/ }).first().click();
   await expect(page.getByText(/^Hemma \(1\)$/)).toBeVisible();
   const total = (await page.getByText(/^Totalt \d+/).textContent())!.match(/^Totalt ([\d\s]+ kr)/)![1];
 
-  const boxes = page.getByRole("checkbox");
-  for (let left = (await boxes.count()) - 1; left >= 0; left--) {
-    await boxes.first().click();
-    await expect(boxes).toHaveCount(left);
+  const toCart = page.getByRole("button", { name: /: i korgen$/ });
+  for (let left = (await toCart.count()) - 1; left >= 0; left--) {
+    await toCart.first().click();
+    await expect(toCart).toHaveCount(left);
   }
   await expect(page.getByRole("heading", { name: "Allt klart!" })).toBeVisible();
 

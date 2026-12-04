@@ -27,7 +27,8 @@ so contrast comes before looks. Only these tokens, defined in `src/app/globals.c
 | `--ink-muted`  | `#6B5743` | Secondary text on cream (oat darkened until it passes AA)           |
 
 Mixes of them, also tokens: `--ink-soft` (secondary text on thin glass), `--line` (separators),
-`--cream-shade` (quiet buttons, hover, thumbs) and `--sheen` (the one white: glass's top highlight).
+`--cream-shade` (quiet buttons, hover, thumbs), `--sheen` (the one white: glass's top highlight) and `--tint`
+(the tour's light dimming around the element it points at).
 
 - Text on tomato is ink, never cream (cream on tomato is 3.6:1).
 - Every text pair passes WCAG AA (4.5:1; 3:1 for big text and controls). `src/app/palette.test.ts` checks
@@ -69,6 +70,13 @@ the table).
 
 - Five views:
   - `/`: the landing, with only the store search and the big wordmark as its `h1` (no header wordmark there).
+    The search's hint types itself, so a visitor sees what to type: it deletes "t.ex. Uppsala eller Willys"
+    back to "t.ex. " and types a city and a chain by turns (`src/lib/stores/placeholder.ts`; the demo's own
+    in demo mode, and every example must find stores), calmly (80 ms a letter, 1.6 s on the word, deleted
+    faster), on one timer that waits while the tab is hidden (`src/lib/typing.ts`,
+    `src/lib/useTypingPlaceholder.ts`). It stops for good on that visit once the field has focus or text, and
+    never starts under reduced motion. The typing is an `aria-hidden` overlay laid exactly over the
+    placeholder; the `placeholder` attribute stays static, so a screen reader hears one stable hint.
   - `/matlador/`: Veckans matlådor, with search, a filter menu, a sort order and the recipe list. While the
     week loads it shows a skeleton of the list (`aria-busy`, a hidden "Laddar veckans matlådor" status, a
     shimmer that stops under reduced motion); a week the page load already has shows at once.
@@ -78,12 +86,20 @@ the table).
     is a week view: Monday to Sunday side by side with this week's dates, today marked, and lunch above
     dinner. Each cell shows the lunchbox's emoji and name under an invisible native select, so a phone opens
     its own picker. On a phone the week scrolls sideways and opens on today.
-  - `/matlador/handla/`: the shopping list, with a checkbox per pack count and product, grouped by store
-    category. Swiping a row to the right, or ticking it, puts it in the cart: it slides away, with "Ångra"
-    in a floating bar for 5 seconds, into a closed "I korgen (N)" at the bottom. Swiping it to the left, or
-    "Hemma" in the row's details (for keyboard and screen reader), puts it in "Hemma (N)": it is at home
-    already and leaves the week's cost (`Plan.home`). In a section a swipe the other way puts the row back
-    (`src/components/useSwipeRow.ts`, `src/lib/swipe.ts`). A multi-buy ("3 för 10") counts only where the
+  - `/matlador/handla/`: the shopping list, a row per pack count and product, grouped by store category.
+    Under each row's text, on a line of its own so a long name never crowds them, are two big labelled
+    buttons with icons: "Hemma" (a house) and "I korgen" (a basket), quiet cream-shade with an ink-muted rim,
+    at least 48px tall, named with the product for a screen reader ("Fetaost: hemma"). No checkbox: the
+    buttons are the controls, and the chevron opens the row's details. "I korgen", or a swipe to the right,
+    puts the row in the cart: it slides away, with "Ångra" in a floating bar for 5 seconds, into a closed
+    "I korgen (N)" at the bottom. "Hemma", or a swipe to the left, puts it in "Hemma (N)": it is at home
+    already and leaves the week's cost (`Plan.home`). In a section each row has "Tillbaka till listan", as
+    does a swipe the other way, and with two rows or more "Alla tillbaka till listan" puts the whole section
+    back at once (`placeRows` in `src/lib/plan/plan.ts`), with no question first but an "Ångra" that puts
+    them back where they were. A row leaving with the focus hands it to the same button on the next row, and
+    an undo focuses what it brought back (`src/components/useSwipeRow.ts`, `src/lib/swipe.ts`). Rows clip
+    with `overflow: clip`, never `hidden`: a hidden overflow is a scroll container, and a focus inside a row
+    still sliding in once scrolled it sideways for good. A multi-buy ("3 för 10") counts only where the
     week reaches it, or where the whole bundle costs less than the packs needed (`src/lib/offers/multibuy.ts`,
     `purchase` in `src/lib/plan/shopping.ts`); the row says which. When every row is in the cart or at home,
     "Allt klart!" (a check that draws itself) links on to the next view.
@@ -158,9 +174,46 @@ the table).
   "Prisdata från primat.nu | Recept från Tiny Plates", which the data sources require.
 - The exceptions are what the owner asked for. Demo mode: a "Demo" switch in the header, off by default.
   While it is on, the footer reads "Påhittad demodata", so made-up prices are never taken for real ones.
+  The guided tour (below), since without it a visitor didn't understand what to do or how to use the app.
   And by the shopping list's total: "Kolla priset på hyllan. Kedjornas kampanjdata kan vara fel.", since
   the chains' campaign data has been seen wrong in the store.
 - Screen-reader status messages go in a visually hidden `role="status"` element, not on screen.
+
+### The guided tour
+
+The owner's second exception to "no help text": a tour of coach marks, one short sentence at a time, from the
+store search to Laga, so a 60-year-old knows what to do on every view without too much at once.
+
+- The steps are data in `src/lib/tour/steps.ts`: id, view, the `data-tour` name of the element to point at,
+  one sentence, and how the step moves on: "Nästa", a view opened (`until`), or something the visitor did
+  (`on`), which the component sends with `tourEvent()` (a `CustomEvent("matladan:tour")`). The rules (which
+  step shows where, skip, restart) are pure functions in `src/lib/tour/progress.ts`, unit tested.
+- On Handla the tour teaches "Hemma", then "I korgen" (the buttons and the swipe; doing either moves it on),
+  then the multi-buy, then waits on "Markera alla varor, hemma eller i korgen, så är du klar." by "N av M
+  klara" until the list is done. That step catches up (`catchUp`): the list sends `all-done` whenever it is
+  done and the tour moves on, so a list done before the step showed skips straight past it. Then "Se vad det
+  kostade", the klart view's "Laga mat", and Laga's step.
+- `useTour.ts` keeps the progress in localStorage: the main tour's step, `done` or `skipped` under
+  `matladan:tour:v1`, and Handla's and Laga's first-visit intros under `matladan:tour:intros:v1`. It carries
+  across views and visits. Handla's four steps (ending when the list is done) and Laga's one also show the
+  first time those views open, even when the tour was skipped; the main tour leaves out an intro's steps the
+  visitor has seen.
+- `Tour.tsx` draws it: a tomato ring around the real element, a light `--tint` over the rest (never black),
+  and a bubble of thick cream glass beside it with the sentence, "Nästa" where the step needs it ("Klar" on
+  the last) and "Hoppa över guiden". Ring and bubble are manual popovers in the top layer; while the drawer
+  is open they go inside it, opened after it, so they are above it and not inert. The bubble is placed by
+  script each frame (it follows scrolls, resizes, transitions), faces the element, stays inside the screen
+  and clear of the tab bar, and the element scrolls into view with room for it.
+- On Handla's four steps there is no tint (`tint: false`): the visitor marks rows there, and tinted rows look
+  disabled. "Markera alla varor" keeps its bubble above the progress line (`sideOnly`): with no room there
+  (the list scrolled down) the bubble hides rather than cover the rows, and comes back on the way up. Rows on
+  their way off the list are never tour targets, or the tour would jump, and scroll, to the next one.
+- The bubble takes the focus (so a screen reader reads the step); Tab out of it goes to the element, and
+  Escape or "Hoppa över guiden" ends the tour for good. No animation under reduced motion, and on Handla the
+  first row's peek (it slides left to show "Hemma", right to show "I korgen") is off there too.
+- "Visa guiden" in the footer starts the tour over from the landing.
+- Every e2e test starts with the tour seen (`TOUR_DONE`, seeded by `playwright.config.ts`); `tour.spec.ts`
+  starts from nothing and walks the whole tour with real taps.
 
 ### Layout
 

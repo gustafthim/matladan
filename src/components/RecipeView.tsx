@@ -13,6 +13,7 @@ import type { IngredientLine, LineProduct, Recipe } from "@/lib/recipes/client";
 import { kronor } from "@/lib/recipes/price";
 import { scaleLine, scaleParts, servingsCount } from "@/lib/recipes/quantity";
 import type { SelectedStore } from "@/lib/stores/selection";
+import { tourEvent } from "@/lib/tour/useTour";
 import { ExternalLink } from "./ExternalLink";
 import { PortionStepper } from "./PortionStepper";
 import styles from "./RecipeView.module.css";
@@ -64,13 +65,15 @@ export function RecipeDetails({ store, recipe, recipes, pantry, titleId }: Recip
           value={portions}
           onChange={setChosen}
           label="Antal matlådor"
+          tour="portions"
         />
         <AddToBasket
           inBasket={inBasket}
           portions={portions}
-          onAdd={() =>
-            update((current) => setPortions(current, recipe.id, portions, recipe))
-          }
+          onAdd={() => {
+            update((current) => setPortions(current, recipe.id, portions, recipe));
+            tourEvent("added");
+          }}
         />
         {inBasket > 0 && (
           <Link
@@ -80,6 +83,7 @@ export function RecipeDetails({ store, recipe, recipes, pantry, titleId }: Recip
             replace
             transitionTypes={["nav-forward"]}
             data-primary={inBasket === portions || undefined}
+            data-tour="week-link"
           >
             Visa veckan
           </Link>
@@ -349,6 +353,7 @@ function AddToBasket({
         className={styles.add}
         onClick={onAdd}
         disabled={done}
+        data-tour="add"
       >
         {done && <span aria-hidden="true">✓ </span>}
         {label}

@@ -4,11 +4,14 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { loadDemoData } from "@/lib/demo/data";
 import { useDemoMode } from "@/lib/demo/mode";
+import { DEMO_STORE_HINT, STORE_HINT } from "@/lib/stores/placeholder";
 import { searchStores } from "@/lib/stores/search";
 import { getStoreSource } from "@/lib/stores/source";
 import { chainLabel, storeKey, type Store } from "@/lib/stores/types";
 import { useSelectedStore } from "@/lib/stores/useSelectedStore";
+import { staticPlaceholder } from "@/lib/typing";
 import { useSpaceBelow } from "@/lib/useSpaceBelow";
+import { useTypingPlaceholder } from "@/lib/useTypingPlaceholder";
 import styles from "./StorePicker.module.css";
 
 type LoadState =
@@ -78,6 +81,9 @@ interface StoreSearchProps {
 function StoreSearch({ state, onRetry, onSelect }: StoreSearchProps) {
   const inputId = useId();
   const [query, setQuery] = useState("");
+  const [focused, setFocused] = useState(false);
+  const hint = useDemoMode().on ? DEMO_STORE_HINT : STORE_HINT;
+  const typed = useTypingPlaceholder(hint, { enabled: !focused && query === "" });
   const results = useMemo(
     () => (state.status === "ready" ? searchStores(state.stores, query) : []),
     [state, query],
@@ -97,19 +103,29 @@ function StoreSearch({ state, onRetry, onSelect }: StoreSearchProps) {
   }
 
   return (
-    <div className={styles.search} ref={searchRef}>
+    <div className={styles.search} ref={searchRef} data-tour="store-search">
       <input
         id={inputId}
         type="search"
         aria-label="Sök på butik, ort eller postnummer"
         className={styles.input}
-        placeholder="t.ex. Uppsala eller Willys"
+        placeholder={staticPlaceholder(hint)}
+        data-typing={typed !== null || undefined}
         autoComplete="off"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         onKeyDown={(event) => event.key === "Escape" && setQuery("")}
         disabled={state.status === "loading"}
       />
+      {/* The typing is drawn over the field for the eye only: the placeholder itself stays the static hint, so a
+          screen reader never hears half a word or a hint that keeps changing. */}
+      {typed !== null && (
+        <span className={styles.typed} aria-hidden="true" data-testid="typing-placeholder">
+          {typed}
+        </span>
+      )}
       <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <circle cx="10.5" cy="10.5" r="6.5" />
         <path d="m15.5 15.5 5 5" />

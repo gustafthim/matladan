@@ -218,7 +218,7 @@ function Calendar({
   const canFill = out < total && SLOTS.some((slot) => !plan.slots[slot]);
 
   return (
-    <section className={styles.card} aria-labelledby="calendar-title">
+    <section className={styles.card} aria-labelledby="calendar-title" data-tour="calendar">
       <div className={styles.cardHead}>
         <h2 id="calendar-title" className={styles.heading}>
           Kalender

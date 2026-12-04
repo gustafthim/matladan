@@ -57,6 +57,7 @@ describe("the palette's pairs pass WCAG AA", () => {
     ["ink on cream", ink, cream, TEXT],
     ["muted ink on cream", inkMuted, cream, TEXT],
     ["muted ink on the tinted cream", inkMuted, creamShade, TEXT],
+    ["ink on the tinted cream (the shopping list's buttons)", ink, creamShade, TEXT],
     ["ink on tomato (buttons, tags, the current tab)", ink, tomato, TEXT],
     ["ink on thin glass without blur", ink, glass, TEXT],
     ["soft ink (placeholders) on thin glass without blur", inkSoft, glass, TEXT],
@@ -65,7 +66,8 @@ describe("the palette's pairs pass WCAG AA", () => {
     ["oat on the wood (muted text on the table)", oat, wood, TEXT],
     ["a tomato focus ring on cream", tomato, cream, LARGE],
     ["a tomato focus ring on the wood", tomato, wood, LARGE],
-    ["muted ink lines (checkbox rims) on cream", inkMuted, cream, LARGE],
+    ["muted ink lines (button rims) on cream", inkMuted, cream, LARGE],
+    ["muted ink lines (button rims) on the tinted cream", inkMuted, creamShade, LARGE],
   ])("%s", (_name, text, background, minimum) => {
     expect(contrast(text as Rgb, background as Rgb)).toBeGreaterThanOrEqual(minimum as number);
   });

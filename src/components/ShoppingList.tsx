@@ -1,9 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { formatPrice, offerUntil } from "@/lib/offers/format";
-import { setChecked, setHome, type Plan } from "@/lib/plan/plan";
+import { placeRows, type Plan } from "@/lib/plan/plan";
 import {
   arrangeList,
   shoppingList,
@@ -14,6 +21,7 @@ import {
   type Side,
 } from "@/lib/plan/shopping";
 import { useStorePlan } from "@/lib/plan/usePlan";
+import { tourEvent, useTour } from "@/lib/tour/useTour";
 import { wholeKronor } from "@/lib/recipes/price";
 import type { SelectedStore } from "@/lib/stores/selection";
 import type { Side as Way } from "@/lib/swipe";
@@ -30,6 +38,22 @@ interface Move {
   from: Side;
   to: Side;
   way: Way;
+}
+
+/** What the undo bar takes back: one row, or a whole section, moved from one side to another. */
+interface Moved extends Notice {
+  keys: string[];
+  from: Side;
+  to: Side;
+}
+
+/** What a row's buttons do: "Hemma" and "I korgen" on the list, "Tillbaka till listan" in the sections. */
+type Choice = "home" | "cart" | "back";
+
+interface RowButton {
+  choice: Choice;
+  text: string;
+  run: () => void;
 }
 
 /** The week's shopping list, to tick off in the store. */
@@ -79,13 +103,6 @@ function ShoppingList({ store }: { store: SelectedStore }) {
   );
 }
 
-/** The plan with the row on that side: on the list, in the cart or at home. */
-function placeRow(plan: Plan, key: string, side: Side): Plan {
-  if (side === "bought") return setChecked(plan, key, true);
-  if (side === "home") return setHome(plan, key, true);
-  return setHome(setChecked(plan, key, false), key, false);
-}
-
 /**
  * The way a row slides out: to the right into the cart, to the left home. Back to the list it keeps going the
  * way it was swiped: to the left from the cart, to the right from home.
@@ -101,11 +118,16 @@ function entryOf(other: Side): Way {
   return other === "home" ? "left" : "right";
 }
 
+/** The button a row's move back is undone with, so the focus lands where it was. */
+function choiceFor(side: Side): Choice {
+  return side === "home" ? "home" : side === "bought" ? "cart" : "back";
+}
+
 /**
  * What is left to buy, by category, then what is in the cart ("I korgen") and what is at home ("Hemma").
- * A swipe to the right, or a tick, puts a row in the cart; a swipe to the left, or "Hemma" under the row's
- * details, puts it at home, out of the week's cost. Each comes with an undo, and a swipe the other way in
- * its section puts it back.
+ * "I korgen" on a row, or a swipe to the right, puts it in the cart; "Hemma", or a swipe to the left, puts it
+ * at home, out of the week's cost. Each comes with an undo. In a section, "Tillbaka till listan" or a swipe
+ * the other way puts a row back, and "Alla tillbaka till listan" the whole section, with an undo.
  */
 function List({
   plan,
@@ -122,14 +144,15 @@ function List({
   const [entering, setEntering] = useState<ReadonlyMap<string, Way>>(
     new Map(),
   );
-  const [notice, setNotice] = useState<
-    (Notice & { key: string; from: Side; to: Side }) | null
-  >(null);
+  const [notice, setNotice] = useState<Moved | null>(null);
+  const [openSections, setOpenSections] = useState<ReadonlySet<Side>>(
+    new Set(),
+  );
+  // A control to focus as soon as it is on the page: one an undo brings back, which may still be on its way.
+  const focusNext = useRef<string | null>(null);
   const snackbarRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-
-  if (groups.length === 0)
-    return <p className={styles.status}>Varukorgen är tom.</p>;
+  const tourProgress = useTour();
 
   const leaving = new Map([...moving].map(([key, { from }]) => [key, from]));
   const { open, bought, home, done, total } = arrangeList(
@@ -137,49 +160,118 @@ function List({
     plan,
     leaving,
   );
+  const complete = total > 0 && done === total;
+
+  useEffect(() => {
+    const selector = focusNext.current;
+    const target =
+      selector && listRef.current?.querySelector<HTMLElement>(selector);
+    if (!target) return;
+    focusNext.current = null;
+    target.focus();
+  });
+
+  // The tour's "mark everything" step waits for this. Sent again whenever the tour moves on while the list is
+  // done, so a step that waits for it never waits on a list that was done before it showed.
+  useEffect(() => {
+    if (complete) tourEvent("all-done");
+  }, [complete, tourProgress]);
+
+  if (groups.length === 0)
+    return <p className={styles.status}>Varukorgen är tom.</p>;
+
   const totals = weekTotals(groups, plan.home);
+  const tour = tourTargets(open, leaving);
+  const rowsOn = (side: Side) => (side === "bought" ? bought : home);
 
   const closeNotice = () =>
     setNotice((current) => current && { ...current, open: false });
 
+  const showNotice = (moved: Omit<Moved, "id" | "open">) =>
+    setNotice({ ...moved, id: (notice?.id ?? 0) + 1, open: true });
+
+  const setSectionOpen = (side: Side, isOpen: boolean) =>
+    setOpenSections((current) => {
+      if (current.has(side) === isOpen) return current;
+      const next = new Set(current);
+      if (isOpen) next.add(side);
+      else next.delete(side);
+      return next;
+    });
+
   /** Saved at once, then the row slides away from where it was. */
   const move = (row: ShoppingRow, from: Side, to: Side) => {
-    update((next) => placeRow(next, row.key, to));
+    update((next) => placeRows(next, [row.key], to));
+    if (to !== "list") tourEvent(to === "home" ? "home" : "cart");
     setMoving((current) =>
       new Map(current).set(row.key, { from, to, way: wayOf(from, to) }),
     );
-    setEntering((current) => without(current, row.key));
+    setEntering((current) => withoutAll(current, [row.key]));
+    // A section that empties closes, so the next row that goes there finds it as it always is.
+    if (from !== "list" && rowsOn(from).length === 1)
+      setSectionOpen(from, false);
     if (to !== "list")
-      setNotice({
-        id: (notice?.id ?? 0) + 1,
-        key: row.key,
+      showNotice({
+        keys: [row.key],
         from,
         to,
         text: `${row.label} ${to === "home" ? "hemma" : "i korgen"}`,
-        open: true,
       });
-    else if (notice?.key === row.key) closeNotice();
+    else if (notice?.keys.includes(row.key)) closeNotice();
+  };
+
+  /** "Alla tillbaka till listan": the whole section back on the list at once, each row sliding in. */
+  const moveAllBack = (from: Side, button: HTMLElement) => {
+    const keys = rowsOn(from).map((row) => row.key);
+    const order = groups.flatMap((group) => group.rows.map((row) => row.key));
+    const first = order.find((key) => keys.includes(key));
+    update((next) => placeRows(next, keys, "list"));
+    setMoving((current) => withoutAll(current, keys));
+    setEntering((current) => withAll(current, keys, entryOf(from)));
+    setSectionOpen(from, false);
+    showNotice({
+      keys,
+      from,
+      to: "list",
+      text: `${keys.length} ${keys.length === 1 ? "vara" : "varor"} tillbaka till listan`,
+    });
+    // The button goes with its section: the focus moves on to the first row it brought back.
+    if (first && button.contains(document.activeElement))
+      focusNext.current = choiceSelector(first, "home");
   };
 
   const left = (key: string, { from, to }: Move) => {
-    setMoving((current) => without(current, key));
+    setMoving((current) => withoutAll(current, [key]));
     if (to === "list")
-      setEntering((current) => new Map(current).set(key, entryOf(from)));
+      setEntering((current) => withAll(current, [key], entryOf(from)));
   };
 
   const undo = () => {
     if (!notice?.open) return;
-    const { key, from, to } = notice;
+    const { keys, from, to } = notice;
     const hadFocus =
       snackbarRef.current?.contains(document.activeElement) ?? false;
-    update((next) => placeRow(next, key, from));
-    // A row still on its way out turns around; one already gone comes back in.
-    setMoving((current) => without(current, key));
-    setEntering((current) => new Map(current).set(key, entryOf(to)));
+    update((next) => placeRows(next, keys, from));
     closeNotice();
-    // Ångra goes with the bar: the focus moves on to the row it brought back.
-    if (hadFocus)
-      requestAnimationFrame(() => checkboxOf(listRef.current, key)?.focus());
+    if (to === "list") {
+      // A whole section comes back: its rows slide out of the list into it, and it opens as it was.
+      setEntering((current) => withoutAll(current, keys));
+      setMoving((current) =>
+        keys.reduce(
+          (next, key) =>
+            next.set(key, { from: "list", to: from, way: wayOf("list", from) }),
+          new Map(current),
+        ),
+      );
+      setSectionOpen(from, true);
+      if (hadFocus) focusNext.current = `[data-all="${from}"]`;
+      return;
+    }
+    // A row still on its way out turns around; one already gone comes back in.
+    setMoving((current) => withoutAll(current, keys));
+    setEntering((current) => withAll(current, keys, entryOf(to)));
+    // Ångra goes with the bar: the focus moves on to the button the row was moved with.
+    if (hadFocus) focusNext.current = choiceSelector(keys[0], choiceFor(to));
   };
 
   const phaseOf = (key: string, side: Side): RowPhase =>
@@ -198,12 +290,15 @@ function List({
       side,
       alone,
       phase,
+      tour: side === "list" ? tour.get(row.key) : undefined,
       way: going?.way ?? entering.get(row.key) ?? "right",
-      // Ticked from the tap on, while the row slides away into the cart.
-      inCart: phase === "leaving" ? going?.to === "bought" : side === "bought",
-      onTick: to(side === "bought" ? "list" : "bought"),
-      onHome:
-        side === "list" ? to("home") : side === "home" ? to("list") : null,
+      buttons:
+        side === "list"
+          ? [
+              { choice: "home", text: "Hemma", run: to("home") },
+              { choice: "cart", text: "I korgen", run: to("bought") },
+            ]
+          : [{ choice: "back", text: "Tillbaka till listan", run: to("list") }],
       directions:
         side === "list"
           ? { right: to("bought"), left: to("home") }
@@ -211,17 +306,41 @@ function List({
             ? { left: to("list") }
             : { right: to("list") },
       onLeft: (element: HTMLElement) => {
-        if (element.contains(document.activeElement))
-          focusNeighbour(element, fallbackFocus.current);
+        const focused = document.activeElement;
+        if (element.contains(focused))
+          focusNeighbour(
+            element,
+            fallbackFocus.current,
+            focused instanceof HTMLElement ? focused.dataset.choice : undefined,
+          );
         if (going) left(row.key, going);
       },
-      onEntered: () => setEntering((current) => without(current, row.key)),
-    };
+      onEntered: () =>
+        setEntering((current) => withoutAll(current, [row.key])),
+    } satisfies RowProps;
+  };
+
+  const section = (side: "bought" | "home", title: string) => {
+    const rows = rowsOn(side);
+    return (
+      <Section
+        side={side}
+        title={title}
+        rows={rows}
+        open={openSections.has(side)}
+        onToggle={(isOpen) => setSectionOpen(side, isOpen)}
+        onAllBack={(button) => moveAllBack(side, button)}
+      >
+        {(row) => (
+          <Row key={row.key} {...rowProps(row, side, rows.length === 1)} />
+        )}
+      </Section>
+    );
   };
 
   return (
     <div className={styles.list} ref={listRef}>
-      <p className={styles.progress} role="status">
+      <p className={styles.progress} role="status" data-tour="progress">
         {done} av {total} klara
       </p>
       {open.length === 0 && <AllDone />}
@@ -246,7 +365,7 @@ function List({
         </section>
       ))}
       {totals.cost > 0 && (
-        <div className={styles.totals}>
+        <div className={styles.totals} data-tour="prices">
           <p className={styles.total}>
             {totals.exact ? "Totalt" : "Reavarorna"} {totals.exact ? "" : "≈ "}
             {wholeKronor(totals.cost)}
@@ -263,19 +382,8 @@ function List({
           </p>
         </div>
       )}
-      <Section title="I korgen" rows={bought}>
-        {(row) => (
-          <Row
-            key={row.key}
-            {...rowProps(row, "bought", bought.length === 1)}
-          />
-        )}
-      </Section>
-      <Section title="Hemma" rows={home}>
-        {(row) => (
-          <Row key={row.key} {...rowProps(row, "home", home.length === 1)} />
-        )}
-      </Section>
+      {section("bought", "I korgen")}
+      {section("home", "Hemma")}
       <div className={styles.snackbar} ref={snackbarRef}>
         <UndoSnackbar notice={notice} onUndo={undo} onClose={closeNotice} />
       </div>
@@ -283,19 +391,35 @@ function List({
   );
 }
 
-/** A closed section at the bottom of the list: "I korgen (3)", "Hemma (1)". */
+/**
+ * A closed section at the bottom of the list: "I korgen (3)", "Hemma (1)". Open, its rows, and with more than
+ * one a button that puts them all back on the list.
+ */
 function Section({
+  side,
   title,
   rows,
+  open,
+  onToggle,
+  onAllBack,
   children,
 }: {
+  side: Side;
   title: string;
   rows: ShoppingRow[];
+  open: boolean;
+  onToggle: (open: boolean) => void;
+  onAllBack: (button: HTMLElement) => void;
   children: (row: ShoppingRow) => ReactNode;
 }) {
   if (rows.length === 0) return null;
   return (
-    <details className={`${styles.group} ${styles.section}`} data-group="">
+    <details
+      className={`${styles.group} ${styles.section}`}
+      data-group=""
+      open={open}
+      onToggle={(event) => onToggle(event.currentTarget.open)}
+    >
       <summary className={styles.summary}>
         <span className={styles.heading}>
           {title} ({rows.length})
@@ -303,6 +427,19 @@ function Section({
         <span className={styles.chevron} aria-hidden="true" />
       </summary>
       <ul className={styles.rows}>{rows.map(children)}</ul>
+      {/* One row has its own button for it. */}
+      {rows.length > 1 && (
+        <button
+          type="button"
+          className={`${styles.choice} ${styles.allBack}`}
+          data-all={side}
+          aria-label={`${title}: alla tillbaka till listan`}
+          onClick={(event) => onAllBack(event.currentTarget)}
+        >
+          <ChoiceIcon choice="back" />
+          Alla tillbaka till listan
+        </button>
+      )}
     </details>
   );
 }
@@ -322,6 +459,7 @@ function AllDone() {
         className={styles.primary}
         href="/matlador/klart/"
         transitionTypes={["nav-forward"]}
+        data-tour="cost"
       >
         Se vad det kostade
       </Link>
@@ -329,38 +467,40 @@ function AllDone() {
   );
 }
 
-type Icon = "check" | "home" | "back";
-
-/** What the field behind the row says for each way it can be swiped, on each side. */
-const ACTIONS: Record<Side, Partial<Record<Way, { text: string; icon: Icon }>>> = {
+/** What the field behind the row says for each way it can be swiped, on each side: the same as its buttons. */
+const ACTIONS: Record<
+  Side,
+  Partial<Record<Way, { text: string; choice: Choice }>>
+> = {
   list: {
-    right: { text: "I korgen", icon: "check" },
-    left: { text: "Hemma", icon: "home" },
+    right: { text: "I korgen", choice: "cart" },
+    left: { text: "Hemma", choice: "home" },
   },
-  bought: { left: { text: "Tillbaka", icon: "back" } },
-  home: { right: { text: "Tillbaka", icon: "back" } },
+  bought: { left: { text: "Tillbaka", choice: "back" } },
+  home: { right: { text: "Tillbaka", choice: "back" } },
 };
 
 interface RowProps {
   row: ShoppingRow;
   side: Side;
   alone: boolean;
+  /** The tour's names for the row (`data-tour`): the first row, the first multi-buy. */
+  tour: string | undefined;
   phase: RowPhase;
   /** The way the row slides out, or in. */
   way: Way;
-  inCart: boolean;
-  onTick: () => void;
-  /** "Hemma" on the list, "Tillbaka till listan" at home; null in the cart. */
-  onHome: (() => void) | null;
+  /** "Hemma" and "I korgen" on the list, "Tillbaka till listan" in a section. */
+  buttons: RowButton[];
   directions: Partial<Record<Way, Action>>;
   onLeft: (element: HTMLElement) => void;
   onEntered: () => void;
 }
 
 /**
- * The count and the product on the checkbox's label, so ticking it confirms how many packs are in the cart.
- * Which recipes it goes into, and what is left over, open below it, with "Hemma". Swiping the row does the
- * same: to the right into the cart, to the left home, and back the other way.
+ * The count and the product, what it costs, and under them a button for each place it can go, named with the
+ * product for a screen reader ("Fetaost: hemma"). Which recipes it goes into, and what is left over, open with
+ * the chevron. Swiping the row does the same as its buttons: to the right into the cart, to the left home, and
+ * back the other way.
  */
 function Row({
   row,
@@ -368,12 +508,11 @@ function Row({
   alone,
   phase,
   way,
-  inCart,
-  onTick,
-  onHome,
+  buttons,
   directions,
   onLeft,
   onEntered,
+  tour,
 }: RowProps) {
   const [open, setOpen] = useState(false);
   const moreId = useId();
@@ -392,27 +531,20 @@ function Row({
       data-side={side}
       data-key={row.key}
       data-phase={phase}
+      data-tour={tour}
     >
       <SwipeActions side={side} />
       <div className={styles.surface} {...surfaceProps}>
-        <label className={styles.label}>
-          <input
-            type="checkbox"
-            className={styles.checkbox}
-            checked={inCart}
-            onChange={() => phase !== "leaving" && onTick()}
-          />
-          <span className={styles.text}>
-            <span className={styles.product}>
-              {row.packs !== null && (
-                <span className={styles.count}>{row.packs} × </span>
-              )}
-              {row.label}
-              {row.pack && <span className={styles.muted}> {row.pack}</span>}
-            </span>
-            <RowMeta row={row} />
+        <p className={styles.text}>
+          <span className={styles.product}>
+            {row.packs !== null && (
+              <span className={styles.count}>{row.packs} × </span>
+            )}
+            {row.label}
+            {row.pack && <span className={styles.muted}> {row.pack}</span>}
           </span>
-        </label>
+          <RowMeta row={row} />
+        </p>
         <button
           type="button"
           className={styles.more}
@@ -423,22 +555,25 @@ function Row({
         >
           <span className={styles.chevron} aria-hidden="true" />
         </button>
-        <div id={moreId} className={styles.details} hidden={!open}>
-          <p>
-            {row.need && `${row.need} till `}
-            {row.usedIn.join(", ")}
-            {row.leftover && `. ${row.leftover} blir över.`}
-          </p>
-          {onHome && (
+        <p id={moreId} className={styles.details} hidden={!open}>
+          {row.need && `${row.need} till `}
+          {row.usedIn.join(", ")}
+          {row.leftover && `. ${row.leftover} blir över.`}
+        </p>
+        <div className={styles.choices}>
+          {buttons.map(({ choice, text, run }) => (
             <button
+              key={choice}
               type="button"
-              className={styles.homeButton}
-              onClick={() => phase !== "leaving" && onHome()}
+              className={styles.choice}
+              data-choice={choice}
+              aria-label={`${row.label}: ${text.toLowerCase()}`}
+              onClick={() => phase !== "leaving" && run()}
             >
-              {side === "list" && <ActionIcon icon="home" />}
-              {side === "list" ? "Hemma" : "Tillbaka till listan"}
+              <ChoiceIcon choice={choice} />
+              {text}
             </button>
-          )}
+          ))}
         </div>
       </div>
     </li>
@@ -455,11 +590,11 @@ function SwipeActions({ side }: { side: Side }) {
         key={way}
         className={styles.action}
         data-for={way}
-        data-icon={action.icon}
+        data-choice={action.choice}
         aria-hidden="true"
       >
         <span className={styles.actionContent}>
-          <ActionIcon icon={action.icon} />
+          <ChoiceIcon choice={action.choice} />
           {action.text}
         </span>
       </span>
@@ -508,45 +643,80 @@ function dealText(offer: RowOffer, packs: number | null): string | null {
   }
 }
 
-/** A tick for the cart, a house for home, an arrow back to the list. */
-function ActionIcon({ icon }: { icon: Icon }) {
-  if (icon === "home")
-    return (
-      <svg className={styles.house} viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M3.5 11.5 12 4.5l8.5 7M6 10v9.5h12V10" />
-      </svg>
-    );
-  return (
-    <span
-      className={icon === "check" ? styles.actionCheck : styles.actionBack}
-      aria-hidden="true"
-    />
-  );
-}
+const ICONS: Record<Choice, ReactNode> = {
+  // A house.
+  home: <path d="M3.5 11.5 12 4.5l8.5 7M6 10v9.5h12V10" />,
+  // A basket with its handle.
+  cart: (
+    <path d="M2.5 9.5h19M4.5 9.5l1.6 9.1a1.5 1.5 0 0 0 1.5 1.2h8.8a1.5 1.5 0 0 0 1.5-1.2l1.6-9.1M8.5 9.5 11 4.5M15.5 9.5 13 4.5M10 13v3.5M14 13v3.5" />
+  ),
+  // An arrow turning back.
+  back: <path d="M9 14 4 9l5-5M4 9h10.5a5 5 0 0 1 0 10H11" />,
+};
 
-function without<K, V>(map: ReadonlyMap<K, V>, key: K): ReadonlyMap<K, V> {
-  if (!map.has(key)) return map;
-  const next = new Map(map);
-  next.delete(key);
-  return next;
-}
-
-function checkboxOf(
-  root: HTMLElement | null,
-  key: string,
-): HTMLInputElement | null {
+/** A house for home, a basket for the cart, an arrow back to the list: on the buttons and behind the row. */
+function ChoiceIcon({ choice }: { choice: Choice }) {
   return (
-    root?.querySelector<HTMLInputElement>(
-      `li[data-key="${CSS.escape(key)}"] input[type="checkbox"]`,
-    ) ?? null
+    <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">
+      {ICONS[choice]}
+    </svg>
   );
 }
 
 /**
- * A row leaving with the focus hands it to the next row on its side, or the one before, so the keyboard stays
- * in the list. With none left the focus goes to the fallback.
+ * What the tour points at on the list: its first row ("row") and its first multi-buy ("multibuy"), by key. Not
+ * a row on its way off the list: once it is gone the tour would jump, and scroll, to another.
  */
-function focusNeighbour(leaving: HTMLElement, fallback: HTMLElement | null) {
+function tourTargets(
+  open: ShoppingGroup[],
+  leaving: ReadonlyMap<string, Side>,
+): Map<string, string> {
+  const rows = open
+    .flatMap((group) => group.rows)
+    .filter((row) => leaving.get(row.key) !== "list");
+  const names = new Map<string, string>();
+  const name = (key: string | undefined, value: string) =>
+    key && names.set(key, [names.get(key), value].filter(Boolean).join(" "));
+  name(rows[0]?.key, "row");
+  name(rows.find((row) => row.offer)?.key, "multibuy");
+  return names;
+}
+
+function withoutAll<K, V>(
+  map: ReadonlyMap<K, V>,
+  keys: readonly K[],
+): ReadonlyMap<K, V> {
+  if (!keys.some((key) => map.has(key))) return map;
+  const next = new Map(map);
+  keys.forEach((key) => next.delete(key));
+  return next;
+}
+
+function withAll<K, V>(
+  map: ReadonlyMap<K, V>,
+  keys: readonly K[],
+  value: V,
+): ReadonlyMap<K, V> {
+  const next = new Map(map);
+  keys.forEach((key) => next.set(key, value));
+  return next;
+}
+
+/** A row's button by its choice, or its first button when it has none such (a row in a section). */
+function choiceSelector(key: string, choice: Choice): string {
+  const row = `li[data-key="${CSS.escape(key)}"]`;
+  return `${row} button[data-choice="${choice}"], ${row} button[data-choice="back"]`;
+}
+
+/**
+ * A row leaving with the focus hands it to the same button on the next row of its side, or the one before, so
+ * the keyboard stays in the list and can go on down it. With none left the focus goes to the fallback.
+ */
+function focusNeighbour(
+  leaving: HTMLElement,
+  fallback: HTMLElement | null,
+  choice: string | undefined,
+) {
   const rows = [
     ...document.querySelectorAll<HTMLElement>(
       `li[data-side="${leaving.dataset.side}"]`,
@@ -554,7 +724,8 @@ function focusNeighbour(leaving: HTMLElement, fallback: HTMLElement | null) {
   ].filter((row) => row === leaving || row.dataset.phase !== "leaving");
   const at = rows.indexOf(leaving);
   const next = rows[at + 1] ?? rows[at - 1];
-  (
-    next?.querySelector<HTMLElement>('input[type="checkbox"]') ?? fallback
-  )?.focus();
+  const button =
+    next?.querySelector<HTMLElement>(`button[data-choice="${choice}"]`) ??
+    next?.querySelector<HTMLElement>("button[data-choice]");
+  (button ?? fallback)?.focus();
 }

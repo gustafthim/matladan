@@ -10,12 +10,14 @@ interface PortionStepperProps {
   label: string;
   /** The lowest count; 0 lets the stepper take a recipe out of the basket. */
   min?: number;
+  /** The tour's name for it (`data-tour`), where a step points at it. */
+  tour?: string;
 }
 
 /** − 14 matlådor +: Apple's stepper, with the count between the buttons. */
-export function PortionStepper({ value, onChange, label, min = 1 }: PortionStepperProps) {
+export function PortionStepper({ value, onChange, label, min = 1, tour }: PortionStepperProps) {
   return (
-    <div className={styles.stepper} role="group" aria-label={label}>
+    <div className={styles.stepper} role="group" aria-label={label} data-tour={tour}>
       <button
         type="button"
         className={styles.step}

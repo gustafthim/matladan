@@ -230,8 +230,14 @@ function RecipeList({ recipes, matches, listRef, onOpen }: RecipeListProps) {
         <p className={styles.status}>Inga matlådor matchar.</p>
       ) : (
         <ol ref={listRef} className={styles.list} aria-label="Matlådeidéer">
-          {visible.slice(0, shown).map((recipe) => (
-            <RecipeCard key={recipe.id} recipe={recipe} match={matches.get(recipe.id)} onOpen={onOpen} />
+          {visible.slice(0, shown).map((recipe, index) => (
+            <RecipeCard
+              key={recipe.id}
+              recipe={recipe}
+              match={matches.get(recipe.id)}
+              onOpen={onOpen}
+              tour={index === 0}
+            />
           ))}
         </ol>
       )}
@@ -290,7 +296,18 @@ function ActiveFilters({ filters, onRemove }: { filters: Filter[]; onRemove: (id
  * The rest is one tap away, in the drawer, which opens over the list where it stands: no slide, no scroll to
  * the top.
  */
-function RecipeCard({ recipe, match, onOpen }: { recipe: Recipe; match?: LeftoverMatch; onOpen: () => void }) {
+function RecipeCard({
+  recipe,
+  match,
+  onOpen,
+  tour,
+}: {
+  recipe: Recipe;
+  match?: LeftoverMatch;
+  onOpen: () => void;
+  /** The card the tour points at: the first. */
+  tour: boolean;
+}) {
   const facts = [
     recipe.cost && `${kronor(recipe.cost.perServing)}/matlåda`,
     recipe.minutes.total && `${recipe.minutes.total} min`,
@@ -300,7 +317,7 @@ function RecipeCard({ recipe, match, onOpen }: { recipe: Recipe; match?: Leftove
   const onSale = recipe.matchedIngredients.length;
 
   return (
-    <li className={styles.card}>
+    <li className={styles.card} data-tour={tour ? "recipe" : undefined}>
       <span className={styles.thumb} aria-hidden="true">
         {recipeEmoji(recipe)}
       </span>

@@ -1,0 +1,336 @@
+/* Notes lying on the landing's table, around the wordmark and the search, never on them: a question about what
+   may be cheap and a dish for it. Decoration for the eye (aria-hidden, no pointer events) under the search, whose
+   results float over them. The slots sit in the landing's <main>, between the header and the footer, and reach
+   out to the window's edges. */
+.notes {
+  position: absolute;
+  z-index: 1;
+  inset: 0 -20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.slot {
+  position: absolute;
+  animation: var(--enter) linear var(--delay, 0ms) both;
+}
+
+/* The first notes come in one after the other once the page is there; later ones at once. */
+.slot[data-first] {
+  --delay: calc(450ms + var(--order) * 380ms);
+}
+
+.slot[data-enter="drop"] {
+  --enter: note-drop 820ms;
+}
+
+.slot[data-enter="pop"] {
+  --enter: note-pop 700ms;
+}
+
+.slot[data-enter="slide"] {
+  --enter: note-slide 820ms;
+}
+
+.slot[data-leaving] {
+  animation: note-out 360ms ease-in both;
+}
+
+/* A slip of paper: cream (or tomato) with ink text, turned a little, with a soft shadow on the table. */
+.note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: var(--pad);
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--cream);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  rotate: var(--tilt);
+}
+
+.note[data-accent] {
+  background: var(--tomato);
+}
+
+.note[data-size="s"] {
+  --dish: 0.9rem;
+  --hint: 0.75rem;
+  --icon: 18px;
+  --pad: 7px 10px 8px;
+}
+
+.note[data-size="m"] {
+  --dish: 1rem;
+  --hint: 0.8rem;
+  --icon: 20px;
+  --pad: 8px 11px 9px;
+}
+
+.note[data-size="l"] {
+  --dish: 1.15rem;
+  --hint: 0.85rem;
+  --icon: 22px;
+  --pad: 9px 12px 10px;
+}
+
+.icon {
+  width: var(--icon);
+  height: var(--icon);
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.text {
+  display: grid;
+  gap: 2px;
+}
+
+.dish {
+  font-size: var(--dish);
+  font-weight: 700;
+  letter-spacing: var(--tracking-title);
+  line-height: 1.2;
+}
+
+.hint {
+  font-size: var(--hint);
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--ink-muted);
+}
+
+/* Ink on tomato: muted ink there falls short of AA. */
+.note[data-accent] .hint {
+  color: var(--ink);
+}
+
+/* Phones: down the right and left edges below the search, clear of it however short the screen. */
+.slot[data-slot="0"] {
+  right: 18px;
+  top: max(45%, calc(12dvh + 180px));
+  --from: 28px;
+}
+
+.slot[data-slot="1"] {
+  left: 18px;
+  top: max(64%, calc(12dvh + 270px));
+  --from: -28px;
+}
+
+.slot[data-slot="2"] {
+  right: 18px;
+  bottom: 3%;
+  --from: 28px;
+}
+
+/* A short phone has room for two. */
+@media (max-width: 600px) and (max-height: 700px) {
+  .slot[data-slot="2"] {
+    display: none;
+  }
+}
+
+/* Tablets, small laptops: one in the top corner above the wordmark, two in the bottom corners below the search. */
+@media (min-width: 601px) {
+  .notes {
+    inset: 0 -40px;
+  }
+
+  .slot[data-slot="0"] {
+    left: 48px;
+    right: auto;
+    top: auto;
+    bottom: 4%;
+    --from: -28px;
+  }
+
+  .slot[data-slot="1"] {
+    left: auto;
+    right: 48px;
+    top: 3%;
+  }
+
+  .slot[data-slot="2"] {
+    right: 60px;
+    bottom: 4%;
+  }
+
+  .note[data-size="s"] {
+    --dish: 1rem;
+    --hint: 0.85rem;
+    --icon: 20px;
+    --pad: 8px 12px 9px;
+  }
+
+  .note[data-size="m"] {
+    --dish: 1.15rem;
+    --hint: 0.9rem;
+    --icon: 22px;
+    --pad: 10px 13px 11px;
+  }
+
+  .note[data-size="l"] {
+    --dish: 1.4rem;
+    --hint: 0.95rem;
+    --icon: 26px;
+    --pad: 11px 15px 12px;
+  }
+}
+
+/* A wide screen: the left one moves up beside the search, as in the design lab. */
+@media (min-width: 1180px) and (min-height: 700px) {
+  .slot[data-slot="0"] {
+    top: 57%;
+    bottom: auto;
+  }
+}
+
+/* A landscape phone: no room beside the search. */
+@media (max-height: 559px) {
+  .notes {
+    display: none;
+  }
+}
+
+@keyframes note-drop {
+  0% {
+    opacity: 0;
+    translate: 0 -22px;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.7, 0.4);
+  }
+  55% {
+    opacity: 1;
+    translate: 0 0;
+    animation-timing-function: ease-out;
+  }
+  72% {
+    translate: 0 -4px;
+    animation-timing-function: ease-in;
+  }
+  86% {
+    translate: 0 0;
+    animation-timing-function: ease-out;
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+/* From its own side: `--from` is set per slot. */
+@keyframes note-slide {
+  0% {
+    opacity: 0;
+    translate: var(--from) 0;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  70% {
+    opacity: 1;
+    translate: calc(var(--from) * -0.11) 0;
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes note-pop {
+  0% {
+    opacity: 0;
+    scale: 0.8;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  55% {
+    opacity: 1;
+    scale: 1.05;
+    animation-timing-function: ease-in-out;
+  }
+  78% {
+    scale: 0.985;
+    animation-timing-function: ease-out;
+  }
+  100% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes note-out {
+  from {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    translate: 0 6px;
+    scale: 0.96;
+  }
+}
+
+/* The pause button beside the Demo switch: a square of the same thick glass. */
+.pause {
+  width: 44px;
+  height: 44px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  color: var(--ink);
+  background: var(--glass-thick);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  box-shadow: var(--glass-shadow);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: scale 120ms ease-out;
+}
+
+.pause:active {
+  scale: 0.96;
+}
+
+.pause:focus-visible {
+  outline: 3px solid var(--tomato);
+  outline-offset: 3px;
+}
+
+.pause svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Where no note is shown, nothing moves to pause. */
+@media (max-height: 559px) {
+  .pause {
+    display: none;
+  }
+}
+
+/* Still: the first three notes lie on the table and nothing comes or goes. */
+@media (prefers-reduced-motion: reduce) {
+  .slot,
+  .slot[data-leaving] {
+    animation: none;
+  }
+
+  .pause {
+    display: none;
+  }
+}

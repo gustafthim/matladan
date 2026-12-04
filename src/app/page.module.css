@@ -1,6 +1,8 @@
 /* The landing view fits the window: it never scrolls (see CLAUDE.md, Layout). The wordmark and the search stand
    on the table together, a little above the middle, with the plates around them. */
 .main {
+  /* The frame for the notes on the table (DishNotes.module.css). */
+  position: relative;
   display: grid;
   align-content: center;
   justify-items: center;

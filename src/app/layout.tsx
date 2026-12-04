@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import { Credits, DemoToggle } from "@/components/DemoToggle";
+import { NotesPause } from "@/components/DishNotes";
 import { HomeLink } from "@/components/HomeLink";
 import { TabBar } from "@/components/TabBar";
 import { Table } from "@/components/Table";
@@ -27,7 +28,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <div className={styles.page}>
           <header className={styles.header}>
             <HomeLink className={styles.logo} />
-            <DemoToggle />
+            <div className={styles.actions}>
+              <NotesPause />
+              <DemoToggle />
+            </div>
           </header>
           {children}
           <footer className={styles.footer}>

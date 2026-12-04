@@ -181,7 +181,7 @@ function List({
     return <p className={styles.status}>Varukorgen är tom.</p>;
 
   const totals = weekTotals(groups, plan.home);
-  const tour = tourTargets(open);
+  const tour = tourTargets(open, leaving);
   const rowsOn = (side: Side) => (side === "bought" ? bought : home);
 
   const closeNotice = () =>
@@ -663,9 +663,17 @@ function ChoiceIcon({ choice }: { choice: Choice }) {
   );
 }
 
-/** What the tour points at on the list: its first row ("row") and its first multi-buy ("multibuy"), by key. */
-function tourTargets(open: ShoppingGroup[]): Map<string, string> {
-  const rows = open.flatMap((group) => group.rows);
+/**
+ * What the tour points at on the list: its first row ("row") and its first multi-buy ("multibuy"), by key. Not
+ * a row on its way off the list: once it is gone the tour would jump, and scroll, to another.
+ */
+function tourTargets(
+  open: ShoppingGroup[],
+  leaving: ReadonlyMap<string, Side>,
+): Map<string, string> {
+  const rows = open
+    .flatMap((group) => group.rows)
+    .filter((row) => leaving.get(row.key) !== "list");
   const names = new Map<string, string>();
   const name = (key: string | undefined, value: string) =>
     key && names.set(key, [names.get(key), value].filter(Boolean).join(" "));

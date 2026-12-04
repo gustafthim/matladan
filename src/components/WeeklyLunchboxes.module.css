@@ -138,6 +138,12 @@
   height: 12px;
 }
 
+/* "Välj" (.chooseFace). */
+.boneAction {
+  height: 44px;
+  border-radius: 22px;
+}
+
 .card[data-skeleton] {
   --field: var(--cream);
   --solid: var(--cream);
@@ -167,7 +173,7 @@
 }
 
 /*
- * K1, a tall card you tap anywhere on: the title's link covers it. A field in the dish's tone at the top fades
+ * K1, a tall card you tap anywhere on: the link of "Välj", its one control, covers it. A field in the dish's tone at the top fades
  * into a light tone the title sits on, in oklab and along an eased curve, so no edge shows anywhere. The tone
  * comes from `data-tone` (TONE_BY_KIND in WeeklyLunchboxes.tsx).
  */
@@ -176,8 +182,11 @@
   --solid: color-mix(in srgb, var(--cream) 72%, var(--field));
   --fg: var(--ink);
   --fg-soft: var(--ink);
-  --pill-bg: var(--ink);
-  --pill-fg: var(--cream);
+  /* "Välj", the card's primary action: tomato like the app's other primary buttons, with a darker tomato rim that
+     keeps its edge at 3:1 on the light oat and peach bottoms (palette.test.ts). */
+  --action-bg: var(--tomato);
+  --action-fg: var(--ink);
+  --action-rim: color-mix(in srgb, var(--ink) 30%, var(--tomato));
   --tag-bg: var(--tomato);
   --tag-fg: var(--ink);
   position: relative;
@@ -227,11 +236,14 @@
   --field: color-mix(in srgb, var(--tomato) 45%, var(--cream));
 }
 
-/* The sale tag turns to ink, or it would vanish into the tomato field. */
+/* The sale tag and "Välj" turn to ink, or they would vanish into the tomato field and its light tone. */
 .card[data-tone="tomato"] {
   --field: var(--tomato);
   --tag-bg: var(--ink);
   --tag-fg: var(--tomato);
+  --action-bg: var(--ink);
+  --action-fg: var(--cream);
+  --action-rim: var(--ink);
 }
 
 .card[data-tone="wood"] {
@@ -239,32 +251,27 @@
   --solid: color-mix(in srgb, var(--ink) 45%, var(--wood));
   --fg: var(--cream);
   --fg-soft: var(--oat);
-  --pill-bg: var(--cream);
-  --pill-fg: var(--ink);
+  /* Tomato stands out on the dark wood without a rim. */
+  --action-rim: var(--tomato);
 }
 
-/* Off the table under the pointer, and back down under the finger at once. */
+/* Off the table under the pointer. Under the finger "Välj" sinks instead (below). */
 @media (hover: hover) {
-  .card:has(.cardTitle:hover) {
+  .card:has(.choose:hover) {
     z-index: 1;
     translate: 0 -6px;
     scale: 1.03;
     box-shadow: var(--shadow-card-lifted);
   }
 
-  .card:has(.cardTitle:hover) .dish {
+  .card:has(.choose:hover) .dish {
     translate: 0 -4px;
     scale: 1.08;
   }
 }
 
-.card:has(.cardTitle:active) {
-  translate: none;
-  scale: var(--press-large);
-  transition-duration: 120ms;
-}
-
-.card:has(.cardTitle:focus-visible) {
+/* The ring goes round the whole card, which is what the link covers and a tap anywhere on it opens. */
+.card:has(.choose:focus-visible) {
   outline: 3px solid var(--tomato);
   outline-offset: 3px;
 }
@@ -283,63 +290,102 @@
     scale 420ms var(--ease-calm);
 }
 
+/* A container, so the time and the price go side by side where the card is wide enough (.facts). */
 .cardBody {
   min-width: 0;
   display: grid;
   gap: 2px;
   padding: 0 4px;
+  container-type: inline-size;
 }
 
-/* The whole card sinks under the finger (above), not its title on its own (globals.css, the shared press). */
 .cardTitle {
-  --press-to: none;
   font-size: 1rem;
   line-height: 1.25;
   font-weight: 700;
   letter-spacing: var(--tracking-title);
   text-wrap: balance;
-  text-decoration: none;
-  color: inherit;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
   overflow: hidden;
+}
+
+/* "40 min · ≈ 27 kr/matlåda" on one row. Never under 16px, so on a phone's narrow card, where the row doesn't fit,
+   the price goes under the time instead of being cut. */
+.facts {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--fg-soft);
+}
+
+.dot {
+  display: none;
+}
+
+@container (min-width: 210px) {
+  .facts {
+    flex-direction: row;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .dot {
+    display: inline;
+  }
+}
+
+.price {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--fg);
+}
+
+/* "använder din rest av nötfärs": in the title's colour and weight, so it reads apart from the time. */
+.rest {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+/* The card's one control. Its link covers the whole card, so it must never be a containing block for the overlay:
+   no transform on it, not even `scale: 1` (globals.css), so its face sinks under the finger instead, and handles
+   reduced motion itself (below). */
+.choose {
+  --press-to: none;
+  display: block;
+  color: inherit;
+  text-decoration: none;
   outline: none;
 }
 
-.cardTitle::after {
+.choose::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: 1;
 }
 
-.facts {
-  display: grid;
-  gap: 2px;
-  font-size: 1rem;
-  font-weight: 500;
-  color: var(--fg-soft);
-}
-
-/* "använder din rest av nötfärs": in the title's colour and weight, so it reads apart from the time. */
-.rest {
-  font-weight: 600;
-  color: var(--fg);
-}
-
-.price {
+/* A pill concentric with the card's corner: its 32px less the card's 10px padding. */
+.chooseFace {
   min-height: 44px;
-  padding: 0 12px;
   display: grid;
   place-items: center;
-  font-size: 1rem;
+  font-size: 1.1rem;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  color: var(--pill-fg);
-  background: var(--pill-bg);
+  color: var(--action-fg);
+  background: var(--action-bg);
   border-radius: 22px;
+  box-shadow: inset 0 0 0 1.5px var(--action-rim);
+  transition: scale var(--press-time) var(--ease-calm);
+}
+
+.choose:active .chooseFace {
+  scale: var(--press);
 }
 
 .tag {
@@ -453,7 +499,7 @@
   pointer-events: none;
 }
 
-/* Under reduced motion only the shadow answers the pointer, and a press darkens the card instead of shrinking it. */
+/* Under reduced motion only the shadow answers the pointer, and a press darkens "Välj" instead of shrinking it. */
 @media (prefers-reduced-motion: reduce) {
   .tools {
     transition: none;
@@ -463,19 +509,19 @@
     transition: box-shadow 200ms ease-out;
   }
 
-  .card:has(.cardTitle:hover),
-  .card:has(.cardTitle:hover) .dish,
-  .card:has(.cardTitle:active) {
+  .card:has(.choose:hover),
+  .card:has(.choose:hover) .dish,
+  .choose:active .chooseFace {
     translate: none;
     scale: none;
   }
 
-  .card:has(.cardTitle:active) {
+  .choose:active .chooseFace {
     filter: brightness(0.94);
   }
 
-  /* The card darkens, not its title: a filter on the title, like a transform, would shrink the overlay to it. */
-  .cardTitle:active {
+  /* The face darkens, not the link: a filter on the link, like a transform, would shrink the overlay to it. */
+  .choose:active {
     filter: none;
   }
 }

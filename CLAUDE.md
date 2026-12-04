@@ -272,7 +272,8 @@ Every tap answers at once, subtly, so the visitor sees it took and feels in cont
     reduced motion nothing moves; the control darkens a touch (`brightness(0.94)`).
   - A module with its own `transition` lists `scale` in it.
   - Where something else sinks than the element that is pressed, the module says so and handles reduced motion
-    itself. That covers a card through its title's link, a week cell through its invisible select, the tab's
+    itself. That covers a recipe card's "Välj" (its face sinks, not the link that covers the card), a Laga card
+    through its title's link, a week cell through its invisible select, the tab's
     icon capsule and a rating's digit.
 - **What a tap changes moves a little** (`src/lib/motion/feedback.ts`):
   - A count that changes lifts and settles (`bump`, `useBumpOnChange`, `Bumped` for a number in running text).
@@ -394,11 +395,17 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   - The tone's field at the top fades into a light tone the title sits on: one background gradient in oklab,
     eased in stops, so no edge shows. No glass layer: a backdrop blur ignores its fade mask in Chromium.
     `palette.test.ts` checks the text on every tone, from the field to the bottom.
-  - On a card: "N på rea" on top, the icon, the title, the time, "använder din rest av …" when the basket
-    leaves something it would use (`src/lib/plan/leftovers.ts`), and the price per lunchbox as a capsule
-    where there is one (demo mode). The whole card is the link.
-  - Under the pointer the card lifts off the table (`--shadow-card-lifted`) and the icon a little more;
-    under the finger it gives at once. Under reduced motion only the shadow answers, and a press darkens it.
+  - On a card: "N på rea" on top, the icon, the title, the time and the price per lunchbox on one row ("40 min ·
+    ≈ 27 kr/matlåda"; the time alone without a price, as with live data), "använder din rest av …" when the
+    basket leaves something it would use (`src/lib/plan/leftovers.ts`), and "Välj" at the bottom. The row is a
+    container query: a phone's narrow card has no room for it at 16px, so there the price goes under the time.
+  - "Välj" is the card's one control: a link to the recipe's drawer (it puts nothing in the basket), named
+    "Välj Linssoppa" for a screen reader, whose overlay covers the whole card, so a tap anywhere opens it and
+    there is one stop per card in the tab order. A 44px pill concentric with the card's corner, tomato with a
+    darker tomato rim (the rim keeps its edge at 3:1 on the oat and peach bottoms), ink with cream text on the
+    tomato tone (`--action-*`; `palette.test.ts` checks every tone). The focus ring goes round the card.
+  - Under the pointer the card lifts off the table (`--shadow-card-lifted`) and the icon a little more; under the
+    finger "Välj" sinks. Under reduced motion only the shadow answers, and a press darkens "Välj".
   - Everything else belongs in the recipe drawer.
 
 ## Working in this repo

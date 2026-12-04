@@ -40,6 +40,8 @@ test("visar pris per matlåda, filtrerar på pris och sorterar billigast först"
   await turnOnDemo(page);
   await chooseDemoStore(page);
   await expect(ideas(page).first()).toContainText(/≈ \d+ kr\/matlåda/);
+  // The time and the price per lunchbox together, under the title.
+  await expect(ideas(page).first().getByRole("paragraph").nth(1)).toHaveText(/^\d+ min · ≈ \d+ kr\/matlåda$/);
 
   await page.getByRole("button", { name: /^Filter/ }).click();
   const filters = page.getByRole("group", { name: "Filter", exact: true });

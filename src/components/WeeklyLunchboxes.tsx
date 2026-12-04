@@ -126,6 +126,7 @@ function WeekSkeleton() {
               <span className={`${styles.bone} ${styles.boneTitle}`} style={{ width }} />
               <span className={`${styles.bone} ${styles.boneFacts}`} />
             </span>
+            <span className={`${styles.bone} ${styles.boneAction}`} />
           </li>
         ))}
       </ol>
@@ -343,10 +344,11 @@ const TONE_BY_KIND: Record<RecipeKind, "oat" | "peach" | "tomato" | "wood" | "sh
 };
 
 /**
- * One recipe as a tall card: a clay icon of its kind, the title, the time and, where there is one, the price per
- * lunchbox, with "N på rea" on top and a mark when it would use the basket's leftovers. The whole card is the
- * link. The rest is one tap away, in the drawer, which opens over the list where it stands: no slide, no
- * scroll to the top.
+ * One recipe as a tall card: a clay icon of its kind, the title, the time and the price per lunchbox side by side
+ * where there is a price, "N på rea" on top, a mark when it would use the basket's leftovers, and "Välj" at the
+ * bottom. "Välj" is the card's one control: its link covers the whole card, so a tap anywhere opens the recipe, and a
+ * screen reader hears one link, "Välj Linssoppa". The rest is one tap away, in the drawer, which opens over the list
+ * where it stands: no slide, no scroll to the top.
  */
 function RecipeCard({
   recipe,
@@ -365,7 +367,6 @@ function RecipeCard({
 }) {
   const kind = recipeKind(recipe);
   const onSale = recipe.matchedIngredients.length;
-  const minutes = recipe.minutes.total;
 
   return (
     <li
@@ -376,25 +377,45 @@ function RecipeCard({
     >
       <DishIcon kind={kind} className={styles.dish} eager={eager} />
       <div className={styles.cardBody}>
-        <Link
-          className={styles.cardTitle}
-          href={recipeHref(recipe.id)}
-          scroll={false}
-          onNavigate={onOpen}
-          data-recipe-id={recipe.id}
-        >
-          {recipe.title}
-        </Link>
-        {(Boolean(minutes) || match) && (
-          <p className={styles.facts}>
-            {Boolean(minutes) && <span>{minutes} min</span>}
-            {match && <span className={styles.rest}>{restText(match)}</span>}
-          </p>
-        )}
+        <p className={styles.cardTitle}>{recipe.title}</p>
+        <RecipeFacts recipe={recipe} />
+        {match && <p className={styles.rest}>{restText(match)}</p>}
       </div>
-      {recipe.cost && <span className={styles.price}>{kronor(recipe.cost.perServing)}/matlåda</span>}
+      <Link
+        className={styles.choose}
+        href={recipeHref(recipe.id)}
+        scroll={false}
+        onNavigate={onOpen}
+        data-recipe-id={recipe.id}
+      >
+        <span className={styles.chooseFace}>Välj</span>
+        <span className={styles.visuallyHidden}> {recipe.title}</span>
+      </Link>
       {onSale > 0 && <span className={styles.tag}>{onSale} på rea</span>}
     </li>
+  );
+}
+
+/** "40 min · ≈ 27 kr/matlåda": the time and, where there is one (demo mode), the price per lunchbox. */
+function RecipeFacts({ recipe }: { recipe: Recipe }) {
+  const minutes = recipe.minutes.total;
+  const price = recipe.cost && `${kronor(recipe.cost.perServing)}/matlåda`;
+  if (!minutes && !price) return null;
+
+  return (
+    <p className={styles.facts}>
+      {Boolean(minutes) && <span>{minutes} min</span>}
+      {/* The spaces are for the text a screen reader reads: a flex row draws none of them. */}
+      {Boolean(minutes) && price && (
+        <>
+          {" "}
+          <span className={styles.dot} aria-hidden="true">
+            ·
+          </span>{" "}
+        </>
+      )}
+      {price && <span className={styles.price}>{price}</span>}
+    </p>
   );
 }
 

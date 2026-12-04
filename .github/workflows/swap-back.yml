@@ -1,0 +1,73 @@
+name: Byt tillbaka
+
+# Publishes the previous build of the site again: the swap of the two deploy slots (deploy.yml), the other way.
+# The previous build talks to the other slot, which still runs its code, since a deploy only ever updates the
+# slot that is not live. Nothing is built or deployed to Cloudflare. Run again to swap forward.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The same queue as the deploy: never two publishes at once.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      run-id: ${{ steps.previous.outputs.run-id }}
+    steps:
+      - name: Hitta förra bygget
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SITE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+        run: |
+          live=$(curl -fsS --max-time 20 "$SITE/slot.json" | jq -r '.build')
+          # The latest successful deploy on main of another commit than the live one: the build before it, or the
+          # one after it when the site was swapped back already.
+          run_id=$(gh api "repos/$REPO/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=20" \
+            --jq "[.workflow_runs[] | select(.head_sha != \"$live\")][0].id // empty")
+          if [ -z "$run_id" ]; then
+            echo "::error::Hittade ingen tidigare lyckad deploy att byta till."
+            exit 1
+          fi
+          echo "Live: $live. Byter till bygget från körning $run_id."
+          echo "run-id=$run_id" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: find
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: github-pages
+          run-id: ${{ needs.find.outputs.run-id }}
+          github-token: ${{ github.token }}
+          path: previous
+
+      - name: Packa upp bygget
+        run: mkdir site && tar -xf previous/artifact.tar -C site
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+          retention-days: 30
+
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

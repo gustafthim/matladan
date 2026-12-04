@@ -50,9 +50,11 @@ impl RecipeQuery {
         Ok(Self { ingredients })
     }
 
-    /// The key the response for this pantry is cached under.
-    pub fn cache_key(&self) -> String {
-        format!("pantry:v4:{}", self.ingredients.join(","))
+    /// The key the response for this pantry is cached under, with the fingerprint of the response's shape
+    /// (`recipes::response_shape`): both deploy slots share the cache, and each finds only bodies of its own
+    /// shape. Bump the version for a change in meaning that keeps the fields.
+    pub fn cache_key(&self, shape: &str) -> String {
+        format!("pantry:v4:{shape}:{}", self.ingredients.join(","))
     }
 }
 
@@ -106,8 +108,8 @@ mod tests {
         let a = parse(&[("ingredients", "lax,kyckling")]).unwrap();
         let b = parse(&[("ingredients", "Kyckling, lax")]).unwrap();
 
-        assert_eq!(a.cache_key(), b.cache_key());
-        assert_eq!(a.cache_key(), "pantry:v4:kyckling,lax");
+        assert_eq!(a.cache_key("0a1b2c3d"), b.cache_key("0a1b2c3d"));
+        assert_eq!(a.cache_key("0a1b2c3d"), "pantry:v4:0a1b2c3d:kyckling,lax");
     }
 
     #[test]

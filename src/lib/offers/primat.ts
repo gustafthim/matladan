@@ -1,3 +1,4 @@
+import { checkBuild } from "@/lib/api";
 import { describeFailure, PrimatError } from "@/lib/stores/primat";
 import { storeKey } from "@/lib/stores/types";
 import type { SelectedStore } from "@/lib/stores/selection";
@@ -45,6 +46,7 @@ async function fetchPage(
   if (cursor) params.set("cursor", cursor);
 
   const response = await fetchFn(`${apiUrl}/offers?${params}`);
+  checkBuild(response);
   if (!response.ok) {
     throw new PrimatError(await describeFailure(response), response.status);
   }

@@ -1,4 +1,4 @@
-import { API_URL } from "@/lib/api";
+import { API_URL, checkBuild } from "@/lib/api";
 import type { MultiBuy } from "@/lib/offers/multibuy";
 
 /** One line of a recipe's ingredient list. */
@@ -90,6 +90,7 @@ export async function fetchRecipes(
 
   const params = new URLSearchParams({ ingredients: ingredients.join(",") });
   const response = await fetchFn(`${baseUrl.replace(/\/$/, "")}/recipes?${params}`);
+  checkBuild(response);
   const body: unknown = await response.json().catch(() => null);
 
   if (!response.ok) throw errorFrom(response.status, body);

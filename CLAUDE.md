@@ -354,4 +354,17 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
 - The Rust backend is tested in Docker (no local Rust toolchain); see README.md for the command.
 - Every change goes through a PR. CI must be green. A merge to `main` deploys to production, so merge
   only when the owner says so.
+- The deploy has two slots, Workers `matladan-api` (a) and `matladan-api-b` (b, `[env.b]` in
+  `api/wrangler.toml`), and the site's `slot.json` names the live one.
+  - A deploy updates the slot that is not live, builds the app against it, and the Pages publish is the swap.
+    So an API change need not be backward compatible: an app only ever talks to the API it was built with.
+  - The Worker names its build (the commit) in `X-Matladan-Build`. An app that meets another build has outlived
+    two deploys, and reloads once (`checkBuild` in `src/lib/api.ts`). What the visitor saved is in localStorage.
+  - "Byt tillbaka" (`.github/workflows/swap-back.yml`, run by hand) publishes the previous build again, which
+    talks to the other slot, still on its code. It builds nothing and takes about a minute.
+  - Both slots share the KV namespaces (their ids are in `api/wrangler.toml`). The recipes' cache key carries
+    the fingerprint of the response's fields (`recipes::response_shape`), so a new shape never meets an old
+    app. Bump `pantry:v4` only for a change in meaning that keeps the fields. Primat's bodies are cached as
+    Primat sent them.
+  - Keep `[vars]` and `[env.b.vars]` in step: an environment inherits neither vars nor KV bindings.
 - UI text is Swedish; code, comments and commit messages are English.

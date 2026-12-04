@@ -6,19 +6,22 @@ import type { ReactNode } from "react";
 import { totalPortions, type Plan } from "@/lib/plan/plan";
 import { useStorePlan } from "@/lib/plan/usePlan";
 import { useSelectedStore } from "@/lib/stores/useSelectedStore";
+import { tabMove, type ViewType } from "@/lib/viewMoves";
 import styles from "./TabBar.module.css";
 
 interface Tab {
   href: string;
   label: string;
   icon: ReactNode;
-  /** A count on the tab: shown, and named after the label ("Veckan, 4 matlådor"), when it is above 0. */
+  /** A count on the tab: shown, and named after the label ("Handla, 4 matlådor"), when it is above 0. */
   badge?: (plan: Plan) => { count: number; text: string };
+  /** The basket: a recipe put in it lands on this tab's icon (`basketIcon`). */
+  basket?: true;
 }
 
 /**
- * The tabs, left to right. Switching tabs fades one view into the next (`nav-tab`): they are peers, so no
- * direction. A new view is one more entry here.
+ * The tabs, left to right. Switching tabs slides the views towards the tab's side (`tabMove`). A new view is
+ * one more entry here.
  */
 const TABS: readonly Tab[] = [
   {
@@ -40,10 +43,6 @@ const TABS: readonly Tab[] = [
         <path d="M3.5 10h17M8 3v4M16 3v4" />
       </>
     ),
-    badge: (plan) => {
-      const count = totalPortions(plan);
-      return { count, text: `${count} ${count === 1 ? "matlåda" : "matlådor"}` };
-    },
   },
   {
     href: "/matlador/handla/",
@@ -54,6 +53,11 @@ const TABS: readonly Tab[] = [
         <path d="M8 9 11 4M16 9l-3-5" />
       </>
     ),
+    badge: (plan) => {
+      const count = totalPortions(plan);
+      return { count, text: `${count} ${count === 1 ? "matlåda" : "matlådor"}` };
+    },
+    basket: true,
   },
   {
     href: "/matlador/laga/",
@@ -69,8 +73,6 @@ const TABS: readonly Tab[] = [
 
 /** The views the tab bar is on: every view of a store's week, not the landing. */
 const SECTION = "/matlador/";
-
-const TAB_SWITCH = ["nav-tab"];
 
 /**
  * Apple's tab bar, fixed at the bottom of every /matlador/ view while a store is chosen: an icon and a label
@@ -89,7 +91,7 @@ export function TabBar() {
       <ul className={styles.tabs}>
         {TABS.map((tab, index) => (
           <li key={tab.href}>
-            <TabLink tab={tab} plan={plan} current={index === current} />
+            <TabLink tab={tab} plan={plan} current={index === current} move={tabMove(current, index)} />
           </li>
         ))}
       </ul>
@@ -101,9 +103,10 @@ interface TabLinkProps {
   tab: Tab;
   plan: Plan;
   current: boolean;
+  move: ViewType;
 }
 
-function TabLink({ tab, plan, current }: TabLinkProps) {
+function TabLink({ tab, plan, current, move }: TabLinkProps) {
   const badge = tab.badge?.(plan);
   const counted = badge && badge.count > 0 ? badge : null;
   return (
@@ -112,10 +115,10 @@ function TabLink({ tab, plan, current }: TabLinkProps) {
       className={styles.tab}
       aria-current={current ? "page" : undefined}
       aria-label={counted ? `${tab.label}, ${counted.text}` : undefined}
-      transitionTypes={current ? undefined : TAB_SWITCH}
+      transitionTypes={current ? undefined : [move]}
       data-tour={`tab-${tab.label.toLowerCase()}`}
     >
-      <span className={styles.iconWrap}>
+      <span className={styles.iconWrap} data-basket={tab.basket ? "" : undefined}>
         <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           {tab.icon}
         </svg>
@@ -128,6 +131,20 @@ function TabLink({ tab, plan, current }: TabLinkProps) {
       <span className={styles.label}>{tab.label}</span>
     </Link>
   );
+}
+
+/** The basket's icon in the tab bar, for a recipe put in the basket to land on; null when the bar isn't shown. */
+export function basketIcon(): HTMLElement | null {
+  return document.querySelector<HTMLElement>("[data-tab-bar] [data-basket]");
+}
+
+/** The basket takes the recipe in: a small lift and settle, and nothing under reduced motion. */
+export function receiveInBasket() {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  basketIcon()?.animate([{ scale: 1 }, { scale: 1.18, offset: 0.35 }, { scale: 1 }], {
+    duration: 360,
+    easing: "cubic-bezier(0.33, 1, 0.68, 1)",
+  });
 }
 
 function withSlash(pathname: string): string {

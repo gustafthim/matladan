@@ -60,7 +60,8 @@ interface CoachMarkProps {
 }
 
 /**
- * A ring around the step's element, a light tint over the rest (unless the step says not), and a bubble
+ * A ring around the step's element, a light tint over the rest (unless the step says not) that leaves what the
+ * element has opened clear, and a bubble
  * beside it with the step's sentence, "Nästa" where the step needs it and "Hoppa över guiden". Both are manual
  * popovers, so they sit in the top layer; with the drawer open they go inside it, opened after it, so they
  * are above it and not inert. Nothing shows until the element is on the page.
@@ -69,6 +70,7 @@ function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
   const { step, last } = active;
   const [found, setFound] = useState<Found | null>(null);
   const ringRef = useRef<HTMLDivElement>(null);
+  const tintRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
   const textId = useId();
 
@@ -84,8 +86,12 @@ function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
         current = next;
         setFound(next);
       }
-      if (next && ringRef.current && bubbleRef.current) place(next.target, ringRef.current, bubbleRef.current, step);
+      if (next) placeAll(next.target);
       frame = requestAnimationFrame(tick);
+    };
+    const placeAll = (target: HTMLElement) => {
+      if (tintRef.current) clear(target, tintRef.current);
+      if (ringRef.current && bubbleRef.current) place(target, ringRef.current, bubbleRef.current, step);
     };
     tick();
     return () => cancelAnimationFrame(frame);
@@ -93,7 +99,9 @@ function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
 
   // Placed before the first paint, so the bubble never shows where the browser put it.
   useLayoutEffect(() => {
-    if (found && ringRef.current && bubbleRef.current) place(found.target, ringRef.current, bubbleRef.current, step);
+    if (!found) return;
+    if (tintRef.current) clear(found.target, tintRef.current);
+    if (ringRef.current && bubbleRef.current) place(found.target, ringRef.current, bubbleRef.current, step);
   }, [found, step]);
 
   const target = found?.target ?? null;
@@ -140,6 +148,17 @@ function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
 
   return createPortal(
     <>
+      {/* Always there, below the ring and the bubble: opened later, it would tint the bubble. */}
+      <div
+        ref={(element) => {
+          tintRef.current = element;
+          showPopover(element);
+        }}
+        popover="manual"
+        className={styles.tint}
+        data-tour-tint={step.tint === false ? "off" : ""}
+        aria-hidden="true"
+      />
       <div
         ref={(element) => {
           ringRef.current = element;
@@ -148,7 +167,6 @@ function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
         popover="manual"
         className={styles.ring}
         data-tour-ring=""
-        data-tint={step.tint === false ? "off" : undefined}
         aria-hidden="true"
       />
       <div
@@ -217,6 +235,26 @@ const EDGE = 12;
 const RING = 6;
 /** The arrow keeps this far from the bubble's corners. */
 const ARROW_INSET = 22;
+
+/**
+ * The hole in the tint: the element and what it has opened (its drawn `data-tour-part`s, such as the store
+ * search's results), so a list the visitor is picking from is never tinted as if it were off.
+ */
+function clear(target: HTMLElement, tint: HTMLElement) {
+  const boxes = [target, ...target.querySelectorAll<HTMLElement>("[data-tour-part]")]
+    .map((element) => element.getBoundingClientRect())
+    .filter((box) => box.width > 0 && box.height > 0);
+  const left = Math.min(...boxes.map((box) => box.left));
+  const top = Math.min(...boxes.map((box) => box.top));
+  const right = Math.max(...boxes.map((box) => box.right));
+  const bottom = Math.max(...boxes.map((box) => box.bottom));
+  Object.assign(tint.style, {
+    left: `${left - RING}px`,
+    top: `${top - RING}px`,
+    width: `${right - left + RING * 2}px`,
+    height: `${bottom - top + RING * 2}px`,
+  });
+}
 
 /**
  * The ring around the element, and the bubble beside it on the side the step prefers, or the other one when

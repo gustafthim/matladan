@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { tab, transitionsDone } from "./helpers";
+import { pickStore, tab, transitionsDone } from "./helpers";
 
 // The demo reads public/demo-data.json, so its packs and amounts are known: Chili con carne med ris makes 5
 // lunchboxes from one 500 g pack of nötfärs (100 g each), Spaghetti bolognese med nötfärs 4 from another
@@ -15,8 +15,7 @@ const hint = (page: Page) => page.getByRole("dialog").getByText(/blir över/);
 async function chooseDemoStore(page: Page) {
   await page.goto("./");
   await page.getByRole("switch", { name: "Demo" }).click();
-  await page.getByLabel("Sök på butik, ort eller postnummer").fill("uppsala");
-  await page.getByRole("button", { name: /Uppsala Centrum/ }).click();
+  await pickStore(page, "uppsala", /Uppsala Centrum/);
   await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
   await expect(ideas(page).first()).toBeVisible();
 }
@@ -34,13 +33,7 @@ async function step(page: Page, direction: "En matlåda färre" | "En matlåda t
 
 async function addToBasket(page: Page) {
   await page.getByRole("dialog").getByRole("button", { name: /varukorgen$/ }).click();
-  await expect(page.getByRole("dialog").getByRole("button", { name: "I varukorgen" })).toBeVisible();
-}
-
-/** Closes the recipe drawer, which covers the tab bar while it is open. */
-async function closeRecipe(page: Page) {
-  await transitionsDone(page);
-  await page.keyboard.press("Escape");
+  // The drawer closes once the lunchboxes are in the basket.
   await expect(page.getByRole("dialog")).toBeHidden();
 }
 
@@ -72,7 +65,6 @@ test("receptlådan räknar med varukorgen när två recept delar på en vara", a
   await openRecipe(page, BOLOGNESE);
   await step(page, "En matlåda färre", 2);
   await addToBasket(page);
-  await closeRecipe(page);
 
   await openRecipe(page, CHILI);
   await expect(hint(page)).toHaveText("250 g nötfärs blir över, räcker till 2½ matlådor till");
@@ -85,7 +77,6 @@ test("veckan föreslår matlådor av resten och lägger dem i varukorgen", async
   await openRecipe(page, CHILI);
   await step(page, "En matlåda färre", 2);
   await addToBasket(page);
-  await closeRecipe(page);
   await openWeek(page);
 
   await page.getByText("Delade varor och rester").click();
@@ -107,7 +98,6 @@ test("listan märker recepten som använder en rest och kan sortera dem först",
   await openRecipe(page, CHILI);
   await step(page, "En matlåda färre", 2);
   await addToBasket(page);
-  await closeRecipe(page);
 
   await page.getByLabel("Sortera").selectOption({ label: "Använder rester först" });
   await expect(ideas(page).first()).toContainText("med din rest");
@@ -146,15 +136,13 @@ test("med riktig data utan förpackningsstorlek visas inga rester", async ({ pag
     route.fulfill({ json: { recipes: [wok, { ...wok, id: "r2", title: "Kycklingsallad", minutes: { ...wok.minutes, total: 15 } }] } }),
   );
   await page.goto("./");
-  await page.getByLabel("Sök på butik, ort eller postnummer").fill("willys");
-  await page.getByRole("button", { name: /Willys Exempelcentrum/ }).click();
+  await pickStore(page, "willys", /Willys Exempelcentrum/);
   await expect(ideas(page).first()).toBeVisible();
 
   await openRecipe(page, "r1");
   await step(page, "En matlåda färre", 1);
   await expect(hint(page)).toHaveCount(0);
   await addToBasket(page);
-  await closeRecipe(page);
 
   await expect(ideas(page).filter({ hasText: "använder din rest" })).toHaveCount(0);
   await expect(page.getByLabel("Sortera").getByRole("option", { name: "Använder rester först" })).toHaveCount(0);

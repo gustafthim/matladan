@@ -35,6 +35,7 @@ import { cookHref, recipeHref } from "@/lib/recipes/href";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { useWeek } from "@/lib/useWeek";
 import { wholeKronor } from "@/lib/recipes/price";
+import { PickerChoice, pickerClass, quietChoiceClass } from "./Picker";
 import { PortionStepper } from "./PortionStepper";
 import { StoreRequired } from "./StoreRequired";
 import styles from "./WeekPlan.module.css";
@@ -286,9 +287,9 @@ interface SlotProps {
 }
 
 /**
- * A calendar cell with the lunchbox's emoji and name. An invisible native select covers it, so a tap opens
- * the phone's own picker and a screen reader hears a plain select. A recipe with no lunchbox left can't be
- * picked.
+ * A calendar cell with the lunchbox's emoji and name. An invisible select covers it, so a screen reader hears a
+ * plain select and a tap opens its list: cream glass where the browser lets us style it (Picker), the phone's
+ * own picker elsewhere. A recipe with no lunchbox left can't be picked.
  */
 function Slot({ slot, label, meal, plan, update, find }: SlotProps) {
   const current = plan.slots[slot] ?? "";
@@ -332,24 +333,27 @@ function SlotPicker({
 }: Omit<SlotProps, "meal"> & { current: string }) {
   return (
     <select
-      className={styles.picker}
+      className={`${styles.picker} ${pickerClass}`}
       aria-label={label}
       value={current}
       onChange={(event) =>
         update((next) => assignSlot(next, slot, event.target.value || null))
       }
     >
-      <option value="">Ingen matlåda</option>
+      <option value="" className={quietChoiceClass}>
+        Ingen matlåda
+      </option>
       {plan.items.map(({ recipeId }) => {
         const recipe = find(recipeId);
         const left = remaining(plan, recipeId);
         const mine = recipeId === current;
         return (
           <option key={recipeId} value={recipeId} disabled={!mine && left <= 0}>
-            {recipe
-              ? `${recipeEmoji(recipe)} ${recipe.title}`
-              : "Borttaget recept"}
-            {mine ? "" : ` (${left} kvar)`}
+            <PickerChoice
+              emoji={recipe ? recipeEmoji(recipe) : "🍱"}
+              title={recipe?.title ?? "Borttaget recept"}
+              note={mine ? null : left > 0 ? `${left} kvar` : "Slut"}
+            />
           </option>
         );
       })}

@@ -35,13 +35,17 @@
   scale: 1.08;
 }
 
-/* The landing's photo, which settles into the blur on the other views and back, slowly. */
+/* The landing's photo, which settles into the blur on the other views and back: the camera moves in towards the
+   table as the views do (globals.css), and the sharp photo grows a little as it gives way to the blurred one. */
 .photo {
-  transition: opacity 900ms var(--ease-calm);
+  transition:
+    opacity 700ms var(--ease-camera),
+    scale 700ms var(--ease-camera);
 }
 
 .table[data-view="inner"] .photo {
   opacity: 0;
+  scale: 1.06;
 }
 
 /* The landing: a light veil, so the photo stays bright and warm, darker at the top behind the header and at the
@@ -60,7 +64,7 @@
       color-mix(in srgb, var(--ink) 52%, transparent) 100%
     ),
     radial-gradient(120% 85% at 50% 48%, transparent 45%, color-mix(in srgb, var(--ink) 48%, transparent) 100%);
-  transition: opacity 900ms var(--ease-calm);
+  transition: opacity 700ms var(--ease-camera);
 }
 
 .table[data-view="inner"] .shade::before {
@@ -84,7 +88,7 @@
     ),
     radial-gradient(120% 85% at 50% 48%, transparent 40%, color-mix(in srgb, var(--ink) 62%, transparent) 100%);
   opacity: 0;
-  transition: opacity 900ms var(--ease-calm);
+  transition: opacity 700ms var(--ease-camera);
 }
 
 .table[data-view="inner"] .shade::after {

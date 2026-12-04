@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
-import { tab, transitionsDone } from "./helpers";
+import { pickStore, tab, transitionsDone } from "./helpers";
 
 // Runs against the mocked API (scripts/e2e.mjs builds with https://api.e2e.test) and the mock offers of
 // src/lib/offers/mock.ts, where a lime is "3 för 10" and paprika is on offer. No request leaves the test.
@@ -57,7 +57,7 @@ async function expectOnScreen(page: Page, locator: Locator) {
 
 /** No tint around the ring: the rest of the list doesn't look disabled. */
 async function expectUntinted(page: Page) {
-  await expect(page.locator("[data-tour-ring]")).toHaveCSS("box-shadow", "none");
+  await expect(page.locator("[data-tour-tint]")).toHaveCSS("box-shadow", "none");
 }
 
 /**
@@ -95,8 +95,7 @@ async function next(page: Page) {
 }
 
 async function chooseStore(page: Page) {
-  await page.getByLabel("Sök på butik, ort eller postnummer").fill("willys");
-  await page.getByRole("button", { name: /Willys Exempelcentrum/ }).click();
+  await pickStore(page, "willys", /Willys Exempelcentrum/);
   await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
   await expect(ideas(page).first()).toBeVisible();
   await transitionsDone(page);
@@ -112,8 +111,6 @@ async function openRecipe(page: Page) {
 async function addSalsa(page: Page) {
   await openRecipe(page);
   await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
-  await transitionsDone(page);
-  await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Limesalsa" })).toBeHidden();
 }
 
@@ -171,9 +168,10 @@ test("turen går från startsidan till Laga med riktiga tryck, och varje vara ma
   await expectStep(page, "Lägg i varukorgen.");
   await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
 
+  // The drawer closes once the lunchboxes are in the basket, and the step points at the tab.
+  await expect(page.getByRole("dialog", { name: "Limesalsa" })).toBeHidden();
   await expectStep(page, "Tryck här och se veckan.");
-  await page.getByRole("link", { name: "Visa veckan" }).click();
-  await expect(page.getByRole("heading", { name: "Veckan", exact: true })).toBeVisible();
+  await open(page, "Veckan", "Veckan");
 
   await expectStep(page, "Lägg matlådorna på dagar, eller tryck Fyll veckan.");
   await next(page);
@@ -237,6 +235,27 @@ test("turen går från startsidan till Laga med riktiga tryck, och varje vara ma
     await transitionsDone(page);
     await expect(bubble(page)).toHaveCount(0);
   }
+});
+
+test("tonen lämnar sökträffarna klara medan man väljer butik", async ({ page }) => {
+  await page.goto("./");
+  await expectStep(page, "Sök på din butik.");
+  await page.getByLabel("Sök på butik, ort eller postnummer").fill("willys");
+  const result = page.getByRole("button", { name: /Willys Exempelcentrum/ });
+  await expect(result).toBeVisible();
+
+  // The tint's clear box takes in the results the search opened, not only the field.
+  const [hole, list] = await Promise.all([
+    page.locator("[data-tour-tint]").boundingBox(),
+    page.getByRole("list", { name: "Sökresultat" }).boundingBox(),
+  ]);
+  expect(hole!.y).toBeLessThanOrEqual(list!.y);
+  expect(hole!.y + hole!.height).toBeGreaterThanOrEqual(list!.y + list!.height);
+  expect(hole!.x).toBeLessThanOrEqual(list!.x);
+  expect(hole!.x + hole!.width).toBeGreaterThanOrEqual(list!.x + list!.width);
+
+  await result.click();
+  await expectStep(page, "Tryck på en av veckans matlådor, gjorda av dina erbjudanden.");
 });
 
 test("en lista som blir klar redan under Hemma-steget går vidare till vad det kostade", async ({ page }) => {
@@ -305,6 +324,8 @@ test("bubblan ligger ovanför receptlådan, inom skärmen, och Escape där stän
 });
 
 test("Handlas steg visas första gången Handla öppnas, också när turen hoppades över", async ({ page }) => {
+  // A whole week from the basket to Klart, every step a real tap: in WebKit it takes about 30s.
+  test.slow();
   await page.goto("./");
   await bubble(page).getByRole("button", { name: "Hoppa över guiden" }).click();
   await chooseStore(page);

@@ -400,8 +400,8 @@
   pointer-events: none;
 }
 
-/* Safari draws its own rounded, grey select unless the appearance is turned off. 1.05rem keeps it over
-   16px, so iOS does not zoom in on a tap. */
+/* The sort's face; its list and its appearance are Picker's. 1.05rem keeps it over 16px, so iOS does not zoom
+   in on a tap. */
 .select {
   min-width: 0;
   min-height: 48px;
@@ -415,7 +415,6 @@
   border: none;
   border-radius: var(--radius);
   box-shadow: var(--shadow-row);
-  appearance: none;
   text-overflow: ellipsis;
   cursor: pointer;
 }

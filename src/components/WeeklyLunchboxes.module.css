@@ -418,7 +418,9 @@
 }
 
 /* Search, filter and sort stay above the results. Once stuck, the bar turns into frosted glass that the
-   cards scroll under, and its lower edge fades out instead of ending in a line. */
+   cards scroll under, and its lower edge fades out instead of ending in a line. Only the cream fades in: the blur
+   switches at once, since animating a backdrop blur redraws it every frame, mid-scroll, which a phone can't keep
+   up with (it sticks and unsticks as you scroll past the top). */
 .tools {
   position: sticky;
   top: 0;
@@ -428,10 +430,7 @@
   display: grid;
   gap: 10px;
   border-radius: 0 0 var(--radius) var(--radius);
-  transition:
-    background-color 200ms ease-out,
-    backdrop-filter 200ms ease-out,
-    -webkit-backdrop-filter 200ms ease-out;
+  transition: background-color 200ms ease-out;
 }
 
 .tools[data-stuck] {

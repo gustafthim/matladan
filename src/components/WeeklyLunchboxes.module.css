@@ -290,7 +290,7 @@
     scale 420ms var(--ease-calm);
 }
 
-/* A container, so the time and the price go side by side where the card is wide enough (.facts). */
+/* A container, so the price can drop "/matlåda" where the card is too narrow for it (.unit). */
 .cardBody {
   min-width: 0;
   display: grid;
@@ -311,30 +311,27 @@
   overflow: hidden;
 }
 
-/* "40 min · ≈ 27 kr/matlåda" on one row. Never under 16px, so on a phone's narrow card, where the row doesn't fit,
-   the price goes under the time instead of being cut. */
+/* "40 min · ≈ 27 kr/matlåda" on one row. Never under 16px: on a phone's narrow card "/matlåda" is hidden instead
+   (.unit), and should the row still not fit it wraps rather than being cut. */
 .facts {
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 6px;
   font-size: 1rem;
   font-weight: 500;
   color: var(--fg-soft);
 }
 
-.dot {
-  display: none;
-}
-
-@container (min-width: 210px) {
-  .facts {
-    flex-direction: row;
-    justify-content: center;
-    gap: 6px;
-  }
-
-  .dot {
-    display: inline;
+/* Hidden only to the eye, so a screen reader still hears what the price is for. */
+@container (max-width: 209px) {
+  .unit {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 }
 

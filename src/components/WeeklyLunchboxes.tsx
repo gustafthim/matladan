@@ -396,10 +396,16 @@ function RecipeCard({
   );
 }
 
-/** "40 min · ≈ 27 kr/matlåda": the time and, where there is one (demo mode), the price per lunchbox. */
+/** "40 min · ≈ 27 kr/matlåda": the time and, where there is one (demo mode), the price per lunchbox, on one row.
+ * On a phone's narrow card "/matlåda" is hidden to the eye only: "40 min · ≈ 27 kr". */
 function RecipeFacts({ recipe }: { recipe: Recipe }) {
   const minutes = recipe.minutes.total;
-  const price = recipe.cost && `${kronor(recipe.cost.perServing)}/matlåda`;
+  const price = recipe.cost && (
+    <>
+      {kronor(recipe.cost.perServing)}
+      <span className={styles.unit}>/matlåda</span>
+    </>
+  );
   if (!minutes && !price) return null;
 
   return (
@@ -409,7 +415,7 @@ function RecipeFacts({ recipe }: { recipe: Recipe }) {
       {Boolean(minutes) && price && (
         <>
           {" "}
-          <span className={styles.dot} aria-hidden="true">
+          <span aria-hidden="true">
             ·
           </span>{" "}
         </>

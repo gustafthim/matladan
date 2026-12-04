@@ -42,6 +42,12 @@ test("visar pris per matlåda, filtrerar på pris och sorterar billigast först"
   await expect(ideas(page).first()).toContainText(/≈ \d+ kr\/matlåda/);
   // The time and the price per lunchbox together, under the title.
   await expect(ideas(page).first().getByRole("paragraph").nth(1)).toHaveText(/^\d+ min · ≈ \d+ kr\/matlåda$/);
+  // On one row, on a phone's narrow card too.
+  const facts = ideas(page).first().getByRole("paragraph").nth(1);
+  const [timeTop, priceTop] = await facts.locator(":scope > span:not([aria-hidden])").evaluateAll((spans) =>
+    spans.map((span) => span.getBoundingClientRect().top),
+  );
+  expect(Math.abs(timeTop - priceTop)).toBeLessThan(2);
 
   await page.getByRole("button", { name: /^Filter/ }).click();
   const filters = page.getByRole("group", { name: "Filter", exact: true });
@@ -56,11 +62,11 @@ test("visar pris per matlåda, filtrerar på pris och sorterar billigast först"
   ]);
   await filters.getByRole("button", { name: "Högst 30 kr/matlåda" }).click();
   await page.keyboard.press("Escape");
-  for (const text of await ideas(page).allInnerTexts()) expect(price(text)).toBeLessThanOrEqual(30);
+  for (const text of await ideas(page).allTextContents()) expect(price(text)).toBeLessThanOrEqual(30);
 
   await page.getByRole("button", { name: "Ta bort filter Högst 30 kr/matlåda" }).click();
   await page.getByLabel("Sortera").selectOption({ label: "Billigast först" });
-  const prices = (await ideas(page).allInnerTexts()).map(price);
+  const prices = (await ideas(page).allTextContents()).map(price);
   expect(prices).toEqual([...prices].sort((a, b) => a - b));
 });
 
@@ -69,7 +75,7 @@ test("receptlådan visar vad varje ingrediens kostar och priset per matlåda", a
   await chooseDemoStore(page);
 
   const first = ideas(page).first();
-  const listed = price(await first.innerText());
+  const listed = price((await first.textContent()) ?? "");
   await transitionsDone(page);
   await first.getByRole("link").click();
 

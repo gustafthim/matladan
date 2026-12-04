@@ -397,8 +397,8 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
     `palette.test.ts` checks the text on every tone, from the field to the bottom.
   - On a card: "N på rea" on top, the icon, the title, the time and the price per lunchbox on one row ("40 min ·
     ≈ 27 kr/matlåda"; the time alone without a price, as with live data), "använder din rest av …" when the
-    basket leaves something it would use (`src/lib/plan/leftovers.ts`), and "Välj" at the bottom. The row is a
-    container query: a phone's narrow card has no room for it at 16px, so there the price goes under the time.
+    basket leaves something it would use (`src/lib/plan/leftovers.ts`), and "Välj" at the bottom. The row stays one
+    row: on a phone's narrow card (a container query) "/matlåda" is hidden to the eye only, "40 min · ≈ 27 kr".
   - "Välj" is the card's one control: a link to the recipe's drawer (it puts nothing in the basket), named
     "Välj Linssoppa" for a screen reader, whose overlay covers the whole card, so a tap anywhere opens it and
     there is one stop per card in the tab order. A 44px pill concentric with the card's corner, tomato with a

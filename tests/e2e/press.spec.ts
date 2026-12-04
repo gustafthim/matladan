@@ -52,15 +52,24 @@ async function chooseStore(page: Page) {
   await transitionsDone(page);
 }
 
-/** Holds the pointer down on a control, and gives what its computed style says while it is held. */
-async function whileHeld(page: Page, control: Locator, read: (element: Element) => string): Promise<string> {
+/**
+ * Holds the pointer down on a control until its computed style says `expected`. Polled, not read once after a
+ * fixed wait: on a slow runner the press can take longer than --press-time to show. The page settles first, so
+ * the pointer goes down where the control ends up, not where it was mid-entrance.
+ */
+async function expectWhileHeld(
+  page: Page,
+  control: Locator,
+  read: (element: Element) => string,
+  expected: string,
+): Promise<void> {
+  await expect(control).toBeVisible();
+  await transitionsDone(page);
   const box = (await control.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   try {
-    // The press eases in over --press-time.
-    await page.waitForTimeout(400);
-    return await control.evaluate(read);
+    await expect.poll(() => control.evaluate(read)).toBe(expected);
   } finally {
     await page.mouse.up();
   }
@@ -70,7 +79,7 @@ test("en knapp som inte hade någon tryckkänsla sjunker nu under fingret, och k
   await page.goto("./");
   const guide = page.getByRole("button", { name: "Visa guiden" });
 
-  expect(await whileHeld(page, guide, (element) => getComputedStyle(element).scale)).toBe("0.96");
+  await expectWhileHeld(page, guide, (element) => getComputedStyle(element).scale, "0.96");
   await expect.poll(() => guide.evaluate((element) => getComputedStyle(element).scale)).toMatch(/^(none|1)$/);
 });
 
@@ -79,11 +88,15 @@ test("vid minskad rörelse rör sig inget: knappen mörknar en aning i stället"
   await page.goto("./");
   const guide = page.getByRole("button", { name: "Visa guiden" });
 
-  const held = await whileHeld(page, guide, (element) => {
-    const style = getComputedStyle(element);
-    return `${style.scale} ${style.filter}`;
-  });
-  expect(held).toBe("none brightness(0.94)");
+  await expectWhileHeld(
+    page,
+    guide,
+    (element) => {
+      const style = getComputedStyle(element);
+      return `${style.scale} ${style.filter}`;
+    },
+    "none brightness(0.94)",
+  );
 });
 
 test("antalet lyfter när det ändras, och en bock växer in när ett steg är klart", async ({ page }) => {

@@ -334,3 +334,129 @@ describe("arrangeList", () => {
     expect(list.done).toBe(list.total);
   });
 });
+
+describe("shoppingList with extra stores near", () => {
+  const onion = (overrides: Partial<LineProduct> = {}) =>
+    product({
+      id: "gul-lok",
+      name: "Gul lök",
+      brand: "Odlarna",
+      category: "Frukt & grönt > Lök",
+      amount: 100,
+      price: 15,
+      offerPrice: null,
+      offerUntil: null,
+      ...overrides,
+    });
+  /** The stew and the burgers with these prices: at the chosen store, or at a store near. */
+  const recipesAt = (chicken: Partial<LineProduct> = {}, onions: Partial<LineProduct> = {}) => [
+    recipe({
+      id: "gryta",
+      title: "Kycklinggryta",
+      servings: "4 portioner",
+      ingredients: [
+        line("400 g kycklingfilé", { product: product({ amount: 400, ...chicken }) }),
+        line("1 gul lök", { product: onion(onions) }),
+      ],
+    }),
+    recipe({
+      id: "burgare",
+      title: "Kycklingburgare",
+      servings: "2 portioner",
+      ingredients: [line("250 g kycklingfilé", { product: product({ amount: 250, ...chicken }) })],
+    }),
+  ];
+  const store = (chain: string, store_id: string, distanceKm: number) => ({
+    store: {
+      chain,
+      store_id,
+      name: `${chain} Stockholm ${store_id}`,
+      address: null,
+      postcode: null,
+      city: "Stockholm",
+      coordinates: { latitude: null, longitude: null },
+      available: true,
+      tier: "full" as const,
+      confirmed_at: null,
+    },
+    distanceKm,
+  });
+  const near = (where: ReturnType<typeof store>, chicken: Partial<LineProduct>, onions: Partial<LineProduct> = {}) => ({
+    ...where,
+    recipes: new Map(recipesAt(chicken, onions).map((each) => [each.id, each])),
+  });
+  const here = recipesAt();
+  // 1 050 g of chicken: two packs, at 89 on offer here (119 usual); a bag of onions at 15.
+  const plan = setPortions(setPortions(EMPTY_PLAN, "gryta", 8), "burgare", 2);
+  const prisbilla = store("prisbilla", "112", 1.5);
+  const torgboden = store("torgboden", "100", 3.6);
+  const labels = (groups: ShoppingGroup[]) => groups.map((group) => [group.category, group.rows.map((row) => row.label)]);
+
+  it("moves a row that costs less at an extra store to that store's group, at its prices there", () => {
+    // Chicken at 69 there: 138 kr instead of 178. Onions at 14: a krona less, not worth it.
+    const groups = shoppingList(plan, here, new Map(), [near(prisbilla, { offerPrice: 69 }, { price: 14 })]);
+
+    expect(labels(groups)).toEqual([
+      ["Frukt & grönt", ["Gul lök"]],
+      ["Hos prisbilla 112 · 1,5 km", ["Kycklingfilé"]],
+    ]);
+    expect(groups[1].at).toMatchObject({ store: { chain: "prisbilla" }, distanceKm: 1.5 });
+    // Its prices there; the usual cost is the chosen store's, so what the detour saves is saved.
+    expect(groups[1].rows[0]).toMatchObject({ key: "product:kycklingfile", packs: 2, price: 69, usualPrice: 119, cost: 138, usualCost: 238 });
+    expect(groups[0].rows[0]).toMatchObject({ price: 15, cost: 15 });
+    expect(weekTotals(groups)).toEqual({ cost: 153, usual: 253, saved: 100, exact: true });
+  });
+
+  it("decides on the row's whole cost, all its recipes counted, by the recipe's rule: 5 kr and 10 %", () => {
+    // 5 kr a pack less is 10 kr of 178: under 10 %. 9 kr a pack is 18 kr: over.
+    expect(labels(shoppingList(plan, here, new Map(), [near(prisbilla, { offerPrice: 84 })])).map(([name]) => name)).toEqual([
+      "Kött, chark & fågel",
+      "Frukt & grönt",
+    ]);
+    const cheaper = shoppingList(plan, here, new Map(), [near(prisbilla, { offerPrice: 80 })]);
+    expect(cheaper.at(-1)).toMatchObject({ at: { distanceKm: 1.5 }, rows: [{ label: "Kycklingfilé", cost: 160 }] });
+  });
+
+  it("counts a multi-buy there only where the week reaches it", () => {
+    const twoFor = { price: 119, offerPrice: 75, multiBuy: { count: 2, total: 150, label: "2 för 150 kr" } };
+    const groups = shoppingList(plan, here, new Map(), [near(prisbilla, twoFor)]);
+    expect(groups.at(-1)!.rows[0]).toMatchObject({ packs: 2, cost: 150, usualCost: 238, offer: { deal: "deal", need: 2 } });
+
+    // The stew alone needs one pack: the 2-for there is its usual 119, dearer than 89 here.
+    const one = setPortions(EMPTY_PLAN, "gryta", 4);
+    expect(shoppingList(one, here, new Map(), [near(prisbilla, twoFor)]).some((group) => group.at)).toBe(false);
+  });
+
+  it("buys each row at the extra store that saves the most on it, in their order, two at most", () => {
+    const groups = shoppingList(plan, here, new Map(), [
+      near(prisbilla, { offerPrice: 79 }, { price: 9 }),
+      near(torgboden, { offerPrice: 69 }, { price: 10 }),
+      near(store("hornboden", "113", 4), { offerPrice: 49 }, { price: 1 }),
+    ]);
+    expect(labels(groups)).toEqual([
+      ["Hos prisbilla 112 · 1,5 km", ["Gul lök"]],
+      ["Hos torgboden 100 · 3,6 km", ["Kycklingfilé"]],
+    ]);
+  });
+
+  it("keeps a row the store near doesn't have, or has as another product, at the chosen store", () => {
+    const other = near(prisbilla, { id: "kycklinglarfile", offerPrice: 49 });
+    expect(shoppingList(plan, here, new Map(), [other]).some((group) => group.at)).toBe(false);
+    const without = { ...prisbilla, recipes: new Map() };
+    expect(shoppingList(plan, here, new Map(), [without])).toEqual(shoppingList(plan, here, new Map()));
+  });
+
+  it("puts the extra store's rows in the cart and at home as any other, and leaves them out of the cost at home", () => {
+    const groups = shoppingList(plan, here, new Map(), [near(prisbilla, { offerPrice: 69 })]);
+    const chicken = "product:kycklingfile";
+
+    const bought = arrangeList(groups, { checked: [chicken], home: [] });
+    expect(bought.open.map((group) => group.category)).toEqual(["Frukt & grönt"]);
+    expect(bought.bought).toEqual([expect.objectContaining({ key: chicken, cost: 138 })]);
+    expect(bought).toMatchObject({ done: 1, total: 2 });
+
+    const atHome = arrangeList(groups, { checked: [], home: [chicken] });
+    expect(atHome.home.map((row) => row.key)).toEqual([chicken]);
+    expect(weekTotals(groups, [chicken])).toEqual({ cost: 15, usual: 15, saved: 0, exact: true });
+  });
+});

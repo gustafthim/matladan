@@ -372,3 +372,207 @@
   border-top: 1px solid var(--line);
   font-weight: 600;
 }
+
+/* A store near that sells the line for less: a quiet line under the food, the saving in ink, the rest muted. */
+.lineStack {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+
+/* With a note under the food, the "Rea" tag and the chevron stay by the food's line: beside the note, the tag
+   would read as the other store's offer. */
+.lineRow:has(> .lineStack) {
+  align-items: flex-start;
+}
+
+.lineRow:has(> .lineStack) > .tag {
+  margin-top: 1px;
+}
+
+.lineRow:has(> .lineStack) > .chevron {
+  margin-top: 7px;
+}
+
+.nearby {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 1rem;
+  color: var(--ink-muted);
+}
+
+.nearbySaving {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* By the price: what a lunchbox costs with the stores near. */
+.nearbySummary {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.pin {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  /* Centred on the first line of text, which may wrap. */
+  margin-top: calc((1lh - 18px) / 2);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The recipe's own "Rea" tag, in front of a saving the offer there makes. */
+.nearbyTag {
+  margin-right: 6px;
+  padding: 0 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--tomato);
+  border-radius: var(--radius);
+}
+
+/* "Värt en omväg": one store near worth the walk, on a cream card with a tomato edge, a store tile, what it
+   saves on, and the choice. */
+.detour {
+  padding: 18px 20px;
+  background: var(--cream);
+  border: 2px solid var(--tomato);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  display: grid;
+  gap: 12px;
+}
+
+.detourHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.storeTile {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  background: var(--tomato);
+  border-radius: var(--radius);
+}
+
+.storeIcon {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.detourTitle {
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: var(--tracking-title);
+}
+
+.detourWhere {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--ink-muted);
+}
+
+.detourLines {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  font-size: 1.1rem;
+}
+
+.detourLines > li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.detourLines > li + li {
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.detourSaving {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.detourActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* "Inte nu" on the card, and "Ångra" by the confirmation: quiet, finger-sized. */
+.detourLater,
+.detourUndo {
+  min-height: 48px;
+  padding: 0 18px;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 500;
+  letter-spacing: inherit;
+  color: var(--ink);
+  background: var(--cream-shade);
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: scale 120ms ease-out;
+}
+
+/* By the confirmation the drawer itself is cream-shade, so "Ångra" is cream, as the leftover hint's tap. */
+.detourUndo {
+  background: var(--cream);
+}
+
+.detourLater:active,
+.detourUndo:active {
+  scale: 0.97;
+}
+
+.detourLater:focus-visible,
+.detourUndo:focus-visible {
+  outline: 3px solid var(--tomato);
+  outline-offset: 2px;
+}
+
+/* Once taken: a quiet line where the card was, the way back beside it, the text wrapping before it does. */
+.detourDone {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.detourDone > .pin {
+  margin-top: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detourLater,
+  .detourUndo {
+    transition: none;
+  }
+}

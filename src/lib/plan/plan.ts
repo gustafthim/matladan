@@ -24,6 +24,18 @@ export function weekDates(today: Date): Date[] {
   return DAYS.map((_, index) => new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + index));
 }
 
+/**
+ * The ISO 8601 week `today` is in, as "2026-W49": a week starts on a Monday and belongs to the year its
+ * Thursday is in, so the last days of December can be week 1 of the next year.
+ */
+export function isoWeek(today: Date): string {
+  const shift = 3 - ((today.getDay() + 6) % 7);
+  const thursday = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate() + shift);
+  const year = new Date(thursday).getUTCFullYear();
+  const week = Math.floor((thursday - Date.UTC(year, 0, 1)) / (7 * 24 * 60 * 60 * 1000)) + 1;
+  return `${year}-W${String(week).padStart(2, "0")}`;
+}
+
 export const MEALS = [
   { id: "lunch", label: "Lunch" },
   { id: "dinner", label: "Middag" },

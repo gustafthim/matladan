@@ -26,6 +26,7 @@ import {
   type ShoppingGroup,
   type WeekTotals,
 } from "@/lib/plan/shopping";
+import { useDetours } from "@/lib/plan/useDetours";
 import { useStorePlan } from "@/lib/plan/usePlan";
 import type { Pantry } from "@/lib/offers/ingredients";
 import type { Recipe } from "@/lib/recipes/client";
@@ -49,6 +50,7 @@ export function WeekPlanView() {
 function WeekPlan({ store }: { store: SelectedStore }) {
   const { state, retry } = useWeek(store);
   const { plan, update } = useStorePlan(store);
+  const { extra } = useDetours(store);
 
   return (
     <section className={styles.view} aria-labelledby="week-title">
@@ -77,7 +79,7 @@ function WeekPlan({ store }: { store: SelectedStore }) {
             update={update}
             recipes={state.week.recipes}
             pantry={state.week.pantry}
-            groups={shoppingList(plan, state.week.recipes, state.week.pantry)}
+            groups={shoppingList(plan, state.week.recipes, state.week.pantry, extra)}
           />
         ))}
     </section>

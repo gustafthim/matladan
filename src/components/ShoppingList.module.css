@@ -91,6 +91,45 @@
   color: var(--ink-muted);
 }
 
+/* An extra store near the chosen one ("Handla där också"): its rows are bought there, so the card has the
+   suggestion's tomato edge and its name is in ink, with a map pin, not a quiet label. */
+.group[data-at] {
+  position: relative;
+}
+
+/* Drawn over the rows, which reach the card's edges with their own cream. */
+.group[data-at]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 2px solid var(--tomato);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.group[data-at] > .heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 1.05rem;
+  text-transform: none;
+  letter-spacing: var(--tracking);
+  color: var(--ink);
+}
+
+.pin {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-top: calc((1lh - 18px) / 2);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .rows {
   list-style: none;
   display: grid;

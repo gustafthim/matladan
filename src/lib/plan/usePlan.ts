@@ -1,20 +1,10 @@
 "use client";
 
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo } from "react";
 import { useDemoMode } from "@/lib/demo/mode";
 import { storeKey } from "@/lib/stores/types";
+import { useStoredItem } from "@/lib/useStoredItem";
 import { EMPTY_PLAN, parsePlan, type Plan } from "./plan";
-
-const listeners = new Set<() => void>();
-
-function subscribe(onChange: () => void): () => void {
-  listeners.add(onChange);
-  window.addEventListener("storage", onChange);
-  return () => {
-    listeners.delete(onChange);
-    window.removeEventListener("storage", onChange);
-  };
-}
 
 /** One plan per store and mode: a demo store's made-up week never mixes with a real one. */
 export function planStorageKey(store: { chain: string; store_id: string }, demo: boolean): string {
@@ -27,21 +17,12 @@ export function planStorageKey(store: { chain: string; store_id: string }, demo:
  */
 export function usePlan(store: { chain: string; store_id: string } | null, demo: boolean) {
   const key = store ? planStorageKey(store, demo) : null;
-  const raw = useSyncExternalStore(
-    subscribe,
-    () => (key ? window.localStorage.getItem(key) : null),
-    () => null,
-  );
+  const { raw, change } = useStoredItem(key);
   const plan = useMemo(() => (key ? parsePlan(raw) : EMPTY_PLAN), [key, raw]);
 
   const update = useCallback(
-    (change: (plan: Plan) => Plan) => {
-      if (!key) return;
-      const next = change(parsePlan(window.localStorage.getItem(key)));
-      window.localStorage.setItem(key, JSON.stringify(next));
-      listeners.forEach((listener) => listener());
-    },
-    [key],
+    (next: (plan: Plan) => Plan) => change((current) => JSON.stringify(next(parsePlan(current)))),
+    [change],
   );
 
   return { plan, update };

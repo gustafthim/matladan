@@ -99,3 +99,45 @@ describe("recipeCosts", () => {
     ]);
   });
 });
+
+describe("recipeCosts with an extra store near", () => {
+  // The same recipes priced at a store near, where the chicken is 69 on offer instead of 89.
+  const there = [
+    recipe({ ...stew, ingredients: stew.ingredients.map((each, index) => (index === 0 ? line(each.text, { product: product({ amount: 400, offerPrice: 69 }) }) : each)) }),
+    recipe({ ...burger, ingredients: [line("250 g kycklingfilé", { product: product({ amount: 250, offerPrice: 69 }) })] }),
+  ];
+  const extra = [
+    {
+      store: {
+        chain: "prisbilla",
+        store_id: "112",
+        name: "Prisbilla Stockholm Mariatorget",
+        address: null,
+        postcode: null,
+        city: "Stockholm",
+        coordinates: { latitude: null, longitude: null },
+        available: true,
+        tier: "full" as const,
+        confirmed_at: null,
+      },
+      distanceKm: 3.2,
+      recipes: new Map(there.map((each) => [each.id, each])),
+    },
+  ];
+
+  it("counts a row bought there at its price there, and still adds up to the week's cost", () => {
+    const [gryta, burgare] = recipeCosts(plan, recipes, new Map(), extra);
+
+    expect(gryta.cost).toBeCloseTo((138 * 800) / 1050 + 15);
+    expect(burgare.cost).toBeCloseTo((138 * 250) / 1050);
+    const totals = weekTotals(shoppingList(plan, recipes, new Map(), extra));
+    expect(gryta.cost + burgare.cost).toBeCloseTo(totals.cost);
+    // What the detour saves is saved: 238 usual for the chicken here, 138 there.
+    expect(totals).toEqual({ cost: 153, usual: 253, saved: 100, exact: true });
+  });
+
+  it("leaves a row bought there out once it is at home", () => {
+    const [gryta, burgare] = recipeCosts(setHome(plan, "product:kycklingfile", true), recipes, new Map(), extra);
+    expect([gryta.cost, burgare.cost]).toEqual([15, 0]);
+  });
+});

@@ -20,6 +20,7 @@ import {
   type ShoppingRow,
   type Side,
 } from "@/lib/plan/shopping";
+import { useDetours } from "@/lib/plan/useDetours";
 import { useStorePlan } from "@/lib/plan/usePlan";
 import { tourEvent, useTour } from "@/lib/tour/useTour";
 import { wholeKronor } from "@/lib/recipes/price";
@@ -66,6 +67,7 @@ export function ShoppingListView() {
 function ShoppingList({ store }: { store: SelectedStore }) {
   const { state, retry } = useWeek(store);
   const { plan, update } = useStorePlan(store);
+  const { extra } = useDetours(store);
   const titleRef = useRef<HTMLHeadingElement>(null);
 
   return (
@@ -95,7 +97,7 @@ function ShoppingList({ store }: { store: SelectedStore }) {
         <List
           plan={plan}
           update={update}
-          groups={shoppingList(plan, state.week.recipes, state.week.pantry)}
+          groups={shoppingList(plan, state.week.recipes, state.week.pantry, extra)}
           fallbackFocus={titleRef}
         />
       )}
@@ -153,6 +155,7 @@ function List({
   const snackbarRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const tourProgress = useTour();
+  const groupsId = useId();
 
   const leaving = new Map([...moving].map(([key, { from }]) => [key, from]));
   const { open, bought, home, done, total } = arrangeList(
@@ -344,14 +347,17 @@ function List({
         {done} av {total} klara
       </p>
       {open.length === 0 && <AllDone />}
-      {open.map((group) => (
+      {open.map((group, index) => (
         <section
           key={group.category}
           className={styles.group}
-          aria-labelledby={`group-${group.category}`}
+          // By place, not by name: a category's name has spaces, and an id with one names nothing.
+          aria-labelledby={`${groupsId}-${index}`}
           data-group=""
+          data-at={group.at ? "" : undefined}
         >
-          <h2 id={`group-${group.category}`} className={styles.heading}>
+          <h2 id={`${groupsId}-${index}`} className={styles.heading}>
+            {group.at && <PinIcon />}
             {group.category}
           </h2>
           <ul className={styles.rows}>
@@ -653,6 +659,16 @@ const ICONS: Record<Choice, ReactNode> = {
   // An arrow turning back.
   back: <path d="M9 14 4 9l5-5M4 9h10.5a5 5 0 0 1 0 10H11" />,
 };
+
+/** A map pin: an extra store near the chosen one, by its group's name. */
+function PinIcon() {
+  return (
+    <svg className={styles.pin} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M12 21s-6.5-6.1-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.9 12 21 12 21Z" />
+      <circle cx="12" cy="9.8" r="2.4" />
+    </svg>
+  );
+}
 
 /** A house for home, a basket for the cart, an arrow back to the list: on the buttons and behind the row. */
 function ChoiceIcon({ choice }: { choice: Choice }) {

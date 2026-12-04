@@ -39,6 +39,13 @@
     visibility 0s 160ms;
 }
 
+/* In the recipe drawer: a fixed bar there would be fixed to the drawer, which scrolls, and scroll away with the
+   recipe. So it sits at the bottom of a sticky box that the drawer keeps in view (RecipeView.module.css). */
+.snackbar[data-contained] {
+  position: absolute;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+}
+
 .message {
   flex: 1;
   min-width: 0;

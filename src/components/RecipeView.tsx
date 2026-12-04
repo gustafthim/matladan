@@ -18,6 +18,7 @@ import type { OfferRow } from "@/lib/offers/types";
 import { addStore, detourState, dismiss, extraStores, removeStore } from "@/lib/plan/detours";
 import { boxesText, portionHint, type PortionHint } from "@/lib/plan/leftovers";
 import { portionsOf, setPortions, type Plan } from "@/lib/plan/plan";
+import { removeRecipe, restoreRecipe } from "@/lib/plan/removal";
 import { shoppingList } from "@/lib/plan/shopping";
 import { useDetours } from "@/lib/plan/useDetours";
 import { useStorePlan } from "@/lib/plan/usePlan";
@@ -33,6 +34,7 @@ import { useNearby } from "@/lib/useNearby";
 import { ExternalLink } from "./ExternalLink";
 import { PortionStepper } from "./PortionStepper";
 import styles from "./RecipeView.module.css";
+import { UndoSnackbar, type Notice } from "./UndoSnackbar";
 
 interface RecipeDetailsProps {
   store: SelectedStore;
@@ -67,6 +69,8 @@ export function RecipeDetails({ store, recipe, recipes, pantry, titleId, onAdded
   const neighbours = useNearby(store);
   const nearby = useMemo(() => nearbySavings(recipe, neighbours, portions), [recipe, neighbours, portions]);
   const columnsRef = useRef<HTMLDivElement>(null);
+  const removal = useRemoval(store, recipe, recipes, pantry);
+  const { addRef, removeRef, barRef } = removal;
 
   return (
     <article className={styles.recipe}>
@@ -93,6 +97,7 @@ export function RecipeDetails({ store, recipe, recipes, pantry, titleId, onAdded
         <AddToBasket
           inBasket={inBasket}
           portions={portions}
+          buttonRef={addRef}
           onAdd={() => {
             update((current) => setPortions(current, recipe.id, portions, recipe));
             tick();
@@ -100,6 +105,20 @@ export function RecipeDetails({ store, recipe, recipes, pantry, titleId, onAdded
             onAdded?.(portions);
           }}
         />
+        {inBasket > 0 && (
+          <button
+            type="button"
+            className={styles.remove}
+            ref={removeRef}
+            onClick={() => {
+              // The stepper keeps the count it shows, so "Lägg i varukorgen" puts the same back.
+              setChosen(portions);
+              removal.remove();
+            }}
+          >
+            Ta bort ur varukorgen
+          </button>
+        )}
       </div>
       {hint && <LeftoverHint hint={hint} onChoose={setChosen} />}
       <DetourSlot
@@ -144,6 +163,10 @@ export function RecipeDetails({ store, recipe, recipes, pantry, titleId, onAdded
       </div>
 
       <Original recipe={recipe} />
+      {/* Last, so its sticky box can reach the bottom of the drawer from anywhere in the recipe. */}
+      <div className={styles.undoBar} ref={barRef}>
+        <UndoSnackbar notice={removal.notice} onUndo={removal.undo} onClose={removal.close} contained />
+      </div>
     </article>
   );
 }
@@ -369,10 +392,12 @@ function LeftoverHint({ hint, onChoose }: { hint: PortionHint; onChoose: (count:
 function AddToBasket({
   inBasket,
   portions,
+  buttonRef,
   onAdd,
 }: {
   inBasket: number;
   portions: number;
+  buttonRef: RefObject<HTMLButtonElement | null>;
   onAdd: () => void;
 }) {
   const done = inBasket === portions;
@@ -386,6 +411,7 @@ function AddToBasket({
       <button
         type="button"
         className={styles.add}
+        ref={buttonRef}
         onClick={onAdd}
         disabled={done}
         data-tour="add"
@@ -400,6 +426,53 @@ function AddToBasket({
       </span>
     </>
   );
+}
+
+/** What "Ångra" puts back: the plan as it was before the recipe left the basket. */
+interface Removed extends Notice {
+  before: Plan;
+}
+
+/**
+ * "Ta bort ur varukorgen" in the drawer, and its "Ångra". The drawer stays open, now offering "Lägg i
+ * varukorgen". The focus follows the button that replaces the one it was on: from "Ta bort" to "Lägg i
+ * varukorgen", and back to "Ta bort" once undone, from "Ångra" or from the disabled "I varukorgen" (Ctrl+Z).
+ */
+function useRemoval(store: SelectedStore, recipe: Recipe, recipes: readonly Recipe[], pantry: Pantry) {
+  const { plan, update } = useStorePlan(store);
+  const [notice, setNotice] = useState<Removed | null>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+  const removeRef = useRef<HTMLButtonElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  // The button to focus once it is on the page: neither is there before the plan has changed.
+  const focusNext = useRef<RefObject<HTMLButtonElement | null> | null>(null);
+
+  useEffect(() => {
+    const target = focusNext.current?.current;
+    if (!target) return;
+    focusNext.current = null;
+    target.focus();
+  });
+
+  const remove = () => {
+    update((current) => removeRecipe(current, recipe.id, recipes, pantry));
+    setNotice({ id: (notice?.id ?? 0) + 1, open: true, text: `Tog bort ${recipe.title}`, before: plan });
+    if (removeRef.current?.contains(document.activeElement)) focusNext.current = addRef;
+  };
+
+  const undo = () => {
+    if (!notice?.open) return;
+    const { before } = notice;
+    const focused = document.activeElement;
+    const hadFocus = focused === addRef.current || (barRef.current?.contains(focused) ?? false);
+    update((current) => restoreRecipe(current, before, recipe.id, recipes, pantry));
+    setNotice({ ...notice, open: false });
+    if (hadFocus) focusNext.current = removeRef;
+  };
+
+  const close = () => setNotice((current) => current && { ...current, open: false });
+
+  return { notice, remove, undo, close, addRef, removeRef, barRef };
 }
 
 /** The recipe's facts as chips; the empty ones are left out. */

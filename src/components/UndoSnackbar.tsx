@@ -22,10 +22,16 @@ export function UndoSnackbar({
   notice,
   onUndo,
   onClose,
+  contained = false,
 }: {
   notice: Notice | null;
   onUndo: () => void;
   onClose: () => void;
+  /**
+   * Inside a scrolling panel (the recipe drawer) rather than over the view: the bar sits at the bottom of the
+   * positioned box it is in, which keeps it in view, instead of over the tab bar.
+   */
+  contained?: boolean;
 }) {
   // Held for one notice: the next one starts its own time, even if the pointer never left.
   const [heldFor, setHeldFor] = useState<number | null>(null);
@@ -65,6 +71,7 @@ export function UndoSnackbar({
       <div
         className={styles.snackbar}
         data-open={open ? "" : undefined}
+        data-contained={contained ? "" : undefined}
         onPointerEnter={(event) => event.pointerType === "mouse" && setHeldFor(id ?? null)}
         onPointerLeave={() => setHeldFor(null)}
         onFocus={() => setHeldFor(id ?? null)}

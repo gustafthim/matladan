@@ -66,8 +66,10 @@
   left: 0;
   right: 0;
   z-index: 5;
-  /* --space-below is set by FilterMenu while the panel is open. */
-  max-height: min(480px, var(--space-below, 60vh));
+  /* --space-below is set by FilterMenu while the panel is open; the tab bar covers the bottom of it, so the panel,
+     with "Visa N matlådor" at its foot, ends above the bar. */
+  --tab-bar-room: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
+  max-height: min(480px, calc(var(--space-below, 60dvh) - var(--tab-bar-room)));
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 14px 14px 0;
@@ -91,6 +93,13 @@
   .panel {
     opacity: 0;
     scale: 0.97;
+  }
+}
+
+/* Above the floating dock on a wider screen (TabBar.module.css): its tabs, their padding and the gap under it. */
+@media (min-width: 601px) {
+  .panel {
+    --tab-bar-room: calc(var(--tab-bar-height) + 14px + var(--dock-gap) + env(safe-area-inset-bottom));
   }
 }
 

@@ -43,6 +43,11 @@ test("visar pris per matlåda, filtrerar på pris och sorterar billigast först"
 
   await page.getByRole("button", { name: /^Filter/ }).click();
   const filters = page.getByRole("group", { name: "Filter", exact: true });
+  // The demo's many filters fill the panel: it ends above the tab bar, so its close button takes a tap.
+  const panel = (await filters.boundingBox())!;
+  const tabs = (await page.getByRole("navigation", { name: "Flikar" }).getByRole("list").boundingBox())!;
+  expect(panel.y + panel.height).toBeLessThanOrEqual(tabs.y);
+  await filters.getByRole("button", { name: /^Visa \d+ matlådor$/ }).click({ trial: true });
   await expect(filters.getByRole("group", { name: "Pris" }).getByRole("button")).toHaveText([
     "Högst 30 kr/matlåda",
     "Högst 40 kr/matlåda",

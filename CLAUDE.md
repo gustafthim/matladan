@@ -130,7 +130,14 @@ the table).
     moved on.
   - `/matlador/klart/`: what the week cost without what was at home, what the offers saved, the price per
     lunchbox and each recipe's part of the cost (`src/lib/plan/cost.ts`). An estimate from the list, not a
-    receipt: exact in demo mode, the offers' alone and marked "≈" with real data.
+    receipt: exact in demo mode, the offers' alone and marked "≈" with real data. Under it one calm card asks
+    "Hur gick handlingen?" (`Feedback.tsx`): a rating from 1 to 5 as a native `radiogroup` of big digits (52px,
+    "3 av 5" to a screen reader, tomato when chosen), an optional comment (`aria-label`, a placeholder,
+    `maxLength` 500, a polite "480/500" only from 450) and "Skicka", enabled once a rating is chosen. It posts
+    to the Worker's `POST /feedback` (`src/lib/feedback/feedback.ts`); on success "Tack!" (`role="status"`,
+    focused) takes the card's place, and the ISO week goes into `matladan:feedback:v1`, so the card stays away
+    the rest of that week. A failure shows "Kunde inte skicka." and the button turns "Försök igen", keeping
+    the rating and the text. Without an API URL (a local demo-only build) there is no card.
 
   Picking a store remembers it and opens `/matlador/`. Without a remembered store, every `/matlador/` view
   sends the visitor to `/`.
@@ -239,6 +246,8 @@ the table).
   The guided tour (below), since without it a visitor didn't understand what to do or how to use the app.
   And by the shopping list's total: "Kolla priset på hyllan. Kedjornas kampanjdata kan vara fel.", since
   the chains' campaign data has been seen wrong in the store.
+  And the klart view's feedback card (Views), "Hur gick handlingen?", since the owner wants to hear how the
+  shopping went: one question, no further explanation.
 - Screen-reader status messages go in a visually hidden `role="status"` element, not on screen.
 
 ### The guided tour
@@ -323,6 +332,14 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
 - Before pushing: `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e`.
 - No secret key reaches the browser: the Tiny Plates and Primat keys are Worker secrets, and the app
   asks the Worker (`/recipes`, `/stores`, `/offers`). The build only learns whether Primat is configured.
+- Feedback (`POST /feedback`, `api/src/feedback.rs`) goes into its own KV namespace, binding `FEEDBACK`, as
+  `feedback:<ISO time>:<random suffix>` → `{ rating, comment, at, chain, demo }`: nothing that names the
+  visitor, never the IP. The Worker refuses (400 `invalid_feedback`) a body over 4 KB, a rating that is not an
+  integer from 1 to 5 and a trimmed comment over 500 characters, never cutting it. A per-client cooldown of a
+  minute (KV's shortest TTL) is a key named by a SHA-256 of CF-Connecting-IP (429 `feedback_too_soon`): a
+  speed bump, not a lock, since KV is eventually consistent and an IPv4 hash can be reversed, which is why it
+  lives only a minute and never beside a feedback. The owner reads it with `npm run feedback`
+  (`scripts/feedback.mjs`, wrangler's own login); tests never call the real namespace.
 - The Rust backend is tested in Docker (no local Rust toolchain); see README.md for the command.
 - Every change goes through a PR. CI must be green. A merge to `main` deploys to production, so merge
   only when the owner says so.

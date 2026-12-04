@@ -56,9 +56,9 @@ describe("the palette's pairs pass WCAG AA", () => {
   it.each([
     ["ink on cream", ink, cream, TEXT],
     ["muted ink on cream", inkMuted, cream, TEXT],
-    ["muted ink on the tinted cream", inkMuted, creamShade, TEXT],
-    ["ink on the tinted cream (the shopping list's buttons)", ink, creamShade, TEXT],
-    ["ink on tomato (buttons, tags, the current tab)", ink, tomato, TEXT],
+    ["muted ink on the tinted cream (the feedback comment's placeholder)", inkMuted, creamShade, TEXT],
+    ["ink on the tinted cream (the shopping list's buttons, the feedback's digits and comment)", ink, creamShade, TEXT],
+    ["ink on tomato (buttons, tags, the current tab, the chosen rating)", ink, tomato, TEXT],
     ["ink on thin glass without blur", ink, glass, TEXT],
     ["soft ink (placeholders) on thin glass without blur", inkSoft, glass, TEXT],
     ["muted ink on thick glass without blur", inkMuted, thickGlass, TEXT],

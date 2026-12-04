@@ -14,3 +14,8 @@ PRIMAT_BASE_URL = "https://primat.nu/api/v3"
 # No id: the first `wrangler deploy` creates the namespace, later deploys inherit it from the Worker.
 [[kv_namespaces]]
 binding = "RECIPE_CACHE"
+
+# The visitors' feedback from the klart view (`POST /feedback`), and its short per-client cooldowns. No id
+# either: the next `wrangler deploy` creates it. `npm run feedback` lists and prints it.
+[[kv_namespaces]]
+binding = "FEEDBACK"

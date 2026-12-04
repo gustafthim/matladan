@@ -157,6 +157,8 @@ test("Värt en omväg: ett förslag när en butik nära sparar nog, och Inte nu 
 });
 
 test("Handla där också: bekräftelsen, varorna under butiken i Handla, och Ångra tar tillbaka dem", async ({ page }) => {
+  // A long journey through the recipe, Handla, Veckan and back: past 30 s on CI's iPhone.
+  test.slow();
   await chooseVasastan(page);
   await openLaxpasta(page);
   // In the basket, which closes the drawer into Handla; open the recipe again for the card.

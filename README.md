@@ -90,7 +90,12 @@ Varukorgen visar då exakt veckokostnad, besparing och pris per matlåda, och in
 förpackning för varje vara. Med riktig data har bara reavarorna pris, så där visas reavarornas summa med "≈".
 Receptlådan visar också var en butik nära den valda (inom 5 km) säljer en vara billigare, på rea eller på
 hyllan: minst 5 kr och 10 % billigare per vara, högst två extra butiker, och "≈ … kr/matlåda med 2 butiker
-nära" vid priset när receptet blir minst 10 kr billigare. Det finns bara i demoläget, och utan demo görs inget
+nära" vid priset när receptet blir minst 10 kr billigare. När en enda butik nära sparar minst 15 kr på receptet,
+vid valt antal matlådor, föreslår ett kort "Spara … kr på …" med "Handla där också" och "Inte nu". "Inte nu"
+döljer förslaget för receptet och butiken resten av veckan. "Handla där också" gör butiken till en extra butik
+för veckan (högst två, med "Ångra"): i Handla hamnar då varorna som är billigare där, med samma regel på hela
+radens kostnad, under "Hos … · 3,2 km" till butikens pris, och veckans kostnad och besparing räknar med det.
+Båda sparas i webbläsaren per butik och ISO-vecka. Det finns bara i demoläget, och utan demo görs inget
 anrop för det. Med riktig data kostar varje butik nära ett eget erbjudandeanrop till Primat, och provnyckelns
 rader per dygn räcker inte till det; dessutom har Primat bara pris på erbjudanden. Det väntar därför på en
 nyckel med större kvot.

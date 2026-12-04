@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import type { Pantry } from "@/lib/offers/ingredients";
+import type { Neighbour } from "@/lib/offers/nearby";
 import { recipeCosts } from "@/lib/plan/cost";
 import { totalPortions, type Plan } from "@/lib/plan/plan";
 import { shoppingList, weekTotals } from "@/lib/plan/shopping";
+import { useDetours } from "@/lib/plan/useDetours";
 import { useStorePlan } from "@/lib/plan/usePlan";
 import type { Recipe } from "@/lib/recipes/client";
 import { recipeEmoji } from "@/lib/recipes/emoji";
@@ -22,6 +24,7 @@ export function DoneView() {
 function Done({ store }: { store: SelectedStore }) {
   const { state, retry } = useWeek(store);
   const { plan } = useStorePlan(store);
+  const { extra } = useDetours(store);
 
   return (
     <section className={styles.view} aria-labelledby="done-title">
@@ -49,6 +52,7 @@ function Done({ store }: { store: SelectedStore }) {
             plan={plan}
             recipes={state.week.recipes}
             pantry={state.week.pantry}
+            extra={extra}
           />
         ))}
       <div className={styles.actions}>
@@ -64,19 +68,22 @@ function Done({ store }: { store: SelectedStore }) {
 }
 
 /**
- * The week's cost without what was at home, what the offers saved, and what a lunchbox cost. Exact in demo
- * mode; with real data only the offers have a price, so the figures are theirs and marked "≈".
+ * The week's cost without what was at home, what the offers (and the extra stores near) saved, and what a
+ * lunchbox cost. Exact in demo mode; with real data only the offers have a price, so the figures are theirs
+ * and marked "≈".
  */
 function Costs({
   plan,
   recipes,
   pantry,
+  extra,
 }: {
   plan: Plan;
   recipes: readonly Recipe[];
   pantry: Pantry;
+  extra: readonly Neighbour[];
 }) {
-  const groups = shoppingList(plan, recipes, pantry);
+  const groups = shoppingList(plan, recipes, pantry, extra);
   const totals = weekTotals(groups, plan.home);
   const portions = totalPortions(plan);
   const about = totals.exact ? "" : "≈ ";
@@ -118,7 +125,7 @@ function Costs({
           Matlådorna
         </h2>
         <ul className={styles.items}>
-          {recipeCosts(plan, recipes, pantry).map(
+          {recipeCosts(plan, recipes, pantry, extra).map(
             ({ recipe, portions: count, cost }) => (
               <li key={recipe.id} className={styles.item}>
                 <span className={styles.thumb} aria-hidden="true">

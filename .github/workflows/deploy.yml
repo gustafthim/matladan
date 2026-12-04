@@ -74,6 +74,7 @@ jobs:
           api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/matladan-api/settings"
           settings=$(curl -fsS --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api")
           for binding in RECIPE_CACHE FEEDBACK; do
+            # shellcheck disable=SC2016 # $name is jq's variable, not the shell's.
             filter='.result.bindings[] | select(.type == "kv_namespace" and .name == $name) | .namespace_id'
             id=$(jq -r --arg name "$binding" "$filter" <<<"$settings")
             if ! [[ "$id" =~ ^[0-9a-f]{32}$ ]]; then

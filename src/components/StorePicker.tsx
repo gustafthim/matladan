@@ -135,7 +135,7 @@ function StoreSearch({ state, onRetry, onSelect }: StoreSearchProps) {
       </p>
       {/* Floats over the page, so a long list never pushes the layout down. */}
       {results.length > 0 && (
-        <ul className={styles.results} aria-label="Sökresultat">
+        <ul className={styles.results} aria-label="Sökresultat" data-tour-part="">
           {results.map((store) => (
             <li key={storeKey(store)}>
               <button type="button" className={styles.result} onClick={() => onSelect(store)}>
@@ -148,7 +148,7 @@ function StoreSearch({ state, onRetry, onSelect }: StoreSearchProps) {
         </ul>
       )}
       {state.status === "ready" && query.trim() && results.length === 0 && (
-        <p className={`${styles.results} ${styles.empty}`} aria-hidden="true">
+        <p className={`${styles.results} ${styles.empty}`} aria-hidden="true" data-tour-part="">
           Inga butiker matchar.
         </p>
       )}

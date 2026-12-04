@@ -1,5 +1,5 @@
 /* The tour's coach mark (Tour.tsx): a tomato ring around the real element with a light tint over the rest of
-   the screen, and a bubble of thick cream glass beside it. Both are manual popovers in the top layer; the
+   the screen (never over what the element has opened), and a bubble of thick cream glass beside it. Both are manual popovers in the top layer; the
    script sets where they are. Nothing in them takes a tap meant for the page, except the bubble's buttons. */
 
 .ring {
@@ -13,13 +13,25 @@
   border-radius: calc(var(--radius) * 2);
   outline: 3px solid var(--tomato);
   outline-offset: 0;
-  /* The tint: the ring's shadow, spread over the whole screen, so the element itself stays clear. */
+  pointer-events: none;
+}
+
+/* The tint: a clear box around the element and what it has opened (Tour.tsx), its shadow spread over the rest
+   of the screen. A step can leave it out: where the visitor marks rows, it would make the list look disabled. */
+.tint {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--radius) * 2);
   box-shadow: 0 0 0 100vmax var(--tint);
   pointer-events: none;
 }
 
-/* Where the visitor marks rows, a tint would make the rest of the list look disabled. */
-.ring[data-tint="off"] {
+.tint[data-tour-tint="off"] {
   box-shadow: none;
 }
 

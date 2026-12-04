@@ -57,7 +57,7 @@ async function expectOnScreen(page: Page, locator: Locator) {
 
 /** No tint around the ring: the rest of the list doesn't look disabled. */
 async function expectUntinted(page: Page) {
-  await expect(page.locator("[data-tour-ring]")).toHaveCSS("box-shadow", "none");
+  await expect(page.locator("[data-tour-tint]")).toHaveCSS("box-shadow", "none");
 }
 
 /**
@@ -237,6 +237,27 @@ test("turen går från startsidan till Laga med riktiga tryck, och varje vara ma
     await transitionsDone(page);
     await expect(bubble(page)).toHaveCount(0);
   }
+});
+
+test("tonen lämnar sökträffarna klara medan man väljer butik", async ({ page }) => {
+  await page.goto("./");
+  await expectStep(page, "Sök på din butik.");
+  await page.getByLabel("Sök på butik, ort eller postnummer").fill("willys");
+  const result = page.getByRole("button", { name: /Willys Exempelcentrum/ });
+  await expect(result).toBeVisible();
+
+  // The tint's clear box takes in the results the search opened, not only the field.
+  const [hole, list] = await Promise.all([
+    page.locator("[data-tour-tint]").boundingBox(),
+    page.getByRole("list", { name: "Sökresultat" }).boundingBox(),
+  ]);
+  expect(hole!.y).toBeLessThanOrEqual(list!.y);
+  expect(hole!.y + hole!.height).toBeGreaterThanOrEqual(list!.y + list!.height);
+  expect(hole!.x).toBeLessThanOrEqual(list!.x);
+  expect(hole!.x + hole!.width).toBeGreaterThanOrEqual(list!.x + list!.width);
+
+  await result.click();
+  await expectStep(page, "Tryck på en av veckans matlådor, gjorda av dina erbjudanden.");
 });
 
 test("en lista som blir klar redan under Hemma-steget går vidare till vad det kostade", async ({ page }) => {

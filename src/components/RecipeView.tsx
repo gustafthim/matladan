@@ -1,19 +1,33 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { pop, tick } from "@/lib/motion/feedback";
 import { formatPrice, offerFacts, offerUntil } from "@/lib/offers/format";
 import type { Pantry } from "@/lib/offers/ingredients";
 import { offerLink } from "@/lib/offers/link";
+import {
+  detour,
+  nearbySavings,
+  type NearbyLine,
+  type NearbySavings,
+  type Neighbour,
+  type StoreSaving,
+} from "@/lib/offers/nearby";
 import type { OfferRow } from "@/lib/offers/types";
+import { addStore, detourState, dismiss, extraStores, removeStore } from "@/lib/plan/detours";
 import { boxesText, portionHint, type PortionHint } from "@/lib/plan/leftovers";
-import { portionsOf, setPortions } from "@/lib/plan/plan";
+import { portionsOf, setPortions, type Plan } from "@/lib/plan/plan";
+import { shoppingList } from "@/lib/plan/shopping";
+import { useDetours } from "@/lib/plan/useDetours";
 import { useStorePlan } from "@/lib/plan/usePlan";
 import type { IngredientLine, LineProduct, Recipe } from "@/lib/recipes/client";
 import { kronor } from "@/lib/recipes/price";
 import { scaleLine, scaleParts, servingsCount } from "@/lib/recipes/quantity";
+import { distanceText, nameWithoutCity } from "@/lib/stores/nearby";
 import type { SelectedStore } from "@/lib/stores/selection";
+import { storeKey } from "@/lib/stores/types";
 import { tourEvent } from "@/lib/tour/useTour";
+import { useNearby } from "@/lib/useNearby";
 import { ExternalLink } from "./ExternalLink";
 import { PortionStepper } from "./PortionStepper";
 import styles from "./RecipeView.module.css";
@@ -48,6 +62,9 @@ export function RecipeDetails({ store, recipe, recipes, pantry, titleId, onAdded
     () => portionHint(plan, recipes, pantry, recipe, portions),
     [plan, recipes, pantry, recipe, portions],
   );
+  const neighbours = useNearby(store);
+  const nearby = useMemo(() => nearbySavings(recipe, neighbours, portions), [recipe, neighbours, portions]);
+  const columnsRef = useRef<HTMLDivElement>(null);
 
   return (
     <article className={styles.recipe}>
@@ -60,7 +77,9 @@ export function RecipeDetails({ store, recipe, recipes, pantry, titleId, onAdded
           recipe.servings,
           recipe.rating && ratingText(recipe.rating),
         ]}
-      />
+      >
+        {nearby?.summarize && <NearbySummary nearby={nearby} />}
+      </RecipeHead>
 
       <div className={styles.plan}>
         <PortionStepper
@@ -81,9 +100,19 @@ export function RecipeDetails({ store, recipe, recipes, pantry, titleId, onAdded
         />
       </div>
       {hint && <LeftoverHint hint={hint} onChoose={setChosen} />}
+      <DetourSlot
+        store={store}
+        recipe={recipe}
+        nearby={nearby}
+        plan={plan}
+        recipes={recipes}
+        pantry={pantry}
+        titleId={titleId}
+        next={columnsRef}
+      />
 
-      <div className={styles.columns}>
-        <Ingredients recipe={recipe} factor={factor} pantry={pantry} titleId={titleId}>
+      <div className={styles.columns} ref={columnsRef}>
+        <Ingredients recipe={recipe} factor={factor} pantry={pantry} nearby={nearby} titleId={titleId}>
           {recipe.cost && (
             <p className={styles.total}>
               {kronor(recipe.cost.perServing)}/matlåda
@@ -147,15 +176,17 @@ export function CookingRecipe({ recipe, portions, titleId }: CookingRecipeProps)
   );
 }
 
-/** The title, where it is from, the facts and the description. */
+/** The title, where it is from, the facts, what `children` adds by the price, and the description. */
 function RecipeHead({
   recipe,
   titleId,
   facts,
+  children,
 }: {
   recipe: Recipe;
   titleId: string;
   facts: ReadonlyArray<string | null | undefined | 0 | false>;
+  children?: ReactNode;
 }) {
   return (
     <>
@@ -164,6 +195,7 @@ function RecipeHead({
       </h2>
       {recipe.source && <p className={styles.muted}>Från {recipe.source}</p>}
       <Facts facts={facts} />
+      {children}
       {recipe.description && (
         <p className={styles.description}>{recipe.description}</p>
       )}
@@ -173,18 +205,20 @@ function RecipeHead({
 
 /**
  * The ingredient list, scaled by `factor`. With the week's pantry each line can open to the offer or product
- * behind it; without (cooking) the lines are plain.
+ * behind it, and says where near it costs less; without (cooking) the lines are plain.
  */
 function Ingredients({
   recipe,
   factor,
   pantry,
+  nearby = null,
   titleId,
   children,
 }: {
   recipe: Recipe;
   factor: number;
   pantry: Pantry | null;
+  nearby?: NearbySavings | null;
   titleId: string;
   children?: ReactNode;
 }) {
@@ -211,6 +245,7 @@ function Ingredients({
                   factor={factor}
                   pantry={pantry}
                   cost={recipe.cost && recipe.cost.lines[lineIndex] * factor}
+                  near={nearby?.lines[lineIndex] ?? null}
                 />
               ) : (
                 <li key={lineIndex} className={styles.line}>
@@ -400,19 +435,22 @@ function ratingText({
 }
 
 /**
- * One line, made to cook from: the amount for the chosen number of lunchboxes, the food, and a "Rea" tag.
- * A line with a product behind it opens to show which pack to look for, its price and the offer's last day.
+ * One line, made to cook from: the amount for the chosen number of lunchboxes, the food, and a "Rea" tag,
+ * with a quiet line under it when a store near sells it for less. A line with a product behind it opens to
+ * show which pack to look for, its price and the offer's last day.
  */
 function Ingredient({
   line,
   factor,
   pantry,
   cost,
+  near,
 }: {
   line: IngredientLine;
   factor: number;
   pantry: Pantry;
   cost?: number;
+  near: NearbyLine | null;
 }) {
   const offers = uniqueOffers(
     line.onSale.flatMap((name) => pantry.get(name) ?? []),
@@ -420,7 +458,14 @@ function Ingredient({
   const text = scaleLine(line.text, factor).trim();
   const content = (
     <>
-      <LineText line={line} factor={factor} />
+      {near ? (
+        <span className={styles.lineStack}>
+          <LineText line={line} factor={factor} />
+          <NearbyNote near={near} />
+        </span>
+      ) : (
+        <LineText line={line} factor={factor} />
+      )}
       {offers.length > 0 && <span className={styles.tag}>Rea</span>}
     </>
   );
@@ -460,6 +505,253 @@ function Ingredient({
         </div>
       </details>
     </li>
+  );
+}
+
+/**
+ * Where "Värt en omväg" goes, and its status for a screen reader, which stays on the page when the card goes.
+ * "Handla där också" and "Ångra" change the week's extra stores, "Inte nu" puts the card off for the recipe and
+ * hands the focus to the first control in `next`.
+ */
+function DetourSlot({
+  store,
+  recipe,
+  nearby,
+  plan,
+  recipes,
+  pantry,
+  titleId,
+  next,
+}: {
+  store: SelectedStore;
+  recipe: Recipe;
+  nearby: NearbySavings | null;
+  plan: Plan;
+  recipes: readonly Recipe[];
+  pantry: Pantry;
+  titleId: string;
+  next: RefObject<HTMLElement | null>;
+}) {
+  const { detours, neighbours, update } = useDetours(store);
+  const [status, setStatus] = useState("");
+  const worth = detour(nearby);
+  const shown = worth && detourState(detours, recipe.id, worth.store);
+
+  return (
+    <>
+      {worth && shown && (
+        <Detour
+          worth={worth}
+          recipe={recipe}
+          chosen={shown === "chosen"}
+          titleId={titleId}
+          onShop={() => {
+            const chosen = addStore(detours, worth.store);
+            update((current) => addStore(current, worth.store));
+            setStatus(shopStatus(worth, rowsAt(plan, recipes, pantry, extraStores(neighbours, chosen), worth)));
+          }}
+          onUndo={() => {
+            update((current) => removeStore(current, worth.store));
+            setStatus(`Du handlar inte på ${nameWithoutCity(worth.store)}.`);
+          }}
+          onLater={() => {
+            // The card goes: the focus moves on to what comes after it.
+            firstControl(next.current)?.focus();
+            update((current) => dismiss(current, recipe.id, worth.store));
+            setStatus("");
+          }}
+        />
+      )}
+      <p className={styles.visuallyHidden} role="status">
+        {status}
+      </p>
+    </>
+  );
+}
+
+/**
+ * "Värt en omväg": the one store near that saves 15 kr or more on the recipe on its own, what it saves on, and
+ * "Handla där också" or "Inte nu". Once taken it is a quiet "Du handlar också på …" with an "Ångra". The focus
+ * follows: to "Ångra" once taken, back to "Handla där också" once undone.
+ */
+function Detour({
+  worth,
+  recipe,
+  chosen,
+  titleId,
+  onShop,
+  onUndo,
+  onLater,
+}: {
+  worth: StoreSaving;
+  recipe: Recipe;
+  chosen: boolean;
+  titleId: string;
+  onShop: () => void;
+  onUndo: () => void;
+  onLater: () => void;
+}) {
+  const shopRef = useRef<HTMLButtonElement>(null);
+  const undoRef = useRef<HTMLButtonElement>(null);
+  // The button to focus once the card has turned into the other: it isn't on the page before.
+  const focusNext = useRef<"shop" | "undo" | null>(null);
+  const doneId = useId();
+  const name = nameWithoutCity(worth.store);
+  const lines = savedLines(worth, recipe);
+
+  useEffect(() => {
+    const target = focusNext.current === "undo" ? undoRef.current : focusNext.current === "shop" ? shopRef.current : null;
+    if (!target) return;
+    focusNext.current = null;
+    target.focus();
+  });
+
+  if (chosen) {
+    return (
+      <p className={styles.detourDone}>
+        <PinIcon />
+        <span id={doneId}>Du handlar också på {name}</span>
+        <button
+          type="button"
+          ref={undoRef}
+          className={styles.detourUndo}
+          aria-describedby={doneId}
+          onClick={() => {
+            focusNext.current = "shop";
+            onUndo();
+          }}
+        >
+          Ångra
+        </button>
+      </p>
+    );
+  }
+  return (
+    <section className={styles.detour} aria-labelledby={`${titleId}-detour`}>
+      <div className={styles.detourHead}>
+        <span className={styles.storeTile} aria-hidden="true">
+          <StoreIcon />
+        </span>
+        <h3 id={`${titleId}-detour`} className={styles.detourTitle}>
+          Spara {lines.reduce((sum, line) => sum + line.saving, 0)} kr på {name}
+        </h3>
+      </div>
+      <p className={styles.detourWhere}>
+        <PinIcon />
+        {distanceText(worth.distanceKm)} från din butik
+      </p>
+      <ul className={styles.detourLines}>
+        {lines.map((line) => (
+          <li key={line.index}>
+            <span>{line.name}</span>
+            <span className={styles.detourSaving}>−{line.saving} kr</span>
+          </li>
+        ))}
+      </ul>
+      <div className={styles.detourActions}>
+        <button
+          type="button"
+          ref={shopRef}
+          className={styles.add}
+          onClick={() => {
+            focusNext.current = "undo";
+            onShop();
+          }}
+        >
+          Handla där också
+        </button>
+        <button type="button" className={styles.detourLater} onClick={onLater}>
+          Inte nu
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** The lines the store saves on, the most first, each in whole kronor, so the card's sum is theirs. */
+function savedLines(worth: StoreSaving, recipe: Recipe): Array<{ index: number; name: string; saving: number }> {
+  return worth.lines
+    .flatMap((line, index) => {
+      if (!line) return [];
+      const ingredient = recipe.ingredients[index];
+      const name = ingredient.product?.name ?? scaleParts(ingredient.text, 1).rest;
+      return [{ index, name, saving: Math.round(line.saving) }];
+    })
+    .sort((a, b) => b.saving - a.saving);
+}
+
+/** How many of the week's rows Handla buys at the store once it is an extra store. */
+function rowsAt(
+  plan: Plan,
+  recipes: readonly Recipe[],
+  pantry: Pantry,
+  extra: readonly Neighbour[],
+  worth: StoreSaving,
+): number {
+  const key = storeKey(worth.store);
+  const group = shoppingList(plan, recipes, pantry, extra).find((candidate) => candidate.at && storeKey(candidate.at.store) === key);
+  return group?.rows.length ?? 0;
+}
+
+/** For a screen reader, once "Handla där också" is taken: where, and what moved in Handla. */
+function shopStatus(worth: StoreSaving, moved: number): string {
+  const name = nameWithoutCity(worth.store);
+  const rows = moved === 1 ? "1 vara" : `${moved} varor`;
+  return `Du handlar också på ${name}.${moved > 0 ? ` I Handla står ${rows} under ${name}.` : ""}`;
+}
+
+/** The first control in `element`, to hand the focus to. */
+function firstControl(element: HTMLElement | null): HTMLElement | null {
+  return element?.querySelector<HTMLElement>("summary, button:not(:disabled), a[href], input, select") ?? null;
+}
+
+/** By the price: what a lunchbox costs with the stores near, "≈ 23 kr/matlåda med 2 butiker nära". */
+function NearbySummary({ nearby }: { nearby: NearbySavings }) {
+  const count = nearby.stores.length;
+  return (
+    <p className={styles.nearbySummary}>
+      <PinIcon />
+      <span>
+        {kronor(nearby.perServing.nearby)}/matlåda med {count} {count === 1 ? "butik" : "butiker"} nära
+      </span>
+    </p>
+  );
+}
+
+/**
+ * Under an ingredient: "8 kr billigare hos Prisbilla Mariatorget · 0,6 km", after a "Rea" tag when it is the
+ * offer there that makes it cheaper, and without one when it is the shelf price.
+ */
+function NearbyNote({ near }: { near: NearbyLine }) {
+  return (
+    <span className={styles.nearby}>
+      <PinIcon />
+      <span>
+        {near.onOffer && <span className={styles.nearbyTag}>Rea</span>}
+        <span className={styles.nearbySaving}>{Math.round(near.saving)} kr billigare</span> hos{" "}
+        {nameWithoutCity(near.store)} · {distanceText(near.distanceKm)}
+      </span>
+    </span>
+  );
+}
+
+/** A shop front: the store "Värt en omväg" suggests. */
+function StoreIcon() {
+  return (
+    <svg className={styles.storeIcon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M4 10h16v9.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V10Z" />
+      <path d="M3 10l2-5.5h14L21 10M9.5 20.5v-5h5v5" />
+    </svg>
+  );
+}
+
+/** A map pin: a store near the chosen one. */
+function PinIcon() {
+  return (
+    <svg className={styles.pin} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M12 21s-6.5-6.1-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.9 12 21 12 21Z" />
+      <circle cx="12" cy="9.8" r="2.4" />
+    </svg>
   );
 }
 

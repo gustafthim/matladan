@@ -1,4 +1,5 @@
 import type { Pantry } from "@/lib/offers/ingredients";
+import type { Neighbour } from "@/lib/offers/nearby";
 import type { Recipe } from "@/lib/recipes/client";
 import { servingsCount } from "@/lib/recipes/quantity";
 import type { Plan } from "./plan";
@@ -16,10 +17,16 @@ export interface RecipeCost {
  * What each of the basket's recipes cost of the week's shopping, the rows counted as the shopping list buys
  * them. A row shared by recipes is split by what each uses of it, in the row's pack unit (or the first unit
  * the recipes state); when they state no amount in it, evenly. The parts add up to `weekTotals(…).cost`.
+ * A row bought at an extra store near (`extra`) counts at its price there, as the shopping list buys it.
  */
-export function recipeCosts(plan: Plan, recipes: readonly Recipe[], pantry: Pantry): RecipeCost[] {
+export function recipeCosts(
+  plan: Plan,
+  recipes: readonly Recipe[],
+  pantry: Pantry,
+  extra: readonly Neighbour[] = [],
+): RecipeCost[] {
   const rows = new Map(
-    shoppingList(plan, recipes, pantry)
+    shoppingList(plan, recipes, pantry, extra)
       .flatMap((group) => group.rows)
       .map((row) => [row.key, row]),
   );

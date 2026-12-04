@@ -19,26 +19,35 @@ const STAPLES = new Set(["salt", "svartpeppar", "olivolja", "rapsolja", "vetemjo
  * A demo store's week, shaped like the real one: its offers as a pantry, and every demo recipe that uses at
  * least one of them, most of it on offer first. Each recipe carries its price per lunchbox at this store.
  */
-export function demoWeek(data: DemoData, store: { chain: string; store_id: string }, now: Date = new Date()): Week {
-  const prices = data.prices[`${store.chain}:${store.store_id}`] ?? {};
-  const products = new Map(data.products.map((product) => [product.id, product]));
-  const offers = offersAt(data, store, prices, now);
-
+export function demoWeek(data: DemoData, store: StoreRef, now: Date = new Date()): Week {
+  const { products, offers } = priceList(data, store, now);
   const pantry = new Map<string, OfferRow[]>();
   for (const [id, offer] of offers) pantry.set(pantryName(products.get(id)!), [offer]);
 
-  const recipes = byOfferShare(
-    data.recipes
-      .map((recipe) => toRecipe(recipe, products, prices, offers))
-      .filter((recipe) => recipe.matchedIngredients.length > 0),
-  );
-
+  const recipes = byOfferShare(demoRecipes(data, store, now).filter((recipe) => recipe.matchedIngredients.length > 0));
   return { pantry, recipes };
+}
+
+/**
+ * Every demo recipe priced at the store, also those without an offer there: a store near the chosen one is
+ * compared line by line on the recipes of the chosen store's week, whatever is on offer where.
+ */
+export function demoRecipes(data: DemoData, store: StoreRef, now: Date = new Date()): Recipe[] {
+  const { products, prices, offers } = priceList(data, store, now);
+  return data.recipes.map((recipe) => toRecipe(recipe, products, prices, offers));
+}
+
+type StoreRef = { chain: string; store_id: string };
+
+function priceList(data: DemoData, store: StoreRef, now: Date) {
+  const prices = data.prices[`${store.chain}:${store.store_id}`] ?? {};
+  const products = new Map(data.products.map((product) => [product.id, product]));
+  return { prices, products, offers: offersAt(data, store, prices, now) };
 }
 
 function offersAt(
   data: DemoData,
-  store: { chain: string; store_id: string },
+  store: StoreRef,
   prices: Record<string, DemoPrice>,
   now: Date,
 ): Map<string, OfferRow> {

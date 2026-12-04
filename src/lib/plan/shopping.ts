@@ -1,8 +1,11 @@
 import { categoryRank, packSize, type Pantry } from "@/lib/offers/ingredients";
 import { multiBuy, type MultiBuy } from "@/lib/offers/multibuy";
+import { MAX_EXTRA_STORES, worthIt, type Neighbour } from "@/lib/offers/nearby";
 import type { OfferRow } from "@/lib/offers/types";
-import type { IngredientLine, Recipe } from "@/lib/recipes/client";
+import type { IngredientLine, LineProduct, Recipe } from "@/lib/recipes/client";
 import { parseQuantity, servingsCount, toBaseUnit } from "@/lib/recipes/quantity";
+import { distanceText, nameWithoutCity, type NearbyStore } from "@/lib/stores/nearby";
+import { storeKey } from "@/lib/stores/types";
 import type { Plan, Side } from "./plan";
 
 export type { Side } from "./plan";
@@ -23,14 +26,14 @@ export interface ShoppingRow {
   need: string;
   /** What is left of the packs after the week ("250 g"). */
   leftover: string | null;
-  /** What one pack costs bought alone: with the offer, unless the offer is a multi-buy. */
+  /** What one pack costs bought alone: with the offer, unless the offer is a multi-buy; at an extra store, there. */
   price: number | null;
   usualPrice: number | null;
   /** The multi-buy, and how the row buys it. */
   offer: RowOffer | null;
   /** What the row's packs cost as bought, offers and multi-buys counted; null without a price. */
   cost: number | null;
-  /** What the packs the week needs would cost without the offers. */
+  /** What the packs the week needs would cost without the offers, at the chosen store. */
   usualCost: number | null;
   /** The offer's last day, as `OfferRow.offer_valid_until`. */
   until: string | null;
@@ -51,8 +54,11 @@ export interface RowOffer extends MultiBuy {
 }
 
 export interface ShoppingGroup {
+  /** The store's top category; for an extra store's rows, where: "Hos Hörnboden Kungsholmen · 1,5 km". */
   category: string;
   rows: ShoppingRow[];
+  /** The extra store near the chosen one that the rows are bought at, since they cost less there. */
+  at?: NearbyStore;
 }
 
 export interface WeekTotals {
@@ -81,34 +87,89 @@ interface Need {
   offer: MultiBuy | null;
   until: string | null;
   usedIn: Set<string>;
+  /** The product at each extra store that sells it, by store key. */
+  elsewhere: Map<string, LineProduct>;
 }
+
+/** What a row's packs are bought at: one store's prices for it. */
+type Pricing = Pick<Need, "price" | "usualPrice" | "offer" | "until">;
 
 /**
  * What to buy for the plan's lunchboxes, grouped by category, staples of a lunchbox first. Lines of the same
  * product (or offer, or food) add up across recipes, so one pack of kycklingfilé can serve two recipes.
  * Kitchen staples and optional lines are left out, and so are recipes no longer in the week.
+ *
+ * With extra stores near the chosen one ("Handla där också", at most two), a row that costs 5 kr and 10 % less
+ * at one of them, all its packs counted, is bought at the one that saves the most on it: it moves to that
+ * store's group, after the categories, at that store's prices. Its usual cost stays the chosen store's, so
+ * what the detour saves counts in what the week saves.
  */
-export function shoppingList(plan: Plan, recipes: readonly Recipe[], pantry: Pantry): ShoppingGroup[] {
+export function shoppingList(
+  plan: Plan,
+  recipes: readonly Recipe[],
+  pantry: Pantry,
+  extra: readonly Neighbour[] = [],
+): ShoppingGroup[] {
+  const stores = extra.slice(0, MAX_EXTRA_STORES);
   const needs = new Map<string, Need>();
   for (const item of plan.items) {
     const recipe = recipes.find((candidate) => candidate.id === item.recipeId);
     if (!recipe) continue;
     const factor = item.portions / (servingsCount(recipe.servings) ?? 1);
-    for (const line of recipe.ingredients) {
-      if (line.optional || line.product?.staple) continue;
-      addNeed(needs, line, factor, recipe.title, pantry);
-    }
+    recipe.ingredients.forEach((line, index) => {
+      if (line.optional || line.product?.staple) return;
+      const need = addNeed(needs, line, factor, recipe.title, pantry);
+      for (const neighbour of stores) {
+        noteElsewhere(need, line, neighbour, neighbour.recipes.get(recipe.id)?.ingredients[index]);
+      }
+    });
   }
 
   const groups = new Map<string, ShoppingRow[]>();
+  const away = new Map(stores.map((neighbour) => [storeKey(neighbour.store), [] as ShoppingRow[]]));
   for (const need of needs.values()) {
-    const rows = groups.get(need.category) ?? [];
-    rows.push(toRow(need));
-    groups.set(need.category, rows);
+    const { row, at } = cheapestRow(need, stores);
+    if (at) {
+      away.get(at)!.push(row);
+      continue;
+    }
+    groups.set(need.category, [...(groups.get(need.category) ?? []), row]);
   }
-  return [...groups]
+  const here = [...groups]
     .map(([category, rows]) => ({ category, rows }))
     .sort((a, b) => rankOf(a.category) - rankOf(b.category));
+  const there = stores.flatMap(({ store, distanceKm }) => {
+    const rows = away.get(storeKey(store))!.sort((a, b) => rankOf(a.category) - rankOf(b.category));
+    if (rows.length === 0) return [];
+    return [{ category: `Hos ${nameWithoutCity(store)} · ${distanceText(distanceKm)}`, rows, at: { store, distanceKm } }];
+  });
+  return [...here, ...there];
+}
+
+/** Notes the same product at the extra store, from the same line of the recipe priced there. */
+function noteElsewhere(need: Need, line: IngredientLine, neighbour: Neighbour, there: IngredientLine | undefined) {
+  const key = storeKey(neighbour.store);
+  const product = there?.product;
+  if (!line.product || !product || product.id !== line.product.id || need.elsewhere.has(key)) return;
+  need.elsewhere.set(key, product);
+}
+
+/**
+ * The row as bought at the chosen store, or at the extra store that saves the most on it where that is worth
+ * it (`worthIt`, the recipe's own rule for a line, on the row's whole cost), with that store's key.
+ */
+function cheapestRow(need: Need, stores: readonly Neighbour[]): { row: ShoppingRow; at: string | null } {
+  const here = toRow(need, need);
+  let best: { row: ShoppingRow; at: string | null } = { row: here, at: null };
+  if (here.cost === null) return best;
+  for (const { store } of stores) {
+    const product = need.elsewhere.get(storeKey(store));
+    if (!product) continue;
+    const there = toRow(need, productPricing(product));
+    if (there.cost === null || !worthIt(here.cost - there.cost, here.cost) || there.cost >= best.row.cost!) continue;
+    best = { row: { ...there, usualCost: here.usualCost }, at: storeKey(store) };
+  }
+  return best;
 }
 
 /** Where a row is shown while it animates out: the side it is leaving. */
@@ -219,18 +280,19 @@ function rankOf(category: string): number {
   return category === OTHER ? Number.MAX_SAFE_INTEGER : categoryRank(category);
 }
 
-function addNeed(needs: Map<string, Need>, line: IngredientLine, factor: number, title: string, pantry: Pantry) {
+function addNeed(needs: Map<string, Need>, line: IngredientLine, factor: number, title: string, pantry: Pantry): Need {
   const found = describe(line, pantry);
-  const need = needs.get(found.key) ?? { ...found, amounts: new Map(), usedIn: new Set<string>() };
+  const need = needs.get(found.key) ?? { ...found, amounts: new Map(), usedIn: new Set<string>(), elsewhere: new Map() };
   need.usedIn.add(title);
   if (found.amount) {
     const { amount, unit } = found.amount;
     need.amounts.set(unit, (need.amounts.get(unit) ?? 0) + amount * factor);
   }
   needs.set(found.key, need);
+  return need;
 }
 
-type Described = Omit<Need, "amounts" | "usedIn"> & { amount: { amount: number; unit: string } | null };
+type Described = Omit<Need, "amounts" | "usedIn" | "elsewhere"> & { amount: { amount: number; unit: string } | null };
 
 /** Which product the line is bought as, and how much of it the recipe's own servings use. */
 function describe(line: IngredientLine, pantry: Pantry): Described {
@@ -239,7 +301,6 @@ function describe(line: IngredientLine, pantry: Pantry): Described {
 
   if (line.product) {
     const { product } = line;
-    const offer = product.multiBuy ?? null;
     return {
       key: `product:${product.id}`,
       label: product.name,
@@ -247,11 +308,7 @@ function describe(line: IngredientLine, pantry: Pantry): Described {
       category: topCategory(product.category),
       amount: { amount: product.amount, unit: product.pack.unit },
       pack: product.pack,
-      // A multi-buy's offer price only holds for the bundle: one pack alone costs the usual price.
-      price: offer ? product.price : (product.offerPrice ?? product.price),
-      usualPrice: product.price,
-      offer,
-      until: product.offerUntil,
+      ...productPricing(product),
     };
   }
 
@@ -287,10 +344,23 @@ function describe(line: IngredientLine, pantry: Pantry): Described {
   };
 }
 
-function toRow(need: Need): ShoppingRow {
+/** A product's prices at its store. */
+function productPricing(product: LineProduct): Pricing {
+  const offer = product.multiBuy ?? null;
+  return {
+    // A multi-buy's offer price only holds for the bundle: one pack alone costs the usual price.
+    price: offer ? product.price : (product.offerPrice ?? product.price),
+    usualPrice: product.price,
+    offer,
+    until: product.offerUntil,
+  };
+}
+
+/** The row for what the week needs, bought at `pricing`: the chosen store's, or an extra store's. */
+function toRow(need: Need, pricing: Pricing): ShoppingRow {
   const total = need.pack ? need.amounts.get(need.pack.unit) : undefined;
   const needed = need.pack && total !== undefined ? Math.max(1, Math.ceil(total / need.pack.amount - 1e-9)) : null;
-  const bought = purchase(needed, need.price, need.usualPrice, need.offer);
+  const bought = purchase(needed, pricing.price, pricing.usualPrice, pricing.offer);
   const left = bought.packs !== null && need.pack && total !== undefined ? bought.packs * need.pack.amount - total : 0;
   return {
     key: need.key,
@@ -303,12 +373,12 @@ function toRow(need: Need): ShoppingRow {
     pack: need.pack && !(need.pack.unit === "st" && need.pack.amount === 1) ? amountText(need.pack.amount, need.pack.unit) : null,
     need: [...need.amounts].map(([unit, amount]) => amountText(amount, unit)).join(" + "),
     leftover: need.pack && left >= minimumLeft(need.pack.unit) ? amountText(left, need.pack.unit) : null,
-    price: need.price,
-    usualPrice: need.usualPrice,
-    offer: need.offer && bought.deal && { ...need.offer, deal: bought.deal, need: needed },
+    price: pricing.price,
+    usualPrice: pricing.usualPrice,
+    offer: pricing.offer && bought.deal && { ...pricing.offer, deal: bought.deal, need: needed },
     cost: bought.cost,
     usualCost: bought.usualCost,
-    until: need.until,
+    until: pricing.until,
     usedIn: [...need.usedIn],
   };
 }

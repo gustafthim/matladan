@@ -61,6 +61,8 @@
   --ease-camera: cubic-bezier(0.65, 0, 0.35, 1);
   /* The tab bar's row of tabs (TabBar.module.css), without the home indicator's room under it. */
   --tab-bar-height: 64px;
+  /* On a wider screen, how far the tab bar's dock floats above the bottom edge. */
+  --dock-gap: 20px;
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {

@@ -1,5 +1,5 @@
-/* Apple's tab bar: a strip of cream glass along the bottom that the views scroll under, with light along its
-   top edge instead of a line, and the home indicator's room below it. Its height is
+/* Apple's tab bar: on a phone a strip of cream glass along the bottom that the views scroll under, with light
+   along its top edge instead of a line, and the home indicator's room below it; on a wider screen a dock (below). Its height is
    `--tab-bar-height` (globals.css), which the views leave free at the bottom (shell.module.css). */
 .bar {
   position: fixed;
@@ -122,9 +122,79 @@
   border-color: var(--tomato);
 }
 
+/* On a wider screen the strip is a dock: the tabs float as a small slab of glass the width of the tabs, above
+   the bottom edge, as the design lab's M3. The view darkens towards the edge behind it, so the cream glass never
+   melts into the cream recipe rows passing under it. The strip itself takes no taps; the dock does. */
+@media (min-width: 601px) {
+  .bar {
+    height: calc(var(--tab-bar-height) + 12px + var(--dock-gap) + 120px);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: calc(var(--dock-gap) + env(safe-area-inset-bottom));
+    background: linear-gradient(
+      to top,
+      color-mix(in srgb, var(--ink) 90%, transparent),
+      color-mix(in srgb, var(--ink) 62%, transparent) 45%,
+      transparent
+    );
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    pointer-events: none;
+  }
+
+  .tabs {
+    width: auto;
+    grid-template-columns: repeat(4, 96px);
+    gap: 6px;
+    margin: 0;
+    padding: 6px;
+    box-sizing: content-box;
+    pointer-events: auto;
+    background: var(--glass-thick);
+    -webkit-backdrop-filter: blur(32px) saturate(180%);
+    backdrop-filter: blur(32px) saturate(180%);
+    border: 1px solid var(--glass-border);
+    border-radius: calc(var(--radius) * 4);
+    box-shadow:
+      inset 0 1px 0 var(--sheen),
+      0 0 0 1px color-mix(in srgb, var(--ink) 45%, transparent),
+      0 24px 48px -16px color-mix(in srgb, var(--ink) 80%, transparent),
+      0 6px 16px color-mix(in srgb, var(--ink) 35%, transparent);
+  }
+
+  .tab {
+    border-radius: calc(var(--radius) * 2);
+  }
+}
+
+@media (min-width: 601px) and (hover: hover) {
+  .tab:not([aria-current="page"]):hover {
+    background: color-mix(in srgb, var(--oat) 22%, transparent);
+  }
+}
+
+@media (min-width: 601px) and (prefers-reduced-transparency: reduce), (min-width: 601px) and (prefers-contrast: more) {
+  .tabs {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 @media (prefers-contrast: more) {
   .bar {
     border-top: 1px solid var(--ink);
+  }
+}
+
+@media (min-width: 601px) and (prefers-contrast: more) {
+  .bar {
+    border-top: none;
+  }
+
+  .tabs {
+    border-color: var(--ink);
   }
 }
 

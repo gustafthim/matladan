@@ -245,7 +245,8 @@ async function changedShare(one: Buffer, other: Buffer): Promise<number> {
 async function expectClearAtBottom(page: Page, content: Locator) {
   await transitionsDone(page);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  const tabs = (await bar(page).boundingBox())!;
+  // The tabs themselves: on a wider screen the dock, over a see-through strip that takes no taps.
+  const tabs = (await bar(page).getByRole("list").boundingBox())!;
   for (const last of [content, page.getByRole("contentinfo")]) {
     await expect(last).toBeInViewport();
     const box = (await last.boundingBox())!;

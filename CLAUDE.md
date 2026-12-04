@@ -156,7 +156,11 @@ the table).
   is chosen (not on `/`): Matlådor, Veckan, Handla (with a badge of how many lunchboxes the basket holds) and
   Laga, each an icon over an always visible label, the current one `aria-current="page"` on a tomato capsule
   (`/matlador/klart/` has no tab of its own, so none is current there).
-  It is thick cream glass (solid cream under `prefers-reduced-transparency`) over the home indicator's room.
+  On a phone it is a strip of thick cream glass (solid cream under `prefers-reduced-transparency`) over the
+  home indicator's room. From 601px wide it is a floating dock, the width of its tabs and `--dock-gap` above
+  the bottom edge (the design lab's M3): blurred thick glass with a dark ring and a deep shadow, over a strip
+  that darkens the view towards the edge, so the dock never melts into the cream rows passing under it. The
+  strip takes no taps (`pointer-events: none`); the dock does.
 - No back links ("← Veckan"): the tab bar is the way between views, and the browser's Back works as ever.
   The klart view ends with "Laga mat" (primary) and "Till veckan".
   The tabs are a list in `TabBar.tsx`: a new view is one more entry, and a tab navigates towards its side of the bar

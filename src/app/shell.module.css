@@ -64,3 +64,10 @@
 body:has([data-tab-bar]) .page {
   padding-bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + 20px);
 }
+
+/* Over the dock on a wider screen: its glass, the gap under it and room to breathe above it. */
+@media (min-width: 601px) {
+  body:has([data-tab-bar]) .page {
+    padding-bottom: calc(var(--tab-bar-height) + 12px + var(--dock-gap) + env(safe-area-inset-bottom) + 28px);
+  }
+}

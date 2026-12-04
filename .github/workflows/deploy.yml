@@ -17,8 +17,28 @@ jobs:
   ci:
     uses: ./.github/workflows/ci.yml
 
-  deploy-api:
+  # Two slots, matladan-api (a) and matladan-api-b (b): the app on the site keeps talking to the slot it was
+  # built for, so the deploy updates the other one and the Pages publish below is the swap. slot.json on the
+  # site names the live slot; without one (the first deploy) a counts as live.
+  slot:
     needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      target: ${{ steps.pick.outputs.target }}
+    steps:
+      - name: Välj slotten som inte är live
+        id: pick
+        env:
+          SITE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+        run: |
+          live=$(curl -fsS --max-time 20 "$SITE/slot.json" | jq -r '.slot // empty' || true)
+          if [ "$live" = "b" ]; then target=a; else target=b; fi
+          echo "Live: ${live:-ingen slot.json, räknas som a}. Deployar till $target."
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+
+  deploy-api:
+    needs: slot
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
@@ -44,9 +64,35 @@ jobs:
         with:
           node-version-file: .nvmrc
 
+      # Both slots share slot a's KV namespaces. Their ids are read from slot a's bindings each time, so they
+      # never have to be copied by hand, and written into wrangler.toml for this deploy only.
+      - name: Hämta KV-id:n från slot a
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/matladan-api/settings"
+          settings=$(curl -fsS --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api")
+          for binding in RECIPE_CACHE FEEDBACK; do
+            # shellcheck disable=SC2016 # $name is jq's variable, not the shell's.
+            filter='.result.bindings[] | select(.type == "kv_namespace" and .name == $name) | .namespace_id'
+            id=$(jq -r --arg name "$binding" "$filter" <<<"$settings")
+            if ! [[ "$id" =~ ^[0-9a-f]{32}$ ]]; then
+              echo "::error::Hittade inget KV-id för $binding på matladan-api."
+              exit 1
+            fi
+            sed -i "s/FILLED_IN_BY_DEPLOY_$binding/$id/g" wrangler.toml
+          done
+          if grep -q FILLED_IN_BY_DEPLOY wrangler.toml; then
+            echo "::error::wrangler.toml har kvar en plats för ett KV-id."
+            exit 1
+          fi
+
       - name: Deploya Worker till Cloudflare
         id: deploy
         env:
+          TARGET: ${{ needs.slot.outputs.target }}
+          BUILD_ID: ${{ github.sha }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           TINYPLATES_API_KEY: ${{ secrets.TINYPLATES_API_KEY }}
@@ -60,7 +106,11 @@ jobs:
             '{TINYPLATES_API_KEY: $recipes} + (if $primat == "" then {} else {PRIMAT_API_TOKEN: $primat} end)' \
             > "$secrets_file"
 
-          npx --yes wrangler@4.170.0 deploy --secrets-file "$secrets_file" | tee "$RUNNER_TEMP/wrangler.log"
+          # Slot a is the top-level Worker, slot b `[env.b]` (api/wrangler.toml). The build id tells an app built for
+          # another build to reload (src/lib/api.ts, checkBuild).
+          slot_args=()
+          if [ "$TARGET" = "b" ]; then slot_args=(--env b); fi
+          npx --yes wrangler@4.170.0 deploy "${slot_args[@]}" --var "BUILD_ID:$BUILD_ID" --secrets-file "$secrets_file" | tee "$RUNNER_TEMP/wrangler.log"
 
           url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' "$RUNNER_TEMP/wrangler.log" | head -1)
           if [ -z "$url" ]; then
@@ -70,7 +120,7 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
   build:
-    needs: deploy-api
+    needs: [slot, deploy-api]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -96,10 +146,20 @@ jobs:
           # Only whether the Worker has a Primat key ("true"/"false"); the key itself never reaches the build.
           # Without one the app serves its mock stores and offers.
           NEXT_PUBLIC_PRIMAT_ENABLED: ${{ secrets.PRIMAT_API_TOKEN != '' }}
+          NEXT_PUBLIC_BUILD_ID: ${{ github.sha }}
+
+      - name: Skriv slot.json
+        env:
+          TARGET: ${{ needs.slot.outputs.target }}
+          BUILD_ID: ${{ github.sha }}
+        run: |
+          jq -n --arg slot "$TARGET" --arg build "$BUILD_ID" '{slot: $slot, build: $build}' > out/slot.json
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: out
+          # Kept for "Byt tillbaka" (swap-back.yml), which publishes the previous build again.
+          retention-days: 30
 
   deploy:
     needs: build

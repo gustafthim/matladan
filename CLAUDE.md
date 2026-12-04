@@ -356,20 +356,25 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   at 4.5:1, on desktop, iPhone and Pixel).
 - Corner radius `--radius` (3.6px), card shadow `--shadow-card`. The recipe cards alone are round, `--radius-card`
   (32px, or `--radius-card-squircle` where the browser draws `corner-shape: squircle`).
-- No recipe images: they belong to their publishers. Link to the recipe instead.
+- No recipe photos: they belong to their publishers. Link to the recipe instead.
 - The recipe cards in Matlådor are K1 from the design lab: tall cards, two side by side on a phone and as many
   as fit (none under 240px) on wider screens.
   - `recipeKind` (`src/lib/recipes/emoji.ts`) sorts a dish into one of 12 kinds, plus "ovrigt", by the same
     words that pick its emoji. The kind picks the card's tone (`TONE_BY_KIND` in `WeeklyLunchboxes.tsx`: oat,
-    peach, tomato, wood or shade) and its line drawing (`DishDrawing`). The other views keep the emoji, drawn
-    by the visitor's own system.
+    peach, tomato, wood or shade) and its clay icon (`DishIcon`). The other views keep the emoji, drawn by the
+    visitor's own system.
+  - The clay icons are ours, not a publisher's: three.js scenes in code (`scripts/icons/`), one studio, one
+    light and one material for the whole set, rendered to `public/images/dishes/<kind>-{160,320,480}.webp` by
+    `node scripts/icons/render.mjs [kind ...] [--preview <png>]`. Commit the webp files; the build doesn't
+    render. A new kind needs an icon in `icons.js`, a tone in `render.mjs` and a render (`DishIcon.test.ts`
+    checks). An icon may use the food's own colours beyond the palette; the card's tone carries the palette.
   - The tone's field at the top fades into a light tone the title sits on: one background gradient in oklab,
     eased in stops, so no edge shows. No glass layer: a backdrop blur ignores its fade mask in Chromium.
     `palette.test.ts` checks the text on every tone, from the field to the bottom.
-  - On a card: "N på rea" on top, the drawing, the title, the time, "använder din rest av …" when the basket
+  - On a card: "N på rea" on top, the icon, the title, the time, "använder din rest av …" when the basket
     leaves something it would use (`src/lib/plan/leftovers.ts`), and the price per lunchbox as a capsule
     where there is one (demo mode). The whole card is the link.
-  - Under the pointer the card lifts off the table (`--shadow-card-lifted`) and the drawing a little more;
+  - Under the pointer the card lifts off the table (`--shadow-card-lifted`) and the icon a little more;
     under the finger it gives at once. Under reduced motion only the shadow answers, and a press darkens it.
   - Everything else belongs in the recipe drawer.
 
@@ -389,4 +394,18 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
 - The Rust backend is tested in Docker (no local Rust toolchain); see README.md for the command.
 - Every change goes through a PR. CI must be green. A merge to `main` deploys to production, so merge
   only when the owner says so.
+- The deploy has two slots, Workers `matladan-api` (a) and `matladan-api-b` (b, `[env.b]` in
+  `api/wrangler.toml`), and the site's `slot.json` names the live one.
+  - A deploy updates the slot that is not live, builds the app against it, and the Pages publish is the swap.
+    So an API change need not be backward compatible: an app only ever talks to the API it was built with.
+  - The Worker names its build (the commit) in `X-Matladan-Build`. An app that meets another build has outlived
+    two deploys, and reloads once (`checkBuild` in `src/lib/api.ts`). What the visitor saved is in localStorage.
+  - "Byt tillbaka" (`.github/workflows/swap-back.yml`, run by hand) publishes the previous build again, which
+    talks to the other slot, still on its code. It builds nothing and takes about a minute.
+  - Both slots share slot a's KV namespaces: the deploy reads their ids from slot a's bindings and fills them into
+    `api/wrangler.toml` for that deploy only, so nobody copies them by hand. The recipes' cache key carries
+    the fingerprint of the response's fields (`recipes::response_shape`), so a new shape never meets an old
+    app. Bump `pantry:v4` only for a change in meaning that keeps the fields. Primat's bodies are cached as
+    Primat sent them.
+  - Keep `[vars]` and `[env.b.vars]` in step: an environment inherits neither vars nor KV bindings.
 - UI text is Swedish; code, comments and commit messages are English.

@@ -1,0 +1,30 @@
+import type { RecipeKind } from "@/lib/recipes/emoji";
+
+const DISHES = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/dishes`;
+
+/** The widths each icon is written in (scripts/icons/render.mjs): the card's 116 and 156 px, at 1x to 3x. */
+export const DISH_ICON_WIDTHS = [160, 320, 480] as const;
+
+/**
+ * A clay icon of the dish's kind, made by scripts/icons/render.mjs: ours, not a publisher's photo. Decoration:
+ * hidden from screen readers, which read the title. Lazy, since a long list has many below the fold.
+ */
+export function DishIcon({ kind, className }: { kind: RecipeKind; className?: string }) {
+  const srcSet = DISH_ICON_WIDTHS.map((width) => `${DISHES}/${kind}-${width}.webp ${width}w`).join(", ");
+  return (
+    // A static export has no image optimiser: the files are already sized, in webp.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      className={className}
+      src={`${DISHES}/${kind}-320.webp`}
+      srcSet={srcSet}
+      sizes="(min-width: 601px) 156px, 116px"
+      width={160}
+      height={160}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+    />
+  );
+}

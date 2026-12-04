@@ -143,7 +143,7 @@
   --solid: var(--cream);
 }
 
-.card[data-skeleton] .drawing {
+.card[data-skeleton] .dish {
   border-radius: 50%;
 }
 
@@ -252,7 +252,7 @@
     box-shadow: var(--shadow-card-lifted);
   }
 
-  .card:has(.cardTitle:hover) .drawing {
+  .card:has(.cardTitle:hover) .dish {
     translate: 0 -4px;
     scale: 1.08;
   }
@@ -269,13 +269,15 @@
   outline-offset: 3px;
 }
 
-/* In the flow above the title, so a long title makes the card taller instead of running into it. */
-.drawing {
+/* In the flow above the title, so a long title makes the card taller instead of running into it. The clay icon
+   (DishIcon) carries its own shadow and air, so it sits a little larger and higher than a line drawing would. */
+.dish {
   flex: none;
   align-self: center;
-  width: 100px;
-  height: 100px;
-  margin: 36px 0 auto;
+  width: 116px;
+  height: 116px;
+  margin: 28px 0 auto;
+  user-select: none;
   transition:
     translate 420ms var(--ease-calm),
     scale 420ms var(--ease-calm);
@@ -360,10 +362,10 @@
     min-height: 340px;
   }
 
-  .drawing {
-    width: 136px;
-    height: 136px;
-    margin-top: 42px;
+  .dish {
+    width: 156px;
+    height: 156px;
+    margin-top: 32px;
   }
 
   .cardTitle {
@@ -462,7 +464,7 @@
   }
 
   .card:has(.cardTitle:hover),
-  .card:has(.cardTitle:hover) .drawing,
+  .card:has(.cardTitle:hover) .dish,
   .card:has(.cardTitle:active) {
     translate: none;
     scale: none;

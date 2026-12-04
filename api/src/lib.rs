@@ -10,6 +10,7 @@ pub mod feedback;
 pub mod primat;
 pub mod query;
 pub mod recipes;
+pub mod shape;
 pub mod tinyplates;
 pub mod upstream;
 

@@ -6,14 +6,14 @@ use worker::{
     console_error, event, js_sys,
 };
 
-use crate::cors::allowed_origin;
+use crate::cors::{BUILD_HEADER, EXPOSED_HEADERS, allowed_origin, build_id};
 use crate::errors::{ApiError, Source};
 use crate::feedback::{
     COOLDOWN_SECONDS, Feedback, FeedbackError, MAX_BODY_BYTES, cooldown_key, storage_key,
 };
 use crate::primat::{self, OFFERS_TTL_SECONDS, OffersQuery, STORES_CACHE_KEY, STORES_TTL_SECONDS};
 use crate::query::RecipeQuery;
-use crate::recipes::{PantryName, RecipesResponse, to_recipe};
+use crate::recipes::{PantryName, RecipesResponse, response_shape, to_recipe};
 use crate::tinyplates::{
     self, pantry_terms, pantry_url, parse_pantry, parse_resolved, resolve_url, unresolved,
 };
@@ -39,7 +39,8 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
     let cors_origin = allowed_origin(origin.as_deref(), &allowed).map(str::to_owned);
 
     let response = route(req, &env, cors_origin.is_some()).await?;
-    with_cors(response, cors_origin.as_deref())
+    let build = env.var("BUILD_ID").ok().map(|value| value.to_string());
+    with_cors(response, cors_origin.as_deref(), build_id(build.as_deref()))
 }
 
 async fn route(mut req: Request, env: &Env, origin_allowed: bool) -> Result<Response> {
@@ -74,7 +75,7 @@ async fn recipes(req: &Request, env: &Env) -> Result<Response> {
 /// so a store's product name ("kotlett benfri") finds recipes once it is resolved to its id. The body is cached as sent, so a hit costs no parsing.
 async fn load_recipes(query: &RecipeQuery, env: &Env) -> Result<Outcome<String>> {
     let cache = env.kv(CACHE_BINDING)?;
-    let key = query.cache_key();
+    let key = query.cache_key(response_shape());
     match cache.get(&key).text().await {
         Ok(Some(body)) => return Ok(Ok(body)),
         Ok(None) => {}
@@ -293,14 +294,22 @@ fn error_response(error: ApiError) -> Result<Response> {
     Ok(response)
 }
 
-fn with_cors(mut response: Response, origin: Option<&str>) -> Result<Response> {
+/// CORS for the app's origins, and the build this Worker runs on every response.
+fn with_cors(
+    mut response: Response,
+    origin: Option<&str>,
+    build: Option<&str>,
+) -> Result<Response> {
     let headers = response.headers_mut();
     headers.set("Vary", "Origin")?;
+    if let Some(build) = build {
+        headers.set(BUILD_HEADER, build)?;
+    }
     if let Some(origin) = origin {
         headers.set("Access-Control-Allow-Origin", origin)?;
         headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")?;
         headers.set("Access-Control-Allow-Headers", "Content-Type")?;
-        headers.set("Access-Control-Expose-Headers", "Retry-After")?;
+        headers.set("Access-Control-Expose-Headers", EXPOSED_HEADERS)?;
         headers.set("Access-Control-Max-Age", "86400")?;
     }
     Ok(response)

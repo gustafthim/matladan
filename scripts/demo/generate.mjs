@@ -15,19 +15,33 @@ const CHAINS = {
   prisbilla: { label: "Prisbilla", priceLevel: 0.93 },
 };
 
+/**
+ * Chain, city, area, address, postcode and made-up but plausible coordinates in the city. A store's prices are
+ * seeded by its place in this list, so new stores go at the end: the ones before keep their prices. The big
+ * cities have stores of several chains a few kilometres apart, for the recipe's "billigare hos …" nearby.
+ */
 const PLACES = [
-  ["Stockholm", "Södermalm", "Götgatan 41", "118 26"],
-  ["Stockholm", "Vasastan", "Odengatan 70", "113 22"],
-  ["Göteborg", "Linné", "Linnégatan 18", "413 04"],
-  ["Göteborg", "Majorna", "Karl Johansgatan 52", "414 55"],
-  ["Malmö", "Möllevången", "Bergsgatan 33", "214 22"],
-  ["Uppsala", "Centrum", "Kungsgatan 47", "753 21"],
-  ["Uppsala", "Gottsunda", "Gottsundavägen 8", "752 63"],
-  ["Linköping", "Centrum", "Ågatan 22", "582 22"],
-  ["Örebro", "Väster", "Västra Nobelgatan 4", "702 10"],
-  ["Umeå", "Centrum", "Kungsgatan 60", "903 26"],
-  ["Lund", "Centrum", "Bangatan 6", "222 21"],
-  ["Västerås", "Centrum", "Stora Gatan 30", "722 12"],
+  ["torgboden", "Stockholm", "Södermalm", "Götgatan 41", "118 26", 59.315, 18.0727],
+  ["matkallan", "Stockholm", "Vasastan", "Odengatan 70", "113 22", 59.3449, 18.0482],
+  ["hornboden", "Göteborg", "Linné", "Linnégatan 18", "413 04", 57.6955, 11.952],
+  ["prisbilla", "Göteborg", "Majorna", "Karl Johansgatan 52", "414 55", 57.6942, 11.9195],
+  ["torgboden", "Malmö", "Möllevången", "Bergsgatan 33", "214 22", 55.593, 13.005],
+  ["matkallan", "Uppsala", "Centrum", "Kungsgatan 47", "753 21", 59.861, 17.645],
+  ["hornboden", "Uppsala", "Gottsunda", "Gottsundavägen 8", "752 63", 59.809, 17.624],
+  ["prisbilla", "Linköping", "Centrum", "Ågatan 22", "582 22", 58.4105, 15.624],
+  ["torgboden", "Örebro", "Väster", "Västra Nobelgatan 4", "702 10", 59.272, 15.205],
+  ["matkallan", "Umeå", "Centrum", "Kungsgatan 60", "903 26", 63.8255, 20.263],
+  ["hornboden", "Lund", "Centrum", "Bangatan 6", "222 21", 55.705, 13.188],
+  ["prisbilla", "Västerås", "Centrum", "Stora Gatan 30", "722 12", 59.61, 16.545],
+  ["prisbilla", "Stockholm", "Mariatorget", "Hornsgatan 54", "118 21", 59.317, 18.063],
+  ["hornboden", "Stockholm", "Kungsholmen", "Fleminggatan 22", "112 26", 59.333, 18.035],
+  ["matkallan", "Göteborg", "Vasastan", "Vasagatan 40", "411 37", 57.6985, 11.97],
+  ["torgboden", "Göteborg", "Masthugget", "Första Långgatan 20", "413 27", 57.6993, 11.941],
+  ["prisbilla", "Malmö", "Davidshall", "Davidshallsgatan 16", "211 45", 55.5975, 12.998],
+  ["hornboden", "Malmö", "Södervärn", "Södra Förstadsgatan 110", "214 28", 55.587, 13.009],
+  ["matkallan", "Malmö", "Rörsjöstaden", "Föreningsgatan 40", "211 52", 55.604, 13.013],
+  ["torgboden", "Uppsala", "Rosendal", "Lilla Sällskapets väg 2", "752 67", 59.837, 17.635],
+  ["prisbilla", "Uppsala", "Luthagen", "Sysslomansgatan 30", "753 11", 59.865, 17.626],
 ];
 
 /**
@@ -72,22 +86,18 @@ function random(seed) {
 const shelfPrice = (value) => (value >= 20 ? Math.round(value) - 0.1 : Math.round(value * 2) / 2 - 0.1);
 
 function buildStores() {
-  const chains = Object.keys(CHAINS);
-  return PLACES.map(([city, area, address, postcode], index) => {
-    const chain = chains[index % chains.length];
-    return {
-      chain,
-      store_id: String(100 + index),
-      name: `${CHAINS[chain].label} ${city} ${area}`,
-      address,
-      postcode,
-      city,
-      coordinates: { latitude: null, longitude: null },
-      available: true,
-      tier: "full",
-      confirmed_at: null,
-    };
-  });
+  return PLACES.map(([chain, city, area, address, postcode, latitude, longitude], index) => ({
+    chain,
+    store_id: String(100 + index),
+    name: `${CHAINS[chain].label} ${city} ${area}`,
+    address,
+    postcode,
+    city,
+    coordinates: { latitude, longitude },
+    available: true,
+    tier: "full",
+    confirmed_at: null,
+  }));
 }
 
 function buildPrices(store, seed) {

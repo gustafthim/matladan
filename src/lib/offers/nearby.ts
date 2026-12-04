@@ -26,6 +26,15 @@ export interface NearbySavings {
   saving: number;
   /** Whether it saves enough to say so by the recipe's price. */
   summarize: boolean;
+  /** The one store near that saves the most on its own, and on which lines: the "Värt en omväg" card's. */
+  best: StoreSaving;
+}
+
+/** What one store near saves on the recipe on its own, every line it sells for less counted. */
+export interface StoreSaving extends NearbyStore {
+  saving: number;
+  /** Per ingredient line, in the recipe's order: what it saves there, or null. */
+  lines: Array<NearbyLine | null>;
 }
 
 /** A line counts as cheaper from 5 kr and 10 % off: less is noise, and not worth another store. */
@@ -35,6 +44,16 @@ export const MIN_LINE_SHARE = 0.1;
 export const MIN_RECIPE_SAVING = 10;
 /** Nobody should walk to three stores for a lunchbox. */
 export const MAX_EXTRA_STORES = 2;
+/** "Värt en omväg" suggests a store only from 15 kr off the recipe: less isn't worth the walk. */
+export const MIN_DETOUR_SAVING = 15;
+
+/**
+ * Whether `saving` off what costs `here` is worth another store: from 5 kr and 10 %. The one rule for a recipe
+ * line and for a row of the shopping list, so the recipe and Handla never disagree on a single line.
+ */
+export function worthIt(saving: number, here: number): boolean {
+  return saving >= MIN_LINE_SAVING && saving >= here * MIN_LINE_SHARE;
+}
 
 /**
  * What the stores near the chosen one save on the recipe: every line with a product, priced as the recipe is
@@ -49,7 +68,8 @@ export function nearbySavings(recipe: Recipe, neighbours: readonly Neighbour[], 
   const servings = servingsCount(recipe.servings) ?? 1;
   const factor = (portions ?? servings) / servings;
 
-  const lines = pickStores(neighbours.map((neighbour) => lineSavings(recipe, neighbour, factor)));
+  const candidates = neighbours.map((neighbour) => lineSavings(recipe, neighbour, factor));
+  const lines = pickStores(candidates);
   const stores = neighbours
     .filter((neighbour) => lines.some((line) => line?.store === neighbour.store))
     .map(({ store, distanceKm }) => ({ store, distanceKm }));
@@ -63,7 +83,24 @@ export function nearbySavings(recipe: Recipe, neighbours: readonly Neighbour[], 
     perServing: { here, nearby: here - saving / factor / servings },
     saving,
     summarize: saving >= MIN_RECIPE_SAVING,
+    best: bestStore(neighbours, candidates),
   };
+}
+
+/**
+ * The store near worth a detour for the recipe: the one that saves the most on its own, when that is 15 kr or
+ * more. Null when none is.
+ */
+export function detour(nearby: NearbySavings | null): StoreSaving | null {
+  return nearby && nearby.best.saving >= MIN_DETOUR_SAVING ? nearby.best : null;
+}
+
+/** The neighbour whose lines save the most on their own; the nearer wins a tie, as they come nearest first. */
+function bestStore(neighbours: readonly Neighbour[], candidates: ReadonlyArray<Array<NearbyLine | null>>): StoreSaving {
+  const totals = candidates.map((lines) => lines.reduce((sum, line) => sum + (line?.saving ?? 0), 0));
+  const top = totals.indexOf(Math.max(...totals));
+  const { store, distanceKm } = neighbours[top];
+  return { store, distanceKm, saving: totals[top], lines: candidates[top] };
 }
 
 /** Each line's saving at the neighbour, where it is worth it, else null. */
@@ -75,7 +112,7 @@ function lineSavings(recipe: Recipe, neighbour: Neighbour, factor: number): Arra
 
     const here = recipe.cost!.lines[index] * factor;
     const saving = here - there.cost.lines[index] * factor;
-    if (saving < MIN_LINE_SAVING || saving < here * MIN_LINE_SHARE) return null;
+    if (!worthIt(saving, here)) return null;
     return {
       store: neighbour.store,
       distanceKm: neighbour.distanceKm,

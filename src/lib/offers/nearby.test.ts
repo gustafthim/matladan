@@ -3,7 +3,7 @@ import type { DemoData, DemoPrice } from "@/lib/demo/data";
 import { demoRecipes } from "@/lib/demo/week";
 import type { Recipe } from "@/lib/recipes/client";
 import type { Store } from "@/lib/stores/types";
-import { nearbySavings, type Neighbour } from "./nearby";
+import { detour, nearbySavings, worthIt, type Neighbour } from "./nearby";
 
 // Priced through demoRecipes, as the app prices them: the offer first, a multi-buy only where it is reached.
 const NOW = new Date("2026-12-02T12:00:00");
@@ -179,5 +179,55 @@ describe("nearbySavings", () => {
     ]);
     expect(nearbySavings(recipe, neighbours)).toBeNull();
     expect(nearbySavings(recipe, [])).toBeNull();
+  });
+});
+
+describe("detour (Värt en omväg)", () => {
+  it("is the store that saves the most on its own, with the lines it saves on there", () => {
+    const { recipe, neighbours } = setup(HERE, [
+      // Salmon 20 off.
+      [withPrices({ lax: { price: 80 } }), 0.6],
+      // Salmon 15 and cream 6 off: 21 on its own.
+      [withPrices({ lax: { price: 85 }, gradde: { price: 14 } }), 2],
+    ]);
+    const best = detour(nearbySavings(recipe, neighbours))!;
+    expect(best).toMatchObject({ saving: 21, distanceKm: 2 });
+    expect(best.store.store_id).toBe("102");
+    // Its own lines, also the salmon that the nearer store sells for even less.
+    expect(best.lines.map((line) => line?.saving ?? null)).toEqual([15, 6, null, null]);
+  });
+
+  it("only from 15 kr off the recipe, at the lunchboxes chosen", () => {
+    const at = (lax: number, portions?: number) => {
+      const { recipe, neighbours } = setup(HERE, [[withPrices({ lax: { price: lax } }), 1]]);
+      return detour(nearbySavings(recipe, neighbours, portions));
+    };
+    expect(at(85)).toMatchObject({ saving: 15 });
+    expect(at(86)).toBeNull();
+    // 15 kr off at two lunchboxes is 7.50 at one.
+    expect(at(85, 1)).toBeNull();
+    expect(at(85, 4)).toMatchObject({ saving: 30 });
+  });
+
+  it("the nearer store wins a tie", () => {
+    const { recipe, neighbours } = setup(HERE, [
+      [withPrices({ lax: { price: 80 } }), 0.6],
+      [withPrices({ lax: { price: 80 } }), 2],
+    ]);
+    expect(detour(nearbySavings(recipe, neighbours))!.store.store_id).toBe("101");
+  });
+
+  it("is none without a store near that saves anything", () => {
+    expect(detour(null)).toBeNull();
+    const { recipe, neighbours } = setup(HERE, [[HERE, 1]]);
+    expect(detour(nearbySavings(recipe, neighbours))).toBeNull();
+  });
+});
+
+describe("worthIt", () => {
+  it("takes 5 kr and 10 %", () => {
+    expect(worthIt(5, 50)).toBe(true);
+    expect(worthIt(4.99, 20)).toBe(false);
+    expect(worthIt(5, 50.1)).toBe(false);
   });
 });

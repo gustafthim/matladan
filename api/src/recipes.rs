@@ -162,58 +162,53 @@ fn line_for<'a>(name: &str, lines: &'a [PantryIngredient]) -> Option<&'a PantryI
     })
 }
 
-/// Tiny Plates' matched and missing names, with a line it matched only by the wrong cut moved to missing:
-/// the store has lövbiff on offer, not the nötfärs the recipe needs.
+/// Tiny Plates' matched and missing names, with a line it matched only to another product moved to missing:
+/// the store has lövbiff on offer, not the nötfärs the recipe needs; chicken, not the chicken broth.
 fn recount(recipe: &PantryRecipe, pantry: &[PantryName]) -> (Vec<String>, Vec<String>) {
-    let wrong_cut: Vec<&str> = recipe
+    let other_product: Vec<&str> = recipe
         .ingredients
         .iter()
-        .filter(|line| matched_by_wrong_cut(line, &recipe.matched_ingredients, pantry))
+        .filter(|line| matched_by_other_product(line, &recipe.matched_ingredients, pantry))
         .map(|line| line.name.as_str())
         .collect();
-    let is_wrong_cut = |name: &String| wrong_cut.iter().any(|cut| name.eq_ignore_ascii_case(cut));
+    let is_other = |name: &String| {
+        other_product
+            .iter()
+            .any(|line| name.eq_ignore_ascii_case(line))
+    };
 
-    let matched = recipe
+    let (moved, matched): (Vec<String>, Vec<String>) = recipe
         .matched_ingredients
         .iter()
-        .filter(|name| !is_wrong_cut(name))
         .cloned()
-        .collect();
+        .partition(is_other);
     let mut missing = recipe.missing_ingredients.clone();
-    missing.extend(
-        recipe
-            .matched_ingredients
-            .iter()
-            .filter(|name| is_wrong_cut(name))
-            .cloned(),
-    );
+    missing.extend(moved);
     (matched, missing)
 }
 
-/// Which pantry names cover a line Tiny Plates counted as matched. Tiny Plates doesn't say, so this
-/// compares canonical ids first ("chicken" covers "chicken-breast"), then the Swedish words
-/// ("kyckling" in "kycklingbröst"). Only matched lines are compared, so "chicken" never claims
-/// a "chicken-broth" line that the pantry didn't cover; and only the same cut, so lövbiff never claims
-/// a nötfärs line.
+/// Which pantry names cover a line Tiny Plates counted as matched: the same product (`covering`). Only
+/// matched lines are compared, so nothing claims a line the pantry didn't cover.
 fn covered_by(line: &PantryIngredient, matched: &[String], pantry: &[PantryName]) -> Vec<String> {
     if !is_matched(line, matched) {
         return Vec::new();
     }
-    covering(line, pantry, true)
+    covering(line, pantry)
         .into_iter()
         .map(|entry| entry.name.clone())
         .collect()
 }
 
-/// Tiny Plates matched the line, but only a product of another cut would cover it.
-fn matched_by_wrong_cut(
+/// Tiny Plates matched the line, but no pantry entry is the same product, only one that shares a name
+/// with it: what Tiny Plates went by was another product.
+fn matched_by_other_product(
     line: &PantryIngredient,
     matched: &[String],
     pantry: &[PantryName],
 ) -> bool {
     is_matched(line, matched)
-        && covering(line, pantry, true).is_empty()
-        && !covering(line, pantry, false).is_empty()
+        && covering(line, pantry).is_empty()
+        && pantry.iter().any(|entry| resembles(entry, line))
 }
 
 fn is_matched(line: &PantryIngredient, matched: &[String]) -> bool {
@@ -222,38 +217,43 @@ fn is_matched(line: &PantryIngredient, matched: &[String]) -> bool {
         .any(|name| name.eq_ignore_ascii_case(&line.name))
 }
 
-/// The pantry entries that cover the line: by id where any does, else by its Swedish words. With
-/// `same_cut`, mince and whole cuts never cover each other.
-fn covering<'a>(
-    line: &PantryIngredient,
-    pantry: &'a [PantryName],
-    same_cut: bool,
-) -> Vec<&'a PantryName> {
+/// The pantry entries that are the same product as the line, so that the shopping list's cheapest pick
+/// only ever chooses among them: the same cut (mince or not), then by id where any entry matches by id,
+/// else by the Swedish words.
+fn covering<'a>(line: &PantryIngredient, pantry: &'a [PantryName]) -> Vec<&'a PantryName> {
     let line_mince = line_is_mince(line);
-    let candidates: Vec<&PantryName> = pantry
+    let same_cut: Vec<&PantryName> = pantry
         .iter()
-        .filter(|entry| !same_cut || entry_is_mince(entry) == line_mince)
+        .filter(|entry| entry_is_mince(entry) == line_mince)
         .collect();
 
-    let by_id: Vec<&PantryName> = candidates
+    let by_id: Vec<&PantryName> = same_cut
         .iter()
         .copied()
-        .filter(|entry| ids_overlap(entry.id.as_deref(), line.ingredient_id.as_deref()))
+        .filter(|entry| ids_same_product(entry.id.as_deref(), line.ingredient_id.as_deref()))
         .collect();
     if !by_id.is_empty() {
         return by_id;
     }
 
     let words = line_words(line);
-    candidates
+    same_cut
         .into_iter()
-        .filter(|entry| words_overlap(&entry.name, &words))
+        .filter(|entry| words_same_product(&entry.name, &words))
         .collect()
+}
+
+/// What Tiny Plates' own matching may have gone by: ids that share a run of parts, or a long enough word
+/// inside another, either way round. Never a reason to cover a line; only the sign that a matched line no
+/// entry covers was matched to another product ("chicken" for "chicken-broth", "potatis" for "sötpotatis").
+fn resembles(entry: &PantryName, line: &PantryIngredient) -> bool {
+    ids_share_a_run(entry.id.as_deref(), line.ingredient_id.as_deref())
+        || words_share_letters(&entry.name, &line_words(line))
 }
 
 /// Mince is its own shopping: a recipe that needs nötfärs can't be cooked from lövbiff, nor a stew
 /// from mince. Tiny Plates resolves a cut to its animal ("lövbiff" to "beef"), counts "beef" as
-/// matching "ground-beef", and "beef" is a run of "ground-beef", so the ids alone let them meet.
+/// matching "ground-beef", and "beef" is the head of "ground-beef", so the ids alone let them meet.
 /// The Swedish word says it more surely than the id: "nötfärs", "blandfärs", "färs av nöt" (and
 /// "färsk", fresh, is not "färs").
 fn line_is_mince(line: &PantryIngredient) -> bool {
@@ -291,9 +291,80 @@ const MEATS: &[&str] = &[
     "beef", "pork", "meat", "chicken", "turkey", "lamb", "veal", "elk", "moose", "venison",
 ];
 
-/// One id is the other or a run of its parts: "chicken" and "chicken-breast", "ground-meat" and
-/// "mixed-ground-meat".
-fn ids_overlap(a: Option<&str>, b: Option<&str>) -> bool {
+/// Tiny Plates' ids put the product last, as Swedish compounds do: "tomato-paste" is a paste, "new-potato"
+/// a potato. So two ids are the same product when they are equal or the shorter is the tail of the longer
+/// ("potato" and "new-potato", "ground-meat" and "mixed-ground-meat"), never a leading run ("chicken" and
+/// "chicken-broth"). A cut after the animal is not the head: "chicken-breast" is chicken. Mince is told
+/// apart by `line_is_mince`, so "beef" and "ground-beef" meet here and part there.
+fn ids_same_product(a: Option<&str>, b: Option<&str>) -> bool {
+    let (Some(a), Some(b)) = (a, b) else {
+        return false;
+    };
+    let a: Vec<&str> = a.split('-').collect();
+    let b: Vec<&str> = b.split('-').collect();
+    let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
+
+    let headed = long.ends_with(&short) || without_cuts(&long).ends_with(&short);
+    headed
+        && !OTHER_PRODUCT_IDS
+            .iter()
+            .any(|other| long.ends_with(other) && other.len() > short.len())
+}
+
+/// The id without the cuts it ends in: "chicken-breast-fillet" is "chicken". One part always stays.
+fn without_cuts<'a>(parts: &'a [&'a str]) -> &'a [&'a str] {
+    let mut end = parts.len();
+    while end > 1 && is_cut(parts[end - 1]) {
+        end -= 1;
+    }
+    &parts[..end]
+}
+
+fn is_cut(part: &str) -> bool {
+    CUTS.contains(&part)
+        || part
+            .strip_suffix('s')
+            .is_some_and(|one| CUTS.contains(&one))
+}
+
+/// A piece of the animal, or of a garlic bulb: it says which piece, not what the product is.
+const CUTS: &[&str] = &[
+    "breast",
+    "thigh",
+    "fillet",
+    "filet",
+    "wing",
+    "drumstick",
+    "leg",
+    "loin",
+    "tenderloin",
+    "chop",
+    "steak",
+    "cutlet",
+    "clove",
+];
+
+/// Ids whose head is a product's but which are another product: neither covers the other.
+const OTHER_PRODUCT_IDS: &[&[&str]] = &[
+    // A root of its own, sweet and orange; no potato recipe is cooked from it.
+    &["sweet", "potato"],
+    // Coconut, with no dairy in them.
+    &["coconut", "milk"],
+    &["coconut", "cream"],
+    // A spread of peanuts, not butter to fry in.
+    &["peanut", "butter"],
+    // Spice blends: a recipe's "pepper" is ground black pepper.
+    &["lemon", "pepper"],
+    &["cayenne", "pepper"],
+    // Soured or set into another product, sold on another shelf.
+    &["sour", "cream"],
+    &["cream", "cheese"],
+    // The vegetable, paprika in Swedish; a recipe's "pepper" is the spice.
+    &["bell", "pepper"],
+];
+
+/// The ids share a run of parts, either way round: "chicken" and "chicken-broth". Only `resembles` asks.
+fn ids_share_a_run(a: Option<&str>, b: Option<&str>) -> bool {
     let (Some(a), Some(b)) = (a, b) else {
         return false;
     };
@@ -309,31 +380,113 @@ fn contains_run(haystack: &[&str], needle: &[&str]) -> bool {
             .any(|window| window == needle)
 }
 
-/// The line's Swedish words, lower-cased: its local name, else what it displays.
+/// The line's Swedish words: its local name, else what it displays.
 fn line_words(line: &PantryIngredient) -> Vec<String> {
     let text = line
         .local_name
         .as_deref()
         .or(line.display.as_deref())
-        .unwrap_or_default()
-        .to_lowercase();
-    text.split(|c: char| !c.is_alphabetic())
+        .unwrap_or_default();
+    match_words(text)
+}
+
+/// The words of a name long enough to say which product it is, lower-cased.
+fn match_words(text: &str) -> Vec<String> {
+    text.to_lowercase()
+        .split(|c: char| !c.is_alphabetic())
         .filter(|word| word.chars().count() >= MIN_MATCH_WORD)
         .map(str::to_owned)
         .collect()
 }
 
+/// A word of the product name is the same product as a word of the line (`words_same`): "färskpotatis"
+/// covers "potatis", "innerfilé av kyckling" covers "kycklingbröst".
+fn words_same_product(pantry_name: &str, line_words: &[String]) -> bool {
+    match_words(pantry_name).iter().any(|word| {
+        line_words
+            .iter()
+            .any(|line_word| words_same(word, line_word))
+    })
+}
+
+/// A Swedish compound puts its head last: a sötpotatis is a potatis, a kycklingbuljong a buljong. So two
+/// words are the same product when they are equal or the shorter is the tail of the longer ("potatis" and
+/// "färskpotatis"), never its start ("kyckling" and "kycklingbuljong", "smör" and "smördeg"). A cut after
+/// the animal is not the head: "kycklingbröst" is kyckling, "vitlöksklyfta" vitlök.
+fn words_same(a: &str, b: &str) -> bool {
+    let (short, long) = if a.chars().count() <= b.chars().count() {
+        (a, b)
+    } else {
+        (b, a)
+    };
+
+    let headed = long.ends_with(short) || stems(long).iter().any(|stem| stem.ends_with(short));
+    headed
+        && !OTHER_PRODUCT_WORDS
+            .iter()
+            .any(|other| long.ends_with(other) && other.len() > short.len())
+}
+
+/// The word without the cuts it ends in, with and without a linking "s": "kycklinglårfilé" gives
+/// "kyckling", "vitlöksklyftor" gives "vitlöks" and "vitlök". None for a word that ends in no cut.
+fn stems(word: &str) -> Vec<&str> {
+    let mut stem = word;
+    while let Some(shorter) = CUT_WORDS
+        .iter()
+        .find_map(|cut| stem.strip_suffix(cut).filter(|rest| !rest.is_empty()))
+    {
+        stem = shorter;
+    }
+    if stem == word {
+        return Vec::new();
+    }
+    let unlinked = stem.strip_suffix('s').filter(|rest| !rest.is_empty());
+    [Some(stem), unlinked].into_iter().flatten().collect()
+}
+
+/// `CUTS` as they end a Swedish compound: "kycklingbröst", "fläskfilé", "vitlöksklyfta".
+const CUT_WORDS: &[&str] = &[
+    "innerfilé",
+    "filé",
+    "bröst",
+    "lår",
+    "vingar",
+    "klubbor",
+    "kotletter",
+    "kotlett",
+    "karré",
+    "klyftor",
+    "klyfta",
+];
+
+/// Words whose head is a product's but which are another product: neither covers the other.
+const OTHER_PRODUCT_WORDS: &[&str] = &[
+    // A root of its own, sweet and orange; no potatis recipe is cooked from it.
+    "sötpotatis",
+    // Coconut, with no dairy in them.
+    "kokosmjölk",
+    "kokosgrädde",
+    // A spread of peanuts, not butter to fry in.
+    "jordnötssmör",
+    // Breadcrumbs and crispbread: no recipe that needs bröd is made with them.
+    "ströbröd",
+    "knäckebröd",
+    // A spice blend and a chili powder: a recipe's "peppar" is black pepper.
+    "citronpeppar",
+    "cayennepeppar",
+    // Chickpeas, not the green peas "ärtor" means.
+    "kikärtor",
+    "kikärter",
+];
+
 /// A long enough word of the product name sits inside a word of the line, or the other way round:
-/// "innerfilé av kyckling" covers "kycklingbröst", "laxfilé" covers "lax" only if "lax" were long enough.
-fn words_overlap(pantry_name: &str, line_words: &[String]) -> bool {
-    pantry_name
-        .split(' ')
-        .filter(|word| word.chars().count() >= MIN_MATCH_WORD)
-        .any(|word| {
-            line_words
-                .iter()
-                .any(|line_word| line_word.contains(word) || word.contains(line_word.as_str()))
-        })
+/// "kyckling" and "kycklingbuljong". Only `resembles` asks.
+fn words_share_letters(pantry_name: &str, line_words: &[String]) -> bool {
+    match_words(pantry_name).iter().any(|word| {
+        line_words
+            .iter()
+            .any(|line_word| line_word.contains(word.as_str()) || word.contains(line_word.as_str()))
+    })
 }
 
 /// The fingerprint of the shape of `RecipesResponse` (`shape.rs`), from one recipe with every field filled
@@ -601,11 +754,196 @@ mod tests {
     }
 
     #[test]
-    fn ids_overlap_on_whole_parts_only() {
-        assert!(ids_overlap(Some("chicken"), Some("chicken-breast")));
-        assert!(ids_overlap(Some("mixed-ground-meat"), Some("ground-meat")));
-        assert!(!ids_overlap(Some("chick"), Some("chicken-breast")));
-        assert!(!ids_overlap(None, Some("chicken")));
+    fn ids_are_the_same_product_by_their_head() {
+        for (a, b) in [
+            ("chicken", "chicken"),
+            ("chicken", "chicken-breast"),
+            ("chicken", "chicken-thighs"),
+            ("chicken", "chicken-breast-fillet"),
+            ("garlic", "garlic-clove"),
+            ("mixed-ground-meat", "ground-meat"),
+            ("potato", "new-potato"),
+            ("onion", "red-onion"),
+            ("pepper", "black-pepper"),
+            // The same product by id; `line_is_mince` parts them.
+            ("beef", "ground-beef"),
+        ] {
+            assert!(ids_same_product(Some(a), Some(b)), "{a} and {b}");
+            assert!(ids_same_product(Some(b), Some(a)), "{b} and {a}");
+        }
+    }
+
+    #[test]
+    fn ids_with_another_head_or_named_as_another_product_differ() {
+        for (a, b) in [
+            // A leading run is not the head.
+            ("chicken", "chicken-broth"),
+            ("chicken", "chicken-stock"),
+            ("beef", "beef-stock"),
+            ("tomato", "tomato-paste"),
+            ("corn", "corn-starch"),
+            ("rice", "rice-vinegar"),
+            ("rice", "rice-noodles"),
+            ("onion", "onion-powder"),
+            ("garlic", "garlic-powder"),
+            // The head agrees, the product doesn't.
+            ("potato", "sweet-potato"),
+            ("milk", "coconut-milk"),
+            ("cream", "coconut-cream"),
+            ("butter", "peanut-butter"),
+            ("cream", "sour-cream"),
+            ("cheese", "cream-cheese"),
+            ("pepper", "bell-pepper"),
+            ("pepper", "lemon-pepper"),
+            ("pepper", "cayenne-pepper"),
+            // Neither is the other's head.
+            ("bell-pepper", "black-pepper"),
+            ("chicken-thigh", "chicken-breast"),
+            ("chick", "chicken-breast"),
+        ] {
+            assert!(!ids_same_product(Some(a), Some(b)), "{a} and {b}");
+            assert!(!ids_same_product(Some(b), Some(a)), "{b} and {a}");
+        }
+        assert!(!ids_same_product(None, Some("chicken")));
+    }
+
+    #[test]
+    fn words_are_the_same_product_by_their_head() {
+        for (a, b) in [
+            ("potatis", "potatis"),
+            ("potatis", "färskpotatis"),
+            ("potatis", "mandelpotatis"),
+            ("kyckling", "kycklingbröst"),
+            ("kyckling", "kycklinglårfilé"),
+            ("vitlök", "vitlöksklyftor"),
+            ("färs", "nötfärs"),
+            ("peppar", "svartpeppar"),
+            ("grädde", "vispgrädde"),
+            ("tomat", "körsbärstomat"),
+        ] {
+            assert!(words_same(a, b), "{a} and {b}");
+            assert!(words_same(b, a), "{b} and {a}");
+        }
+    }
+
+    #[test]
+    fn words_with_another_head_or_named_as_another_product_differ() {
+        for (a, b) in [
+            // The start of a compound is not its head.
+            ("kyckling", "kycklingbuljong"),
+            ("kyckling", "kycklingfond"),
+            ("tomat", "tomatpuré"),
+            ("tomat", "tomatketchup"),
+            ("smör", "smördeg"),
+            ("pasta", "pastasås"),
+            ("majs", "majsstärkelse"),
+            ("citron", "citronpeppar"),
+            ("chili", "chilisås"),
+            // The head agrees, the product doesn't.
+            ("potatis", "sötpotatis"),
+            ("mjölk", "kokosmjölk"),
+            ("grädde", "kokosgrädde"),
+            ("smör", "jordnötssmör"),
+            ("bröd", "ströbröd"),
+            ("bröd", "knäckebröd"),
+            ("peppar", "citronpeppar"),
+            ("peppar", "cayennepeppar"),
+            ("ärtor", "kikärtor"),
+            // Neither is the other's head.
+            ("peppar", "paprika"),
+            ("kycklingbröst", "kycklinglår"),
+            ("nötfärs", "blandfärs"),
+        ] {
+            assert!(!words_same(a, b), "{a} and {b}");
+            assert!(!words_same(b, a), "{b} and {a}");
+        }
+    }
+
+    // Tiny Plates matched every line, as it may when the store has potatis on offer and "potato" is a run
+    // of "sweet-potato", or "chicken" one of "chicken-broth".
+    const SOUP: &str = r#"{ "recipes": [
+      { "id": "r3", "title": "Kycklingsoppa", "url": "https://example.test/soppa", "courses": ["lunch"],
+        "matchedIngredients": ["potato", "sweet potato", "chicken broth", "chicken", "garlic clove"],
+        "missingIngredients": ["leek"],
+        "ingredients": [
+          { "name": "potato", "ingredientId": "potato", "localName": "potatis",
+            "display": "600 g potatis", "optional": false },
+          { "name": "sweet potato", "ingredientId": "sweet-potato", "localName": "sötpotatis",
+            "display": "1 sötpotatis", "optional": false },
+          { "name": "chicken broth", "ingredientId": "chicken-broth", "localName": "kycklingbuljong",
+            "display": "1 l kycklingbuljong", "optional": false },
+          { "name": "chicken", "ingredientId": "chicken", "localName": "kyckling",
+            "display": "1 hel kyckling", "optional": false },
+          { "name": "garlic clove", "ingredientId": "garlic-clove", "display": "2 vitlöksklyftor",
+            "optional": false },
+          { "name": "leek", "ingredientId": "leek", "localName": "purjolök", "display": "1 purjolök",
+            "optional": false }
+        ] }
+    ] }"#;
+
+    fn soup(pantry: &[PantryName]) -> Recipe {
+        let mut recipes = parse_pantry(SOUP).unwrap();
+        to_recipe(recipes.remove(0), pantry)
+    }
+
+    /// The pantry as it would be resolved, and as it would be with no ids, where only the words decide.
+    fn with_and_without_ids(entries: &[(&str, &str)]) -> [Vec<PantryName>; 2] {
+        let resolved: Vec<(&str, Option<&str>)> = entries
+            .iter()
+            .map(|(name, id)| (*name, Some(*id)))
+            .collect();
+        let bare: Vec<(&str, Option<&str>)> =
+            entries.iter().map(|(name, _)| (*name, None)).collect();
+        [pantry(&resolved), pantry(&bare)]
+    }
+
+    #[test]
+    fn only_potatis_covers_a_potatis_line_beside_sotpotatis() {
+        for offers in with_and_without_ids(&[("potatis", "potato"), ("sötpotatis", "sweet-potato")])
+        {
+            let recipe = soup(&offers);
+
+            assert_eq!(recipe.ingredients[0].on_sale, ["potatis"]);
+            assert_eq!(recipe.ingredients[1].on_sale, ["sötpotatis"]);
+        }
+    }
+
+    #[test]
+    fn a_compound_with_the_same_head_covers_the_line() {
+        for offers in with_and_without_ids(&[("färskpotatis", "new-potato")]) {
+            assert_eq!(soup(&offers).ingredients[0].on_sale, ["färskpotatis"]);
+        }
+    }
+
+    #[test]
+    fn a_line_matched_only_by_another_product_is_missing() {
+        for offers in with_and_without_ids(&[("potatis", "potato"), ("kyckling", "chicken")]) {
+            let recipe = soup(&offers);
+
+            // Potatis is no sötpotatis, kyckling no kycklingbuljong.
+            assert!(recipe.ingredients[1].on_sale.is_empty());
+            assert!(recipe.ingredients[2].on_sale.is_empty());
+            assert_eq!(
+                recipe.matched_ingredients,
+                ["potatis", "kyckling", "garlic clove"]
+            );
+            assert_eq!(
+                recipe.missing_ingredients,
+                ["purjolök", "sötpotatis", "kycklingbuljong"]
+            );
+        }
+    }
+
+    #[test]
+    fn a_cut_still_covers_its_animal_and_a_clove_its_garlic() {
+        for offers in
+            with_and_without_ids(&[("kycklingbröst", "chicken-breast"), ("vitlök", "garlic")])
+        {
+            let recipe = soup(&offers);
+
+            assert_eq!(recipe.ingredients[3].on_sale, ["kycklingbröst"]);
+            assert_eq!(recipe.ingredients[4].on_sale, ["vitlök"]);
+        }
     }
 
     #[test]

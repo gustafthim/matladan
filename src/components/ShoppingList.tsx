@@ -21,11 +21,13 @@ import {
   type Side,
 } from "@/lib/plan/shopping";
 import { useStorePlan } from "@/lib/plan/usePlan";
+import { tick } from "@/lib/motion/feedback";
 import { tourEvent, useTour } from "@/lib/tour/useTour";
 import { wholeKronor } from "@/lib/recipes/price";
 import type { SelectedStore } from "@/lib/stores/selection";
 import type { Side as Way } from "@/lib/swipe";
 import { useWeek } from "@/lib/useWeek";
+import { Bumped } from "./Bumped";
 import styles from "./ShoppingList.module.css";
 import { StoreRequired } from "./StoreRequired";
 import { UndoSnackbar, type Notice } from "./UndoSnackbar";
@@ -202,7 +204,10 @@ function List({
   /** Saved at once, then the row slides away from where it was. */
   const move = (row: ShoppingRow, from: Side, to: Side) => {
     update((next) => placeRows(next, [row.key], to));
-    if (to !== "list") tourEvent(to === "home" ? "home" : "cart");
+    if (to !== "list") {
+      tick();
+      tourEvent(to === "home" ? "home" : "cart");
+    }
     setMoving((current) =>
       new Map(current).set(row.key, { from, to, way: wayOf(from, to) }),
     );
@@ -341,7 +346,7 @@ function List({
   return (
     <div className={styles.list} ref={listRef}>
       <p className={styles.progress} role="status" data-tour="progress">
-        {done} av {total} klara
+        <Bumped value={done}>{done}</Bumped> av {total} klara
       </p>
       {open.length === 0 && <AllDone />}
       {open.map((group) => (
@@ -368,7 +373,7 @@ function List({
         <div className={styles.totals} data-tour="prices">
           <p className={styles.total}>
             {totals.exact ? "Totalt" : "Reavarorna"} {totals.exact ? "" : "≈ "}
-            {wholeKronor(totals.cost)}
+            <Bumped value={totals.cost}>{wholeKronor(totals.cost)}</Bumped>
             {totals.saved >= 1 && (
               <span className={styles.muted}>
                 {" "}

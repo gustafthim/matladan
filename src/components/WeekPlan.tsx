@@ -26,6 +26,7 @@ import {
   type ShoppingGroup,
   type WeekTotals,
 } from "@/lib/plan/shopping";
+import { useBumpOnChange } from "@/lib/motion/feedback";
 import { useStorePlan } from "@/lib/plan/usePlan";
 import type { Pantry } from "@/lib/offers/ingredients";
 import type { Recipe } from "@/lib/recipes/client";
@@ -292,9 +293,11 @@ interface SlotProps {
 function Slot({ slot, label, meal, plan, update, find }: SlotProps) {
   const current = plan.slots[slot] ?? "";
   const recipe = current ? find(current) : undefined;
+  // A meal set in the cell, or taken out, settles in with a small lift.
+  const face = useBumpOnChange<HTMLSpanElement>(current, 1.06);
   return (
     <span className={styles.slot} data-filled={current ? "" : undefined}>
-      <span className={styles.face} aria-hidden="true">
+      <span ref={face} className={styles.face} aria-hidden="true">
         <span className={styles.meal}>{meal}</span>
         {current ? (
           <>

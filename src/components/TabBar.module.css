@@ -62,7 +62,7 @@
   place-items: center;
   border-radius: 999px;
   transition:
-    scale 120ms ease-out,
+    scale var(--press-time) var(--ease-calm),
     background-color 200ms ease-out;
 }
 
@@ -70,8 +70,13 @@
   background: var(--tomato);
 }
 
+/* The capsule round the icon sinks, not the whole tab. */
+.tab {
+  --press-to: 1;
+}
+
 .tab:active .iconWrap {
-  scale: 0.92;
+  scale: var(--press-small);
 }
 
 @media (hover: hover) {
@@ -201,5 +206,9 @@
 @media (prefers-reduced-motion: reduce) {
   .iconWrap {
     transition: none;
+  }
+
+  .tab:active .iconWrap {
+    scale: none;
   }
 }

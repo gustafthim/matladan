@@ -132,7 +132,6 @@
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: scale 120ms ease-out;
 }
 
 /* Quiet: the way out is always there, but the step is what to look at. */
@@ -152,11 +151,6 @@
   background: var(--tomato);
   border: 1px solid transparent;
   box-shadow: var(--shadow-row);
-}
-
-.skip:active,
-.next:active {
-  scale: 0.96;
 }
 
 .skip:focus-visible,

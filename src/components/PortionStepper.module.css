@@ -22,11 +22,10 @@
   border-radius: var(--radius);
   cursor: pointer;
   touch-action: manipulation;
-  transition: scale 120ms ease-out;
 }
 
-.step:active:not(:disabled) {
-  scale: 0.9;
+.step {
+  --press-to: var(--press-small);
 }
 
 .step:disabled {

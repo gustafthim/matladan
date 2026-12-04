@@ -294,11 +294,6 @@
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: scale 120ms ease-out;
-}
-
-.pause:active {
-  scale: 0.96;
 }
 
 .pause:focus-visible {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import { pop, tick } from "@/lib/motion/feedback";
 import { formatPrice, offerFacts, offerUntil } from "@/lib/offers/format";
 import type { Pantry } from "@/lib/offers/ingredients";
 import { offerLink } from "@/lib/offers/link";
@@ -73,6 +74,7 @@ export function RecipeDetails({ store, recipe, recipes, pantry, titleId, onAdded
           portions={portions}
           onAdd={() => {
             update((current) => setPortions(current, recipe.id, portions, recipe));
+            tick();
             tourEvent("added");
             onAdded?.(portions);
           }}
@@ -255,7 +257,14 @@ function CookingSteps({ recipe, titleId }: { recipe: Recipe; titleId: string }) 
                     type="checkbox"
                     className={styles.cookCheck}
                     checked={done.has(step.index)}
-                    onChange={() => toggle(step.index)}
+                    onChange={(event) => {
+                      toggle(step.index);
+                      // A step just done: its ✓ grows in where the number was.
+                      if (event.currentTarget.checked) {
+                        pop(event.currentTarget.nextElementSibling);
+                        tick();
+                      }
+                    }}
                   />
                   <span className={styles.cookNumber} aria-hidden="true">
                     {done.has(step.index) ? "✓" : step.index + 1}

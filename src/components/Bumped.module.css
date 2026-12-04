@@ -1,0 +1,4 @@
+/* A box of its own, so it can scale: an inline span can't. */
+.bumped {
+  display: inline-block;
+}

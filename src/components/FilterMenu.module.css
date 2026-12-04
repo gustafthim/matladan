@@ -80,6 +80,18 @@
   border: 1px solid var(--glass-border);
   border-radius: var(--radius);
   box-shadow: var(--glass-shadow);
+  /* It opens like a select's list (Picker.module.css): it fades in and grows from under the button. */
+  transform-origin: top center;
+  transition:
+    opacity 160ms ease-out,
+    scale 220ms var(--ease-calm);
+}
+
+@starting-style {
+  .panel {
+    opacity: 0;
+    scale: 0.97;
+  }
 }
 
 .panel[hidden] {
@@ -137,6 +149,12 @@
   border-radius: var(--radius);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  /* A chip that is chosen fills in, rather than switching at once. */
+  transition:
+    scale var(--press-time) var(--ease-calm),
+    background-color 160ms ease-out,
+    border-color 160ms ease-out,
+    color 160ms ease-out;
 }
 
 .chip[aria-pressed="true"] {
@@ -195,4 +213,11 @@
 .done {
   font-weight: 600;
   background: var(--tomato);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .chip {
+    transition: none;
+  }
 }

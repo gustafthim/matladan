@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useReducer, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { reducedMotion } from "@/lib/motion/feedback";
 import styles from "./Drawer.module.css";
 
 /** Where content that closes the drawer sends it: shrunk into `into`, such as the basket's tab, then `landed`. */
@@ -135,7 +136,7 @@ const GROW_MS = 460;
 
 /** Where an element is on screen, such as the card an id was opened from; null without one, out of sight, or under reduced motion. */
 function onScreen(element: HTMLElement | null | undefined): DOMRect | null {
-  if (!element || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+  if (!element || reducedMotion()) return null;
   const box = element.getBoundingClientRect();
   if (!box || box.width === 0 || box.bottom <= 0 || box.top >= window.innerHeight) return null;
   return box;

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { API_URL } from "@/lib/api";
 import { useDemoMode } from "@/lib/demo/mode";
+import { pop } from "@/lib/motion/feedback";
 import { counterText, FeedbackError, MAX_COMMENT, RATINGS, sendFeedback } from "@/lib/feedback/feedback";
 import { useFeedbackSent } from "@/lib/feedback/useFeedbackSent";
 import done from "./Done.module.css";
@@ -121,7 +122,10 @@ function Rating({
             name={name}
             value={rating}
             checked={value === rating}
-            onChange={() => onChange(rating)}
+            onChange={(event) => {
+              onChange(rating);
+              pop(event.currentTarget.nextElementSibling);
+            }}
             aria-label={`${rating} av ${RATINGS.length}`}
             className={styles.radio}
           />

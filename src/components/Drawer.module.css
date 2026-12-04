@@ -102,11 +102,10 @@
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: scale 120ms ease-out;
 }
 
-.close:active {
-  scale: 0.92;
+.close {
+  --press-to: var(--press-small);
 }
 
 /* Inside the button: it sits at the drawer's edge, where a ring outside it is cut off. */

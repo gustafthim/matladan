@@ -10,7 +10,10 @@ import {
   type RefObject,
 } from "react";
 import { formatPrice, offerUntil } from "@/lib/offers/format";
-import { placeRows, type Plan } from "@/lib/plan/plan";
+import type { Pantry } from "@/lib/offers/ingredients";
+import { boxesText } from "@/lib/plan/leftovers";
+import { placeRows, totalPortions, type Plan } from "@/lib/plan/plan";
+import { removeRecipe, restoreRecipe } from "@/lib/plan/removal";
 import {
   arrangeList,
   shoppingList,
@@ -24,6 +27,8 @@ import { useDetours } from "@/lib/plan/useDetours";
 import { useStorePlan } from "@/lib/plan/usePlan";
 import { bump, tick } from "@/lib/motion/feedback";
 import { tourEvent, useTour } from "@/lib/tour/useTour";
+import type { Recipe } from "@/lib/recipes/client";
+import { recipeEmoji } from "@/lib/recipes/emoji";
 import { wholeKronor } from "@/lib/recipes/price";
 import type { SelectedStore } from "@/lib/stores/selection";
 import type { Side as Way } from "@/lib/swipe";
@@ -45,10 +50,20 @@ interface Move {
 
 /** What the undo bar takes back: one row, or a whole section, moved from one side to another. */
 interface Moved extends Notice {
+  kind: "rows";
   keys: string[];
   from: Side;
   to: Side;
 }
+
+/** Or a recipe taken out of the basket, with the plan as it was before, to put it back as it was. */
+interface Removed extends Notice {
+  kind: "recipe";
+  recipeId: string;
+  before: Plan;
+}
+
+type Undoable = Moved | Removed;
 
 /** What a row's buttons do: "Hemma" and "I korgen" on the list, "Tillbaka till listan" in the sections. */
 type Choice = "home" | "cart" | "back";
@@ -100,6 +115,8 @@ function ShoppingList({ store }: { store: SelectedStore }) {
           plan={plan}
           update={update}
           groups={shoppingList(plan, state.week.recipes, state.week.pantry, extra)}
+          recipes={state.week.recipes}
+          pantry={state.week.pantry}
           fallbackFocus={titleRef}
         />
       )}
@@ -137,21 +154,27 @@ function List({
   plan,
   update,
   groups,
+  recipes,
+  pantry,
   fallbackFocus,
 }: {
   plan: Plan;
   update: Update;
   groups: ShoppingGroup[];
+  /** The week's recipes and offers: a recipe taken out of the basket takes its rows along. */
+  recipes: readonly Recipe[];
+  pantry: Pantry;
   fallbackFocus: RefObject<HTMLElement | null>;
 }) {
   const [moving, setMoving] = useState<ReadonlyMap<string, Move>>(new Map());
   const [entering, setEntering] = useState<ReadonlyMap<string, Way>>(
     new Map(),
   );
-  const [notice, setNotice] = useState<Moved | null>(null);
+  const [notice, setNotice] = useState<Undoable | null>(null);
   const [openSections, setOpenSections] = useState<ReadonlySet<Side>>(
     new Set(),
   );
+  const [basketOpen, setBasketOpen] = useState(false);
   // A control to focus as soon as it is on the page: one an undo brings back, which may still be on its way.
   const focusNext = useRef<string | null>(null);
   const snackbarRef = useRef<HTMLDivElement>(null);
@@ -169,8 +192,11 @@ function List({
 
   useEffect(() => {
     const selector = focusNext.current;
+    if (!selector) return;
     const target =
-      selector && listRef.current?.querySelector<HTMLElement>(selector);
+      selector === TITLE
+        ? fallbackFocus.current
+        : listRef.current?.querySelector<HTMLElement>(selector);
     if (!target) return;
     focusNext.current = null;
     target.focus();
@@ -182,9 +208,6 @@ function List({
     if (complete) tourEvent("all-done");
   }, [complete, tourProgress]);
 
-  if (groups.length === 0)
-    return <p className={styles.status}>Varukorgen är tom.</p>;
-
   const totals = weekTotals(groups, plan.home);
   const tour = tourTargets(open, leaving);
   const rowsOn = (side: Side) => (side === "bought" ? bought : home);
@@ -192,8 +215,9 @@ function List({
   const closeNotice = () =>
     setNotice((current) => current && { ...current, open: false });
 
-  const showNotice = (moved: Omit<Moved, "id" | "open">) =>
-    setNotice({ ...moved, id: (notice?.id ?? 0) + 1, open: true });
+  const showNotice = (
+    undoable: Omit<Moved, "id" | "open"> | Omit<Removed, "id" | "open">,
+  ) => setNotice({ ...undoable, id: (notice?.id ?? 0) + 1, open: true });
 
   const setSectionOpen = (side: Side, isOpen: boolean) =>
     setOpenSections((current) => {
@@ -220,12 +244,14 @@ function List({
       setSectionOpen(from, false);
     if (to !== "list")
       showNotice({
+        kind: "rows",
         keys: [row.key],
         from,
         to,
         text: `${row.label} ${to === "home" ? "hemma" : "i korgen"}`,
       });
-    else if (notice?.keys.includes(row.key)) closeNotice();
+    else if (notice?.kind === "rows" && notice.keys.includes(row.key))
+      closeNotice();
   };
 
   /** "Alla tillbaka till listan": the whole section back on the list at once, each row sliding in. */
@@ -238,6 +264,7 @@ function List({
     setEntering((current) => withAll(current, keys, entryOf(from)));
     setSectionOpen(from, false);
     showNotice({
+      kind: "rows",
       keys,
       from,
       to: "list",
@@ -254,11 +281,43 @@ function List({
       setEntering((current) => withAll(current, [key], entryOf(from)));
   };
 
+  /**
+   * A recipe out of the basket: the rows only it needed leave the list, those it shared shrink. The focus goes
+   * on to the next recipe's "Ta bort", or the one before; with none left, to the view's title.
+   */
+  const removeFromBasket = (
+    recipeId: string,
+    title: string,
+    button: HTMLElement,
+  ) => {
+    const ids = plan.items.map((item) => item.recipeId);
+    const at = ids.indexOf(recipeId);
+    const neighbour = ids[at + 1] ?? ids[at - 1];
+    update((next) => removeRecipe(next, recipeId, recipes, pantry));
+    showNotice({
+      kind: "recipe",
+      recipeId,
+      before: plan,
+      text: `Tog bort ${title}`,
+    });
+    if (!button.contains(document.activeElement)) return;
+    focusNext.current = neighbour ? removeSelector(neighbour) : TITLE;
+  };
+
   const undo = () => {
     if (!notice?.open) return;
-    const { keys, from, to } = notice;
     const hadFocus =
       snackbarRef.current?.contains(document.activeElement) ?? false;
+    if (notice.kind === "recipe") {
+      const { recipeId, before } = notice;
+      update((next) => restoreRecipe(next, before, recipeId, recipes, pantry));
+      closeNotice();
+      // It comes back where it was, in the open summary, and from Ångra the focus goes to it.
+      setBasketOpen(true);
+      if (hadFocus) focusNext.current = removeSelector(recipeId);
+      return;
+    }
+    const { keys, from, to } = notice;
     update((next) => placeRows(next, keys, from));
     closeNotice();
     if (to === "list") {
@@ -346,8 +405,34 @@ function List({
     );
   };
 
+  const basket = (
+    <BasketRecipes
+      plan={plan}
+      recipes={recipes}
+      open={basketOpen}
+      onToggle={setBasketOpen}
+      onRemove={removeFromBasket}
+    />
+  );
+  const snackbar = (
+    <div className={styles.snackbar} ref={snackbarRef}>
+      <UndoSnackbar notice={notice} onUndo={undo} onClose={closeNotice} />
+    </div>
+  );
+
+  // Also once the last recipe has left the basket: its Ångra is still there.
+  if (groups.length === 0)
+    return (
+      <div className={styles.list} ref={listRef}>
+        {basket}
+        <p className={styles.status}>Varukorgen är tom.</p>
+        {snackbar}
+      </div>
+    );
+
   return (
     <div className={styles.list} ref={listRef}>
+      {basket}
       <p className={styles.progress} role="status" data-tour="progress">
         <Bumped value={done}>{done}</Bumped> av {total} klara
       </p>
@@ -395,9 +480,7 @@ function List({
       )}
       {section("bought", "I korgen")}
       {section("home", "Hemma")}
-      <div className={styles.snackbar} ref={snackbarRef}>
-        <UndoSnackbar notice={notice} onUndo={undo} onClose={closeNotice} />
-      </div>
+      {snackbar}
     </div>
   );
 }
@@ -451,6 +534,75 @@ function Section({
           Alla tillbaka till listan
         </button>
       )}
+    </details>
+  );
+}
+
+/**
+ * The recipes the list is for, folded away at the top: "3 recept · 12 matlådor". Open, each recipe with its
+ * lunchboxes and a "Ta bort" that takes it out of the basket, and its rows off the list, for a visitor who
+ * changes their mind in the store.
+ */
+function BasketRecipes({
+  plan,
+  recipes,
+  open,
+  onToggle,
+  onRemove,
+}: {
+  plan: Plan;
+  recipes: readonly Recipe[];
+  open: boolean;
+  onToggle: (open: boolean) => void;
+  onRemove: (recipeId: string, title: string, button: HTMLElement) => void;
+}) {
+  if (plan.items.length === 0) return null;
+  const portions = totalPortions(plan);
+  // A recipe that fell out of the week is still the one the basket saved.
+  const find = (id: string) =>
+    recipes.find((recipe) => recipe.id === id) ?? plan.recipes[id];
+  return (
+    <details
+      className={`${styles.group} ${styles.section}`}
+      open={open}
+      onToggle={(event) => onToggle(event.currentTarget.open)}
+    >
+      <summary className={styles.summary} data-basket="">
+        <span className={styles.heading}>
+          <Bumped value={plan.items.length}>{plan.items.length} recept</Bumped>
+          {" · "}
+          <Bumped value={portions}>{boxesText(portions)}</Bumped>
+        </span>
+        <span className={styles.chevron} aria-hidden="true" />
+      </summary>
+      <ul className={styles.recipes}>
+        {plan.items.map(({ recipeId, portions: count }) => {
+          const recipe = find(recipeId);
+          const title = recipe?.title ?? "Borttaget recept";
+          return (
+            <li key={recipeId} className={styles.recipe}>
+              <span className={styles.thumb} aria-hidden="true">
+                {recipe ? recipeEmoji(recipe) : "🍱"}
+              </span>
+              <span className={styles.recipeText}>
+                <span className={styles.recipeTitle}>{title}</span>
+                <span className={styles.muted}>{boxesText(count)}</span>
+              </span>
+              <button
+                type="button"
+                className={styles.remove}
+                data-remove={recipeId}
+                aria-label={`Ta bort ${title}`}
+                onClick={(event) =>
+                  onRemove(recipeId, title, event.currentTarget)
+                }
+              >
+                Ta bort
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </details>
   );
 }
@@ -737,6 +889,14 @@ function withAll<K, V>(
   const next = new Map(map);
   keys.forEach((key) => next.set(key, value));
   return next;
+}
+
+/** Where the focus goes when nothing in the list is left to take it: the view's title. */
+const TITLE = "title";
+
+/** A basket recipe's "Ta bort" in the summary at the top. */
+function removeSelector(recipeId: string): string {
+  return `button[data-remove="${CSS.escape(recipeId)}"]`;
 }
 
 /** A row's button by its choice, or its first button when it has none such (a row in a section). */

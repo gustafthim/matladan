@@ -11,7 +11,6 @@ import {
   placed,
   portionsOf,
   remaining,
-  removeItem,
   setPortions,
   SLOTS,
   totalPortions,
@@ -20,6 +19,7 @@ import {
   weekDates,
 } from "@/lib/plan/plan";
 import { boxesText, leftoverUses, type LeftoverUse } from "@/lib/plan/leftovers";
+import { removeRecipe } from "@/lib/plan/removal";
 import {
   shoppingList,
   weekTotals,
@@ -121,7 +121,13 @@ function PlannedWeek({ plan, update, recipes, pantry, groups }: PlannedWeekProps
         portions={totalPortions(plan)}
       />
       <Calendar plan={plan} update={update} find={find} />
-      <Basket plan={plan} update={update} find={find} inWeek={inWeek} />
+      <Basket
+        plan={plan}
+        update={update}
+        find={find}
+        inWeek={inWeek}
+        onRemove={(id) => update((next) => removeRecipe(next, id, recipes, pantry))}
+      />
       <Shared
         groups={groups}
         home={plan.home}
@@ -369,12 +375,15 @@ function Basket({
   update,
   find,
   inWeek,
+  onRemove,
 }: {
   plan: Plan;
   update: Update;
   find: Find;
   /** The recipe in this week's list, where it opens to shop for; one that fell out opens to cook from. */
   inWeek: Find;
+  /** Out of the basket, with the ticks of the rows only it needed (`removeRecipe`). */
+  onRemove: (recipeId: string) => void;
 }) {
   return (
     <section className={styles.card} aria-labelledby="basket-title">
@@ -418,7 +427,7 @@ function Basket({
                   type="button"
                   className={styles.remove}
                   aria-label={`Ta bort ${title}`}
-                  onClick={() => update((next) => removeItem(next, recipeId))}
+                  onClick={() => onRemove(recipeId)}
                 >
                   Ta bort
                 </button>

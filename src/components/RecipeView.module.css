@@ -167,6 +167,46 @@
   outline-offset: 2px;
 }
 
+/* "Ta bort ur varukorgen": a quiet text button beside the basket's, as Veckan's "Ta bort", so it never
+   competes with the primary button. */
+.remove {
+  min-height: 48px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 1.05rem;
+  letter-spacing: inherit;
+  color: var(--ink-muted);
+  background: none;
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .remove:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+}
+
+.remove:focus-visible {
+  color: var(--ink);
+  text-decoration: underline;
+  outline: 3px solid var(--tomato);
+  outline-offset: 2px;
+}
+
+/* The removal's undo bar (UndoSnackbar, contained) hangs from this box: kept at the bottom of the drawer while
+   the recipe scrolls, it takes no room. */
+.undoBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  height: 0;
+  /* Takes back the recipe's gap before it, so the drawer's end stays where it was. */
+  margin-top: -14px;
+}
+
 /* What the chosen count leaves over: quiet text under the stepper, and a plain white tap to use it up. */
 .hint {
   display: flex;

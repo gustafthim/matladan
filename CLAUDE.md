@@ -403,7 +403,7 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   - Both slots share slot a's KV namespaces: the deploy reads their ids from slot a's bindings and fills them into
     `api/wrangler.toml` for that deploy only, so nobody copies them by hand. The recipes' cache key carries
     the fingerprint of the response's fields (`recipes::response_shape`), so a new shape never meets an old
-    app. Bump `pantry:v5` only for a change in meaning that keeps the fields. Primat's bodies are cached as
+    app. Bump `pantry:v6` only for a change in meaning that keeps the fields. Primat's bodies are cached as
     Primat sent them.
   - Keep `[vars]` and `[env.b.vars]` in step: an environment inherits neither vars nor KV bindings.
 - UI text is Swedish; code, comments and commit messages are English.

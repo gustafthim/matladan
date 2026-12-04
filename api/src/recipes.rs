@@ -275,13 +275,21 @@ fn says_mince(text: &str) -> bool {
         .any(|word| word.ends_with("färs"))
 }
 
-/// Tiny Plates' ids for mince: "ground-beef", "mixed-ground-meat", "minced-pork".
+/// Tiny Plates' ids for mince: "ground-beef", "mixed-ground-meat", "minced-pork". "ground" alone is not
+/// enough: "ground-black-pepper" and "ground-cinnamon" are spices, so it counts only beside a meat.
 fn id_is_mince(id: Option<&str>) -> bool {
     id.is_some_and(|id| {
-        id.split('-')
-            .any(|part| matches!(part, "ground" | "mince" | "minced"))
+        let parts: Vec<&str> = id.split('-').collect();
+        let minced = parts.iter().any(|part| matches!(*part, "mince" | "minced"));
+        let ground_meat =
+            parts.contains(&"ground") && parts.iter().any(|part| MEATS.contains(part));
+        minced || ground_meat
     })
 }
+
+const MEATS: &[&str] = &[
+    "beef", "pork", "meat", "chicken", "turkey", "lamb", "veal", "elk", "moose", "venison",
+];
 
 /// One id is the other or a run of its parts: "chicken" and "chicken-breast", "ground-meat" and
 /// "mixed-ground-meat".
@@ -587,6 +595,8 @@ mod tests {
         assert!(!says_mince("färska örter"));
         assert!(id_is_mince(Some("mixed-ground-meat")));
         assert!(!id_is_mince(Some("beef")));
+        assert!(!id_is_mince(Some("ground-black-pepper")));
+        assert!(!id_is_mince(Some("ground-cinnamon")));
         assert!(!id_is_mince(None));
     }
 

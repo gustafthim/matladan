@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useRef, useState, type Ref } from "react";
 import type { Recipe } from "@/lib/recipes/client";
-import { recipeEmoji } from "@/lib/recipes/emoji";
+import { recipeKind, type RecipeKind } from "@/lib/recipes/emoji";
 import { availableFilters, filterRecipes, type Filter } from "@/lib/recipes/filter";
 import { kronor } from "@/lib/recipes/price";
 import { leftoverMatches, type LeftoverMatch } from "@/lib/plan/leftovers";
@@ -23,6 +23,7 @@ import { recipeHref } from "@/lib/recipes/href";
 import { useStuck } from "@/lib/useStuck";
 import { useWeek, type WeekState } from "@/lib/useWeek";
 import type { Week } from "@/lib/week";
+import { DishDrawing } from "./DishDrawing";
 import { FilterMenu } from "./FilterMenu";
 import { PickerChoice, pickerClass } from "./Picker";
 import { RecipeDrawer } from "./RecipeDrawer";
@@ -109,7 +110,7 @@ function WeekSkeleton() {
       <ol className={styles.list} aria-label="Matlådeidéer" aria-busy="true">
         {SKELETON_TITLES.map((width) => (
           <li key={width} className={styles.card} aria-hidden="true" data-skeleton="">
-            <span className={`${styles.thumb} ${styles.bone}`} />
+            <span className={`${styles.drawing} ${styles.bone}`} />
             <span className={styles.cardBody}>
               <span className={`${styles.bone} ${styles.boneTitle}`} style={{ width }} />
               <span className={`${styles.bone} ${styles.boneFacts}`} />
@@ -293,9 +294,30 @@ function ActiveFilters({ filters, onRemove }: { filters: Filter[]; onRemove: (id
 }
 
 /**
- * One recipe: an emoji, the title and one line of facts, with a mark when it would use the basket's leftovers.
- * The rest is one tap away, in the drawer, which opens over the list where it stands: no slide, no scroll to
- * the top.
+ * The card's colours, one tone per family of dishes (WeeklyLunchboxes.module.css, `[data-tone]`): the field at
+ * the top fades into a light tone the title sits on.
+ */
+const TONE_BY_KIND: Record<RecipeKind, "oat" | "peach" | "tomato" | "wood" | "shade"> = {
+  fisk: "oat",
+  pasta: "oat",
+  ris: "oat",
+  skaldjur: "peach",
+  gryta: "peach",
+  streetfood: "peach",
+  kyckling: "tomato",
+  kott: "wood",
+  agg: "shade",
+  baljvaxter: "shade",
+  sallad: "shade",
+  gront: "shade",
+  ovrigt: "shade",
+};
+
+/**
+ * One recipe as a tall card: a drawing of its kind, the title, the time and, where there is one, the price per
+ * lunchbox, with "N på rea" on top and a mark when it would use the basket's leftovers. The whole card is the
+ * link. The rest is one tap away, in the drawer, which opens over the list where it stands: no slide, no
+ * scroll to the top.
  */
 function RecipeCard({
   recipe,
@@ -309,19 +331,18 @@ function RecipeCard({
   /** The card the tour points at: the first. */
   tour: boolean;
 }) {
-  const facts = [
-    recipe.cost && `${kronor(recipe.cost.perServing)}/matlåda`,
-    recipe.minutes.total && `${recipe.minutes.total} min`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const kind = recipeKind(recipe);
   const onSale = recipe.matchedIngredients.length;
+  const minutes = recipe.minutes.total;
 
   return (
-    <li className={styles.card} data-tour={tour ? "recipe" : undefined} data-recipe-card={recipe.id}>
-      <span className={styles.thumb} aria-hidden="true">
-        {recipeEmoji(recipe)}
-      </span>
+    <li
+      className={styles.card}
+      data-tone={TONE_BY_KIND[kind]}
+      data-tour={tour ? "recipe" : undefined}
+      data-recipe-card={recipe.id}
+    >
+      <DishDrawing kind={kind} className={styles.drawing} />
       <div className={styles.cardBody}>
         <Link
           className={styles.cardTitle}
@@ -332,14 +353,15 @@ function RecipeCard({
         >
           {recipe.title}
         </Link>
-        {(facts || onSale > 0 || match) && (
+        {(Boolean(minutes) || match) && (
           <p className={styles.facts}>
-            {facts && <span>{facts}</span>}
-            {onSale > 0 && <span className={styles.tag}>{onSale} på rea</span>}
+            {Boolean(minutes) && <span>{minutes} min</span>}
             {match && <span className={styles.rest}>{restText(match)}</span>}
           </p>
         )}
       </div>
+      {recipe.cost && <span className={styles.price}>{kronor(recipe.cost.perServing)}/matlåda</span>}
+      {onSale > 0 && <span className={styles.tag}>{onSale} på rea</span>}
     </li>
   );
 }

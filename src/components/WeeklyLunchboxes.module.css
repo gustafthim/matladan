@@ -78,11 +78,21 @@
   font-size: 1.1rem;
 }
 
+/* Two tall cards side by side on a phone; on wider screens as many as fit, none narrower than 240px. */
 .list {
   list-style: none;
   margin-top: 16px;
   display: grid;
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (min-width: 601px) {
+  .list {
+    margin-top: 24px;
+    grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+    gap: 20px;
+  }
 }
 
 /* The skeleton (WeekSkeleton) takes the toolbar's and the cards' places, so nothing jumps when they come. */
@@ -133,8 +143,19 @@
   height: 12px;
 }
 
+.card[data-skeleton] {
+  --field: var(--cream);
+  --solid: var(--cream);
+}
+
+.card[data-skeleton] .drawing {
+  border-radius: 50%;
+}
+
 .card[data-skeleton] .cardBody {
+  justify-items: center;
   gap: 10px;
+  padding-bottom: 12px;
 }
 
 @keyframes shimmer {
@@ -150,57 +171,139 @@
   }
 }
 
-/* A row you tap anywhere on: the title's link covers the card, and the card gives under the finger at once. */
+/*
+ * K1, a tall card you tap anywhere on: the title's link covers it. A field in the dish's tone at the top fades
+ * into a light tone the title sits on, in oklab and along an eased curve, so no edge shows anywhere. The tone
+ * comes from `data-tone` (TONE_BY_KIND in WeeklyLunchboxes.tsx).
+ */
 .card {
+  --field: var(--cream-shade);
+  --solid: color-mix(in srgb, var(--cream) 72%, var(--field));
+  --fg: var(--ink);
+  --fg-soft: var(--ink);
+  --pill-bg: var(--ink);
+  --pill-fg: var(--cream);
+  --tag-bg: var(--tomato);
+  --tag-fg: var(--ink);
   position: relative;
-  padding: 12px 16px 12px 12px;
-  display: grid;
-  grid-template-columns: 56px 1fr;
-  align-items: center;
-  gap: 14px;
-  color: var(--ink);
-  background: var(--cream);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-row);
-  transition: transform 120ms ease-out;
+  isolation: isolate;
+  min-height: 288px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 10px;
+  overflow: hidden;
+  color: var(--fg);
+  text-align: center;
+  background: linear-gradient(
+    in oklab to bottom,
+    var(--field) 0%,
+    var(--field) 30%,
+    color-mix(in oklab, var(--solid) 4%, var(--field)) 40%,
+    color-mix(in oklab, var(--solid) 13%, var(--field)) 50%,
+    color-mix(in oklab, var(--solid) 30%, var(--field)) 60%,
+    color-mix(in oklab, var(--solid) 52%, var(--field)) 70%,
+    color-mix(in oklab, var(--solid) 74%, var(--field)) 80%,
+    color-mix(in oklab, var(--solid) 91%, var(--field)) 90%,
+    var(--solid) 100%
+  );
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  transition:
+    translate 320ms var(--ease-calm),
+    scale 320ms var(--ease-calm),
+    box-shadow 320ms var(--ease-calm);
   -webkit-tap-highlight-color: transparent;
 }
 
+@supports (corner-shape: squircle) {
+  .card {
+    corner-shape: squircle;
+    border-radius: var(--radius-card-squircle);
+  }
+}
+
+.card[data-tone="oat"] {
+  --field: var(--oat);
+}
+
+.card[data-tone="peach"] {
+  --field: color-mix(in srgb, var(--tomato) 45%, var(--cream));
+}
+
+/* The sale tag turns to ink, or it would vanish into the tomato field. */
+.card[data-tone="tomato"] {
+  --field: var(--tomato);
+  --tag-bg: var(--ink);
+  --tag-fg: var(--tomato);
+}
+
+.card[data-tone="wood"] {
+  --field: var(--wood);
+  --solid: color-mix(in srgb, var(--ink) 45%, var(--wood));
+  --fg: var(--cream);
+  --fg-soft: var(--oat);
+  --pill-bg: var(--cream);
+  --pill-fg: var(--ink);
+}
+
+/* Off the table under the pointer, and back down under the finger at once. */
+@media (hover: hover) {
+  .card:has(.cardTitle:hover) {
+    z-index: 1;
+    translate: 0 -6px;
+    scale: 1.03;
+    box-shadow: var(--shadow-card-lifted);
+  }
+
+  .card:has(.cardTitle:hover) .drawing {
+    translate: 0 -4px;
+    scale: 1.08;
+  }
+}
+
 .card:has(.cardTitle:active) {
-  transform: scale(0.98);
+  translate: none;
+  scale: 0.98;
+  transition-duration: 120ms;
 }
 
 .card:has(.cardTitle:focus-visible) {
   outline: 3px solid var(--tomato);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
-.thumb {
-  width: 56px;
-  height: 56px;
-  display: grid;
-  place-items: center;
-  font-size: 1.9rem;
-  line-height: 1;
-  background: var(--cream-shade);
-  border-radius: var(--radius);
+/* In the flow above the title, so a long title makes the card taller instead of running into it. */
+.drawing {
+  flex: none;
+  align-self: center;
+  width: 100px;
+  height: 100px;
+  margin: 36px 0 auto;
+  transition:
+    translate 420ms var(--ease-calm),
+    scale 420ms var(--ease-calm);
 }
 
 .cardBody {
   min-width: 0;
   display: grid;
-  gap: 4px;
+  gap: 2px;
+  padding: 0 4px;
 }
 
 .cardTitle {
-  font-size: 1.15rem;
+  font-size: 1rem;
   line-height: 1.25;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: var(--tracking-title);
+  text-wrap: balance;
   text-decoration: none;
+  color: inherit;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 4;
   overflow: hidden;
   outline: none;
 }
@@ -209,36 +312,66 @@
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-}
-
-@media (hover: hover) {
-  .card:has(.cardTitle:hover) .cardTitle {
-    text-decoration: underline;
-  }
+  z-index: 1;
 }
 
 .facts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
+  display: grid;
+  gap: 2px;
   font-size: 1rem;
-  color: var(--ink-muted);
+  font-weight: 500;
+  color: var(--fg-soft);
 }
 
-/* "använder din rest av nötfärs": in ink, so it reads apart from the muted price and time. */
+/* "använder din rest av nötfärs": in the title's colour and weight, so it reads apart from the time. */
 .rest {
-  color: var(--ink);
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.price {
+  min-height: 44px;
+  padding: 0 12px;
+  display: grid;
+  place-items: center;
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--pill-fg);
+  background: var(--pill-bg);
+  border-radius: 22px;
 }
 
 .tag {
-  padding: 1px 8px;
-  font-size: 0.875rem;
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 2px 12px;
+  font-size: 1rem;
   font-weight: 600;
-  color: var(--ink);
-  background: var(--tomato);
-  border-radius: var(--radius);
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--tag-fg);
+  background: var(--tag-bg);
+  border-radius: 999px;
+}
+
+@media (min-width: 601px) {
+  .card {
+    min-height: 340px;
+  }
+
+  .drawing {
+    width: 136px;
+    height: 136px;
+    margin-top: 42px;
+  }
+
+  .cardTitle {
+    font-size: 1.15rem;
+  }
 }
 
 .button {
@@ -322,10 +455,25 @@
   pointer-events: none;
 }
 
+/* Under reduced motion only the shadow answers the pointer, and a press darkens the card instead of shrinking it. */
 @media (prefers-reduced-motion: reduce) {
-  .tools,
-  .card {
+  .tools {
     transition: none;
+  }
+
+  .card {
+    transition: box-shadow 200ms ease-out;
+  }
+
+  .card:has(.cardTitle:hover),
+  .card:has(.cardTitle:hover) .drawing,
+  .card:has(.cardTitle:active) {
+    translate: none;
+    scale: none;
+  }
+
+  .card:has(.cardTitle:active) {
+    filter: brightness(0.94);
   }
 }
 

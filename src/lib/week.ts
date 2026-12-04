@@ -1,10 +1,12 @@
-import { loadDemoData } from "@/lib/demo/data";
-import { demoWeek } from "@/lib/demo/week";
+import { loadDemoData, type DemoData } from "@/lib/demo/data";
+import { demoRecipes, demoWeek } from "@/lib/demo/week";
 import { offersToPantry, type Pantry } from "@/lib/offers/ingredients";
+import type { Neighbour } from "@/lib/offers/nearby";
 import { getOfferLoader } from "@/lib/offers/source";
 import type { Recipe } from "@/lib/recipes/client";
 import { searchRecipes } from "@/lib/recipes/search";
 import type { SelectedStore } from "@/lib/stores/selection";
+import { nearbyStores } from "@/lib/stores/nearby";
 import { storeKey } from "@/lib/stores/types";
 
 /** A store's week: its offers as a pantry, and the lunchbox recipes they make. */
@@ -16,8 +18,8 @@ export interface Week {
 type StoreRef = Pick<SelectedStore, "chain" | "store_id">;
 
 const loadOffers = getOfferLoader();
-const weeks = new Map<string, Promise<Week>>();
-const loaded = new Map<string, Week>();
+const weeks = pageCache<Week>();
+const neighbours = pageCache<Neighbour[]>();
 
 /**
  * The store's week, loaded once per page load and shared by the list and the recipe drawer, so opening a
@@ -25,22 +27,56 @@ const loaded = new Map<string, Week>();
  * A failed load is forgotten, so trying again asks again.
  */
 export function loadWeek(store: StoreRef, demo = false): Promise<Week> {
-  const key = weekKey(store, demo);
-  const cached = weeks.get(key);
-  if (cached) return cached;
-
-  const week = demo ? loadDemoData().then((data) => demoWeek(data, store)) : fetchWeek(store);
-  weeks.set(key, week);
-  week.then(
-    (value) => loaded.set(key, value),
-    () => weeks.delete(key),
+  return weeks.load(weekKey(store, demo), () =>
+    demo ? loadDemoData().then((data) => demoWeek(data, store)) : fetchWeek(store),
   );
-  return week;
 }
 
 /** The store's week if this page load already has it, so a view can show it in its first render. */
 export function loadedWeek(store: StoreRef, demo = false): Week | undefined {
-  return loaded.get(weekKey(store, demo));
+  return weeks.loaded(weekKey(store, demo));
+}
+
+/**
+ * The stores near the chosen one with their recipes priced there, for the recipe's "billigare hos …". Only
+ * in demo mode, from the demo data the week already loaded. Outside it there is none and no request: real
+ * data costs a Primat call per store, and the key's quota can't take two more stores a visit (README.md).
+ */
+export function loadNearby(store: StoreRef, demo = false): Promise<Neighbour[]> {
+  if (!demo) return Promise.resolve([]);
+  return neighbours.load(storeKey(store), () => loadDemoData().then((data) => demoNeighbours(data, store)));
+}
+
+/** The stores near the chosen one if this page load already has them; none outside demo mode. */
+export function loadedNearby(store: StoreRef, demo = false): Neighbour[] | undefined {
+  return demo ? neighbours.loaded(storeKey(store)) : [];
+}
+
+function demoNeighbours(data: DemoData, store: StoreRef): Neighbour[] {
+  return nearbyStores(data.stores, store).map((near) => ({
+    ...near,
+    recipes: new Map(demoRecipes(data, near.store).map((recipe) => [recipe.id, recipe])),
+  }));
+}
+
+/** Loads by key once per page load, keeps what loaded for a first render, and forgets a failure. */
+function pageCache<T>() {
+  const pending = new Map<string, Promise<T>>();
+  const done = new Map<string, T>();
+  return {
+    load(key: string, start: () => Promise<T>): Promise<T> {
+      const cached = pending.get(key);
+      if (cached) return cached;
+      const value = start();
+      pending.set(key, value);
+      value.then(
+        (result) => done.set(key, result),
+        () => pending.delete(key),
+      );
+      return value;
+    },
+    loaded: (key: string): T | undefined => done.get(key),
+  };
 }
 
 function weekKey(store: StoreRef, demo: boolean): string {

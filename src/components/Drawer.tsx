@@ -173,14 +173,14 @@ function leave(dialog: HTMLDialogElement, exit: Exit, landed?: () => void) {
   dialog.toggleAttribute("data-grow", Boolean(exit));
   dialog.setAttribute("data-leaving", "");
   const out = exit ? [(exit.land ? land : shrink)(dialog, exit.to)] : slideOut(dialog);
-  // An animation stopped because the drawer stays (`stay`) rejects, and then it doesn't close.
-  Promise.all(out.map((animation) => animation.finished)).then(
-    () => {
-      landed?.();
-      dialog.close();
-    },
-    () => {},
-  );
+  // However the exit ends, it closes, unless the drawer stays (`stay` takes `data-leaving` off first): an exit
+  // cancelled by something else, such as a view transition, must not leave an open dialog that can't close.
+  const done = () => {
+    if (!leaving(dialog)) return;
+    landed?.();
+    dialog.close();
+  };
+  Promise.all(out.map((animation) => animation.finished)).then(done, done);
 }
 
 /** The CSS transitions `data-leaving` starts: the slide, or the fade under reduced motion. */

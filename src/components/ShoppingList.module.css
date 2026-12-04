@@ -634,3 +634,71 @@
     opacity: 0;
   }
 }
+
+/* The basket's recipes at the top, folded into its summary: one line per recipe, its emoji, its title with
+   its lunchboxes under it, and a quiet "Ta bort" (Veckan's) at the end. */
+.recipes {
+  list-style: none;
+  display: grid;
+  margin-bottom: 4px;
+}
+
+.recipe {
+  padding: 8px 0;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.recipe + .recipe {
+  border-top: 1px solid var(--line);
+}
+
+.thumb {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  font-size: 1.5rem;
+  background: var(--cream-shade);
+  border-radius: var(--radius);
+}
+
+.recipeText {
+  display: grid;
+  min-width: 0;
+}
+
+.recipeTitle {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-title);
+  overflow-wrap: anywhere;
+}
+
+.remove {
+  min-height: 48px;
+  padding: 0 12px;
+  font: inherit;
+  letter-spacing: inherit;
+  color: var(--ink-muted);
+  background: none;
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .remove:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+}
+
+.remove:focus-visible {
+  color: var(--ink);
+  text-decoration: underline;
+  outline: 3px solid var(--tomato);
+  outline-offset: -3px;
+}

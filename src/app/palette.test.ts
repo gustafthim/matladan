@@ -66,6 +66,8 @@ describe("the palette's pairs pass WCAG AA", () => {
     ["oat on the wood (muted text on the table)", oat, wood, TEXT],
     ["a tomato focus ring on cream", tomato, cream, LARGE],
     ["a tomato focus ring on the wood", tomato, wood, LARGE],
+    ["a tomato check on thick glass without blur (a select's chosen row)", tomato, thickGlass, LARGE],
+    ["a tomato check on the tinted cream (the chosen row under the pointer)", tomato, creamShade, LARGE],
     ["muted ink lines (button rims) on cream", inkMuted, cream, LARGE],
     ["muted ink lines (button rims) on the tinted cream", inkMuted, creamShade, LARGE],
   ])("%s", (_name, text, background, minimum) => {

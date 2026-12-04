@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { formatPrice, offerFacts, offerUntil } from "@/lib/offers/format";
 import type { Pantry } from "@/lib/offers/ingredients";
@@ -26,15 +25,17 @@ interface RecipeDetailsProps {
   pantry: Pantry;
   /** The title's id, for the dialog or region the recipe is shown in to be named by it. */
   titleId: string;
+  /** After the lunchboxes went into the basket, with their count: the drawer closes then. */
+  onAdded?: (portions: number) => void;
 }
 
 /**
- * One recipe of the store's week, to shop for: facts, the portion stepper and "Lägg i varukorgen" (and
- * "Visa veckan" once it is in the basket), the ingredients with the offer behind each discounted one, the
+ * One recipe of the store's week, to shop for: facts, the portion stepper and "Lägg i varukorgen", the
+ * ingredients with the offer behind each discounted one, the
  * steps and a link to the original. The recipe drawer shows it (RecipeDrawer); give it a `key` per recipe,
  * so the chosen count starts over. CookingRecipe is the same recipe made to cook from.
  */
-export function RecipeDetails({ store, recipe, recipes, pantry, titleId }: RecipeDetailsProps) {
+export function RecipeDetails({ store, recipe, recipes, pantry, titleId, onAdded }: RecipeDetailsProps) {
   const { plan, update } = useStorePlan(store);
   const servings = servingsCount(recipe.servings) ?? 1;
   const inBasket = portionsOf(plan, recipe.id);
@@ -73,21 +74,9 @@ export function RecipeDetails({ store, recipe, recipes, pantry, titleId }: Recip
           onAdd={() => {
             update((current) => setPortions(current, recipe.id, portions, recipe));
             tourEvent("added");
+            onAdded?.(portions);
           }}
         />
-        {inBasket > 0 && (
-          <Link
-            className={styles.week}
-            href="/matlador/vecka/"
-            // In place of the drawer's step: Back from the week goes to the list, not into the drawer again.
-            replace
-            transitionTypes={["nav-forward"]}
-            data-primary={inBasket === portions || undefined}
-            data-tour="week-link"
-          >
-            Visa veckan
-          </Link>
-        )}
       </div>
       {hint && <LeftoverHint hint={hint} onChoose={setChosen} />}
 

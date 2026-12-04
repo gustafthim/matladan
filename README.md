@@ -11,7 +11,7 @@ turen hoppades över.
 2. Butikens erbjudanden blir en "pantry" som skickas till receptbackenden.
 3. Du får en lista med idéer (lunch eller huvudrätt) med länk till receptets källa, och kan visa fler.
 4. I receptet väljer du hur många matlådor du vill laga, och mängderna räknas om. Lägg receptet i
-   varukorgen, och gå vidare med "Visa veckan".
+   varukorgen, så landar receptet i korgen på Handla-fliken, som räknar matlådorna.
 5. Flikarna längst ner leder till Matlådor, Veckan, Handla och Laga. I Veckan lägger du ut matlådorna på
    veckans luncher och middagar, och ser veckans kostnad och besparing och vilka varor flera recept delar.
    Planen sparas i webbläsaren per butik.

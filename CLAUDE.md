@@ -60,9 +60,16 @@ the table).
 
 - Thin glass (`--glass`, 80% cream) only for big controls over the photo: the landing search.
 - Thick glass (`--glass-thick`, 94% cream) for everything that holds lists or small text: the search
-  results, the filter menu, the stuck search bar, the tab bar, the undo bar, the Demo switch. Muted text
+  results, the filter menu, every select's list, the stuck search bar, the tab bar, the undo bar, the Demo
+  switch. Muted text
   on glass is `--ink-soft` or `--ink-muted` on thick glass only, since thin glass without blur fails AA.
 - The drawer is `--cream-shade` glass over an espresso backdrop; on a phone it is solid.
+- Every select's list is styled in one place, `Picker.module.css`, with customizable select
+  (`appearance: base-select`, Chromium 135 and Safari 27): thick glass, rows of at least 48px with an emoji
+  tile, the title and a muted note ("3 kvar", "Slut"), hover in `--cream-shade` and a tomato check at the end
+  of the chosen row. Give a select `pickerClass` and its options `PickerChoice` (`Picker.tsx`). A browser
+  without it shows its own list with each option's plain text ("🥩 Fläskfiléwok · 3 kvar"), so an option must
+  read as text too.
 - Under `prefers-reduced-transparency: reduce` or `prefers-contrast: more` the glass tokens turn solid cream
   in one place (`globals.css`), and more contrast also gives glass an ink edge. Windows WebKit draws no
   blur: judge glass in Chromium or on a real iPhone.
@@ -96,8 +103,8 @@ the table).
     counts, and the products several recipes share with what is left of the packs (a leftover that makes a
     few more lunchboxes of a basket recipe says how many, and adds the whole ones with a tap). The calendar
     is a week view: Monday to Sunday side by side with this week's dates, today marked, and lunch above
-    dinner. Each cell shows the lunchbox's emoji and name under an invisible native select, so a phone opens
-    its own picker. On a phone the week scrolls sideways and opens on today.
+    dinner. Each cell shows the lunchbox's emoji and name under an invisible select: a screen reader hears a
+    plain select, and a tap opens its list (Glass, above). On a phone the week scrolls sideways and opens on today.
   - `/matlador/handla/`: the shopping list, a row per pack count and product, grouped by store category.
     Under each row's text, on a line of its own so a long name never crowds them, are two big labelled
     buttons with icons: "Hemma" (a house) and "I korgen" (a basket), quiet cream-shade with an ink-muted rim,
@@ -139,11 +146,12 @@ the table).
   the right on a wide screen, with the list moving left beside it, and a full-height sheet from the bottom on
   a phone. It shows `RecipeDetails` (`RecipeView.tsx`): the facts, a portion stepper ("− 14 matlådor +") that
   scales every amount (`src/lib/recipes/quantity.ts`), "Lägg i varukorgen" with a quiet line under it on what
-  the count leaves over of a pack (and a tap to the count that uses it up, when one is near), "Visa veckan"
-  beside it once the recipe is in the basket (it takes the drawer's place in the history, so Back from the
-  week goes to the list), the
+  the count leaves over of a pack (and a tap to the count that uses it up, when one is near), the
   ingredients, the steps and a link to the original. The address is `/matlador/?recept=…` (`recipeHref`), so reload, shared links and
-  Back/Forward work; Escape, ✕ or a tap outside close it, and focus goes back to the recipe's row. The old
+  Back/Forward work; Escape, ✕ or a tap outside close it, and focus goes back to the recipe's row. "Lägg i varukorgen" closes
+  it too: the job is done, so the drawer shrinks down into the basket on the Handla tab (`basketIcon`), which
+  lifts a little as it takes it in (`receiveInBasket`) and counts the lunchboxes, and a status
+  outside the dialog says "4 matlådor i varukorgen" (the drawer has no "Visa veckan"; the tab is the way on). The old
   address `/matlador/recept/?id=…` replaces itself with the new one.
 - Links that open a new tab use `ExternalLink.tsx`: `target="_blank" rel="noopener noreferrer"`, a new-tab
   icon and "(öppnas i ny flik)" in the name. An offer links to the product search of its chain's own site
@@ -152,13 +160,18 @@ the table).
   or a product behind it is a `<details>`. Opening it shows the pack to look for (name, brand), its price,
   the offer's last day and what the line costs (progressive disclosure). Keep the closed list that plain.
 - The tab bar (`TabBar.tsx`) is Apple's tab bar, fixed at the bottom of every `/matlador/` view while a store
-  is chosen (not on `/`): Matlådor, Veckan (with a badge of how many lunchboxes the basket holds), Handla and
+  is chosen (not on `/`): Matlådor, Veckan, Handla (with a badge of how many lunchboxes the basket holds) and
   Laga, each an icon over an always visible label, the current one `aria-current="page"` on a tomato capsule
   (`/matlador/klart/` has no tab of its own, so none is current there).
-  It is thick cream glass (solid cream under `prefers-reduced-transparency`) over the home indicator's room.
+  On a phone it is a strip of thick cream glass (solid cream under `prefers-reduced-transparency`) over the
+  home indicator's room. From 601px wide it is a floating dock, the width of its tabs and `--dock-gap` above
+  the bottom edge (the design lab's M3): blurred thick glass with a dark ring and a deep shadow, over a strip
+  that darkens the view towards the edge, so the dock never melts into the cream rows passing under it. The
+  strip takes no taps (`pointer-events: none`); the dock does.
 - No back links ("← Veckan"): the tab bar is the way between views, and the browser's Back works as ever.
   The klart view ends with "Laga mat" (primary) and "Till veckan".
-  The tabs are a list in `TabBar.tsx`: a new view is one more entry, and a tab navigates with `nav-tab`. The
+  The tabs are a list in `TabBar.tsx`: a new view is one more entry, and a tab navigates towards its side of the bar
+  (`tabMove` in `src/lib/viewMoves.ts`). The
   views leave room for it at the bottom
   (`shell.module.css`, `--tab-bar-height`), and the recipe drawer is in the top layer above it
   (`tabs.spec.ts` checks that it never covers content).
@@ -172,13 +185,23 @@ the table).
 - Next 16.5's export writes a nested page's prefetch segment under folders, while the router asks for a dotted
   name. `scripts/flatten-segments.mjs` (part of `npm run build`) writes the dotted copies. Without them, a
   navigation in WebKit can stall on an empty page.
-- Every navigation between views animates: wrap each page's content in `ViewSlide` and navigate with
-  `transitionTypes: ["nav-tab"]` (a tab), `["nav-forward"]` (deeper) or `["nav-back"]` (back out). The header,
-  footer and table live in the layout and stay put. The CSS is in `globals.css`: calm, not bouncy, and two
-  views never show at once. The old view fades out in 140ms (drifting 24px to the side on `nav-forward` and
-  `nav-back`); after 120ms the new one fades in over 300ms while it settles over 500ms on `--ease-calm`, rising
-  12px on a tab switch and sliding 40px in from the side on a step deeper or back. It turns off under reduced
-  motion, as does the table's fade between sharp and blurred.
+- Every navigation between views animates: wrap each page's content in `ViewSlide` and navigate with one of
+  `VIEW_TYPES` (`src/lib/viewMoves.ts`): `["nav-forward"]` (deeper), `["nav-back"]` (back out), or a tab's
+  `nav-tab-next` and `nav-tab-prev`, which only `TabBar` sends. The header, footer and table live in the
+  layout and stay put. The CSS is in `globals.css`, after the owner's reference video: the camera moves, and
+  what moves fast is soft, never bouncy.
+  - The old view fades out of focus in 180ms (blur 6px).
+  - On a step deeper the new view comes up from 0.96 and out of a blur over 520ms on `--ease-camera` (a slow
+    start, a quick middle, a soft landing); back out it comes in from 1.04. Only the new view scales, from about
+    the middle of the screen: the old one may be scrolled far down, where a scale shifts what shows.
+  - A tab switch slides the views side by side, towards the tab's side of the bar, with a 4px blur.
+  - Two views meet only while both are blurred, never sharp over each other.
+  - The table moves with them: the landing's sharp photo grows a little (1.06) as it gives way to the blurred
+    one, over 700ms on `--ease-camera`.
+  - Opened from its card while the card is on screen, the recipe drawer grows out of the card and shrinks back
+    into it (`origin` on `Drawer`, `data-recipe-card` on the card), on the drawer's own curve so it answers the
+    tap at once; otherwise it slides in from the side.
+  - All of it turns off under reduced motion: views swap, the drawer fades where it stands, the table cuts.
 - The tab bar is its own layer in a transition (`view-transition-name: tab-bar`), above the views, still, and
   without a cross-fade. Name layers in `globals.css`, never in a CSS module: CSS Modules hash the name, and the
   rules for it stop matching (`src/app/transitions.test.ts`; `tabs.spec.ts` checks that a view comes in under
@@ -220,7 +243,9 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   across views and visits. Handla's four steps (ending when the list is done) and Laga's one also show the
   first time those views open, even when the tour was skipped; the main tour leaves out an intro's steps the
   visitor has seen.
-- `Tour.tsx` draws it: a tomato ring around the real element, a light `--tint` over the rest (never black),
+- `Tour.tsx` draws it: a tomato ring around the real element, a light `--tint` over the rest (never black)
+  that leaves clear what the element has opened (its drawn `data-tour-part`s, such as the store search's
+  results, so the list the visitor picks from never looks disabled),
   and a bubble of thick cream glass beside it with the sentence, "Nästa" where the step needs it ("Klar" on
   the last) and "Hoppa över guiden". Ring and bubble are manual popovers in the top layer; while the drawer
   is open they go inside it, opened after it, so they are above it and not inert. The bubble is placed by
@@ -244,7 +269,7 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   (`max-height` + `overflow-y: auto`). They must never push the page down or shift the layout.
   `tests/e2e/store-picker.spec.ts` guards this for the store search, `lunchboxes.spec.ts` for the filter menu.
 - Phones first: inputs and selects at least 16px (iOS zooms in on smaller ones),
-  `appearance: none` on search fields and selects. The `iphone` Playwright project runs every test in WebKit.
+  `appearance: none` on search fields, and `Picker` owns every select's `appearance`. The `iphone` Playwright project runs every test in WebKit.
 - Search, filter and sort sit in a sticky bar above the results (Apple's floating chrome): once stuck it
   turns into thick cream glass that the cards scroll under, with a soft shadow instead of a line at its
   edge, and solid cream under `prefers-reduced-transparency`.

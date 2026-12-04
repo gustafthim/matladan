@@ -24,6 +24,7 @@ import { useStuck } from "@/lib/useStuck";
 import { useWeek, type WeekState } from "@/lib/useWeek";
 import type { Week } from "@/lib/week";
 import { FilterMenu } from "./FilterMenu";
+import { PickerChoice, pickerClass } from "./Picker";
 import { RecipeDrawer } from "./RecipeDrawer";
 import { useDrawerAddress } from "./useDrawerAddress";
 import styles from "./WeeklyLunchboxes.module.css";
@@ -250,19 +251,19 @@ function RecipeList({ recipes, matches, listRef, onOpen }: RecipeListProps) {
   );
 }
 
-/** A native select, so a phone shows its own picker. */
+/** A real select: its list is cream glass where the browser lets us style it (Picker), the phone's own elsewhere. */
 function SortSelect({ sorts, value, onChange }: { sorts: Sort[]; value: SortId; onChange: (id: SortId) => void }) {
   return (
     <span className={styles.sort}>
       <select
-        className={styles.select}
+        className={`${styles.select} ${pickerClass}`}
         aria-label="Sortera"
         value={value}
         onChange={(event) => onChange(event.target.value as SortId)}
       >
         {sorts.map((option) => (
           <option key={option.id} value={option.id}>
-            {option.label}
+            <PickerChoice title={option.label} />
           </option>
         ))}
       </select>
@@ -317,7 +318,7 @@ function RecipeCard({
   const onSale = recipe.matchedIngredients.length;
 
   return (
-    <li className={styles.card} data-tour={tour ? "recipe" : undefined}>
+    <li className={styles.card} data-tour={tour ? "recipe" : undefined} data-recipe-card={recipe.id}>
       <span className={styles.thumb} aria-hidden="true">
         {recipeEmoji(recipe)}
       </span>

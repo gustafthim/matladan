@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { tab, transitionsDone } from "./helpers";
+import { pickStore, tab, transitionsDone } from "./helpers";
 
 // scripts/e2e.mjs builds the app with this as NEXT_PUBLIC_API_URL; no request ever leaves the test.
 // The e2e build has no Primat key, so every store gets the mock offers (src/lib/offers/mock.ts).
@@ -71,8 +71,7 @@ async function serve(page: Page, body: unknown) {
 
 async function chooseStore(page: Page) {
   await page.goto("./");
-  await page.getByLabel("Sök på butik, ort eller postnummer").fill("willys");
-  await page.getByRole("button", { name: /Willys Exempelcentrum/ }).click();
+  await pickStore(page, "willys", /Willys Exempelcentrum/);
 }
 
 const ideas = (page: Page) => page.getByRole("list", { name: "Matlådeidéer" }).getByRole("listitem");
@@ -194,7 +193,7 @@ test("söker och filtrerar bland veckans matlådor", async ({ page }) => {
 
   await search.fill("lax");
   await expect(page.getByText("Inga matlådor matchar.")).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText("0 matlådor");
+  await expect(page.getByRole("status").filter({ hasText: "matlåd" })).toHaveText("0 matlådor");
 });
 
 test("filtermenyn flyter över listan och stängs med Escape, utanför eller Rensa", async ({ page }) => {
@@ -354,6 +353,36 @@ test("lådan öppnas där man är i listan, stängs med Stäng och lämnar fokus
   await expect(page).toHaveURL(/\/matlador\/$/);
   await expect(row).toBeFocused();
   expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+});
+
+test("lådan växer ur kortet man trycker på och krymper tillbaka in i det", async ({ page }) => {
+  await serve(page, { recipes: [wok, soup] });
+  await chooseStore(page);
+  await transitionsDone(page);
+  await wokLink(page).click();
+  await expect(drawer(page)).toBeVisible();
+  // It grows out of the card, then stands where a drawer stands.
+  await expect(drawer(page)).toHaveAttribute("data-grow", "");
+  await transitionsDone(page);
+  const card = (await ideas(page).first().boundingBox())!;
+  const open = (await drawer(page).boundingBox())!;
+  expect(open.height).toBeGreaterThan(card.height);
+
+  await page.keyboard.press("Escape");
+  await expect(drawer(page)).toBeHidden();
+  await expect(wokLink(page)).toBeFocused();
+});
+
+test.describe("med minskad rörelse", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  test("tonar lådan in där den står, utan att växa ur kortet", async ({ page }) => {
+    await serve(page, { recipes: [wok, soup] });
+    await chooseStore(page);
+    await wokLink(page).click();
+    await expect(drawer(page)).toBeVisible();
+    await expect(drawer(page)).not.toHaveAttribute("data-grow", "");
+  });
 });
 
 test("ett recept har en egen adress som tål omladdning, Bakåt och Framåt", async ({ page }) => {

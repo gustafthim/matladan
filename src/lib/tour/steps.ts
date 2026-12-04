@@ -96,8 +96,8 @@ export const STEPS: readonly Step[] = [
   {
     id: "week",
     view: "matlador",
-    // "Visa veckan" in the drawer, or the tab once the drawer is closed.
-    targets: ["week-link", "tab-veckan"],
+    // The drawer closes once the lunchboxes are in the basket, so the tab is the way on.
+    targets: ["tab-veckan"],
     text: "Tryck här och se veckan.",
     until: "vecka",
   },

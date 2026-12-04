@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
-import { tab, transitionsDone } from "./helpers";
+import { pickStore, tab, transitionsDone } from "./helpers";
 
 // The live flow runs against the mocked API (scripts/e2e.mjs builds with https://api.e2e.test) and the mock offers of
 // src/lib/offers/mock.ts; the demo flow reads public/demo-data.json. No request leaves the test.
@@ -36,16 +36,14 @@ const atHome = (page: Page) => page.getByText(/^Hemma \(\d+\)$/);
 async function chooseLiveStore(page: Page, recipes: unknown[]) {
   await page.route(RECIPES, (route: Route) => route.fulfill({ json: { recipes } }));
   await page.goto("./");
-  await page.getByLabel("Sök på butik, ort eller postnummer").fill("willys");
-  await page.getByRole("button", { name: /Willys Exempelcentrum/ }).click();
+  await pickStore(page, "willys", /Willys Exempelcentrum/);
   await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
 }
 
 async function chooseDemoStore(page: Page) {
   await page.goto("./");
   await page.getByRole("switch", { name: "Demo" }).click();
-  await page.getByLabel("Sök på butik, ort eller postnummer").fill("uppsala");
-  await page.getByRole("button", { name: /Uppsala Centrum/ }).click();
+  await pickStore(page, "uppsala", /Uppsala Centrum/);
   await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
 }
 
@@ -58,9 +56,9 @@ async function openFirstRecipe(page: Page) {
 }
 
 /** Closes the recipe drawer, which covers the tab bar while it is open. */
-async function closeRecipe(page: Page) {
-  await transitionsDone(page);
-  await page.keyboard.press("Escape");
+/** "Lägg i varukorgen", which closes the recipe drawer. */
+async function addToBasket(page: Page) {
+  await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
 }
 
@@ -92,10 +90,8 @@ test("räknar om mängderna för 14 matlådor och planerar veckan med veckans er
   await expect(ingredients).toContainText("3½ broccoli");
   await expect(ingredients).toContainText("7 msk soja");
 
-  await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
-  await expect(page.getByRole("button", { name: /I varukorgen/ })).toBeDisabled();
-  await closeRecipe(page);
-  await expect(tab(page, "Veckan")).toHaveAccessibleName("Veckan, 14 matlådor");
+  await addToBasket(page);
+  await expect(tab(page, "Handla")).toHaveAccessibleName("Handla, 14 matlådor");
 
   await openWeek(page);
   // Only the offers have a price with real data: the totals are theirs, and marked as an estimate.
@@ -135,9 +131,8 @@ test("demoläget räknar veckans kostnad, besparing och pris per matlåda exakt"
   await chooseDemoStore(page);
   await openFirstRecipe(page);
   await page.getByRole("group", { name: "Antal matlådor" }).getByRole("button", { name: "En matlåda till" }).click();
-  await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
-  await closeRecipe(page);
-  await expect(tab(page, "Veckan")).toHaveAccessibleName(/^Veckan, \d+ matlådor$/);
+  await addToBasket(page);
+  await expect(tab(page, "Handla")).toHaveAccessibleName(/^Handla, \d+ matlådor$/);
 
   await openWeek(page);
   const summary = page.getByLabel("Veckans kostnad");
@@ -166,8 +161,7 @@ test("varukorgen är tom tills man lägger något i den, och man kan tömma den 
   await transitionsDone(page);
   await page.getByRole("link", { name: "Välj matlådor" }).click();
   await openFirstRecipe(page);
-  await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
-  await closeRecipe(page);
+  await addToBasket(page);
   await openWeek(page);
   await page.getByRole("button", { name: "Ta bort Kycklingwok" }).click();
   await expect(page.getByText("Varukorgen är tom.")).toBeVisible();
@@ -178,8 +172,7 @@ test("kalendern har veckodagarna bredvid varandra, med veckans datum, och öppna
   await page.clock.setFixedTime(new Date(2026, 11, 3, 12));
   await chooseLiveStore(page, [wok]);
   await openFirstRecipe(page);
-  await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
-  await closeRecipe(page);
+  await addToBasket(page);
   await openWeek(page);
 
   const calendar = page.getByRole("region", { name: "Kalender" });
@@ -203,6 +196,41 @@ test("kalendern har veckodagarna bredvid varandra, med veckans datum, och öppna
   await expect(calendar.getByLabel("Torsdag lunch")).toBeInViewport();
 });
 
+test("kalenderns väljare visar matlådorna i appens lista, inom skärmen, och går att använda med tangentbordet", async ({
+  page,
+}) => {
+  await chooseLiveStore(page, [wok]);
+  await openFirstRecipe(page);
+  await addToBasket(page);
+  await openWeek(page);
+  const calendar = page.getByRole("region", { name: "Kalender" });
+
+  // A tap opens the list (Picker.module.css): each lunchbox with how many are left, inside the screen.
+  const monday = calendar.getByLabel("Måndag lunch");
+  await monday.click();
+  const wokChoice = monday.getByRole("option", { name: /Kycklingwok/ });
+  await expect(wokChoice).toBeVisible();
+  await expect(wokChoice).toContainText("4 kvar");
+  const box = (await wokChoice.boundingBox())!;
+  const screen = page.viewportSize()!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(screen.width);
+  expect(box.y + box.height).toBeLessThanOrEqual(screen.height);
+  await wokChoice.click();
+  await expect(monday).toHaveValue("r1");
+  await expect(calendar.getByRole("status")).toHaveText("1 av 4 utlagda");
+
+  // The keyboard alone: Space opens it, the arrows move, Enter picks.
+  const tuesday = calendar.getByLabel("Tisdag lunch");
+  await tuesday.focus();
+  await page.keyboard.press("Space");
+  await expect(tuesday.getByRole("option", { name: /Kycklingwok/ })).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(tuesday).toHaveValue("r1");
+  await expect(calendar.getByRole("status")).toHaveText("2 av 4 utlagda");
+});
+
 test.describe("inköpslistan", () => {
   // The chicken's row wherever it shows: on the list, or in an open section.
   const chicken = (page: Page) => page.getByRole("listitem").filter({ hasText: "Kycklingfilé" });
@@ -218,8 +246,7 @@ test.describe("inköpslistan", () => {
   test.beforeEach(async ({ page }) => {
     await chooseLiveStore(page, [wok]);
     await openFirstRecipe(page);
-    await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
-    await closeRecipe(page);
+    await addToBasket(page);
     await openWeek(page);
     await openShopping(page);
     await expect(progress(page)).toHaveText("0 av 3 klara");

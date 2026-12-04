@@ -354,20 +354,25 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   at 4.5:1, on desktop, iPhone and Pixel).
 - Corner radius `--radius` (3.6px), card shadow `--shadow-card`. The recipe cards alone are round, `--radius-card`
   (32px, or `--radius-card-squircle` where the browser draws `corner-shape: squircle`).
-- No recipe images: they belong to their publishers. Link to the recipe instead.
+- No recipe photos: they belong to their publishers. Link to the recipe instead.
 - The recipe cards in Matlådor are K1 from the design lab: tall cards, two side by side on a phone and as many
   as fit (none under 240px) on wider screens.
   - `recipeKind` (`src/lib/recipes/emoji.ts`) sorts a dish into one of 12 kinds, plus "ovrigt", by the same
     words that pick its emoji. The kind picks the card's tone (`TONE_BY_KIND` in `WeeklyLunchboxes.tsx`: oat,
-    peach, tomato, wood or shade) and its line drawing (`DishDrawing`). The other views keep the emoji, drawn
-    by the visitor's own system.
+    peach, tomato, wood or shade) and its clay icon (`DishIcon`). The other views keep the emoji, drawn by the
+    visitor's own system.
+  - The clay icons are ours, not a publisher's: three.js scenes in code (`scripts/icons/`), one studio, one
+    light and one material for the whole set, rendered to `public/images/dishes/<kind>-{160,320,480}.webp` by
+    `node scripts/icons/render.mjs [kind ...] [--preview <png>]`. Commit the webp files; the build doesn't
+    render. A new kind needs an icon in `icons.js`, a tone in `render.mjs` and a render (`DishIcon.test.ts`
+    checks). An icon may use the food's own colours beyond the palette; the card's tone carries the palette.
   - The tone's field at the top fades into a light tone the title sits on: one background gradient in oklab,
     eased in stops, so no edge shows. No glass layer: a backdrop blur ignores its fade mask in Chromium.
     `palette.test.ts` checks the text on every tone, from the field to the bottom.
-  - On a card: "N på rea" on top, the drawing, the title, the time, "använder din rest av …" when the basket
+  - On a card: "N på rea" on top, the icon, the title, the time, "använder din rest av …" when the basket
     leaves something it would use (`src/lib/plan/leftovers.ts`), and the price per lunchbox as a capsule
     where there is one (demo mode). The whole card is the link.
-  - Under the pointer the card lifts off the table (`--shadow-card-lifted`) and the drawing a little more;
+  - Under the pointer the card lifts off the table (`--shadow-card-lifted`) and the icon a little more;
     under the finger it gives at once. Under reduced motion only the shadow answers, and a press darkens it.
   - Everything else belongs in the recipe drawer.
 

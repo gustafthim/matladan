@@ -9,3 +9,8 @@ Photo by Matheus Frade on
 The files here are made from it by `scripts/images.mjs`: graded a little warmer, darkened towards the edges,
 turned a quarter for wide screens and resized. The source photo is not committed; download it from the link
 above and run `node scripts/images.mjs <photo>` to make them again.
+
+## The recipe cards' icons (`dishes/*.webp`)
+
+Ours: modelled in code with [three.js](https://threejs.org) (MIT) in `scripts/icons/` and rendered by
+`node scripts/icons/render.mjs`. No photo or third-party artwork goes into them.

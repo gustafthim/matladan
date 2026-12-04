@@ -23,7 +23,7 @@ import { recipeHref } from "@/lib/recipes/href";
 import { useStuck } from "@/lib/useStuck";
 import { useWeek, type WeekState } from "@/lib/useWeek";
 import type { Week } from "@/lib/week";
-import { DishDrawing } from "./DishDrawing";
+import { DishIcon } from "./DishIcon";
 import { FilterMenu } from "./FilterMenu";
 import { PickerChoice, pickerClass } from "./Picker";
 import { RecipeDrawer } from "./RecipeDrawer";
@@ -110,7 +110,7 @@ function WeekSkeleton() {
       <ol className={styles.list} aria-label="Matlådeidéer" aria-busy="true">
         {SKELETON_TITLES.map((width) => (
           <li key={width} className={styles.card} aria-hidden="true" data-skeleton="">
-            <span className={`${styles.drawing} ${styles.bone}`} />
+            <span className={`${styles.dish} ${styles.bone}`} />
             <span className={styles.cardBody}>
               <span className={`${styles.bone} ${styles.boneTitle}`} style={{ width }} />
               <span className={`${styles.bone} ${styles.boneFacts}`} />
@@ -314,7 +314,7 @@ const TONE_BY_KIND: Record<RecipeKind, "oat" | "peach" | "tomato" | "wood" | "sh
 };
 
 /**
- * One recipe as a tall card: a drawing of its kind, the title, the time and, where there is one, the price per
+ * One recipe as a tall card: a clay icon of its kind, the title, the time and, where there is one, the price per
  * lunchbox, with "N på rea" on top and a mark when it would use the basket's leftovers. The whole card is the
  * link. The rest is one tap away, in the drawer, which opens over the list where it stands: no slide, no
  * scroll to the top.
@@ -342,7 +342,7 @@ function RecipeCard({
       data-tour={tour ? "recipe" : undefined}
       data-recipe-card={recipe.id}
     >
-      <DishDrawing kind={kind} className={styles.drawing} />
+      <DishIcon kind={kind} className={styles.dish} />
       <div className={styles.cardBody}>
         <Link
           className={styles.cardTitle}

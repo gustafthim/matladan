@@ -24,6 +24,7 @@ so contrast comes before looks. Only these tokens, defined in `src/app/globals.c
 | `--tomato`     | `#D9531E` | The one accent: primary buttons, the current tab, tags, focus rings |
 | `--oat`        | `#B9A68C` | Small labels on the wood, chip borders, the "Hemma" swipe, scrollbars |
 | `--wood`       | `#2B1A10` | The table where the photo doesn't reach (and while it loads)        |
+| `--veil`       | `#2C2723` | The veil darkening the table photo: a lighter, warm black than ink  |
 | `--ink-muted`  | `#6B5743` | Secondary text on cream (oat darkened until it passes AA)           |
 
 Mixes of them, also tokens: `--ink-soft` (secondary text on thin glass), `--line` (separators),

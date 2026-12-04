@@ -409,7 +409,16 @@
   touch-action: manipulation;
   transition:
     scale var(--press-time) var(--ease-calm),
-    background-color 160ms ease-out;
+    background-color 160ms ease-out,
+    border-color 160ms ease-out,
+    color 160ms ease-out;
+}
+
+/* Tapped: the row is on its way to that section. */
+.choice[data-chosen] {
+  color: var(--ink);
+  background: var(--tomato);
+  border-color: var(--tomato);
 }
 
 .choice .icon {

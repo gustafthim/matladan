@@ -22,7 +22,7 @@ import {
 } from "@/lib/plan/shopping";
 import { useDetours } from "@/lib/plan/useDetours";
 import { useStorePlan } from "@/lib/plan/usePlan";
-import { tick } from "@/lib/motion/feedback";
+import { bump, tick } from "@/lib/motion/feedback";
 import { tourEvent, useTour } from "@/lib/tour/useTour";
 import { wholeKronor } from "@/lib/recipes/price";
 import type { SelectedStore } from "@/lib/stores/selection";
@@ -579,7 +579,13 @@ function Row({
               className={styles.choice}
               data-choice={choice}
               aria-label={`${row.label}: ${text.toLowerCase()}`}
-              onClick={() => phase !== "leaving" && run()}
+              onClick={(event) => {
+                if (phase === "leaving") return;
+                // The choice shows on the button as the row leaves: it fills, and its icon lifts.
+                event.currentTarget.dataset.chosen = "";
+                bump(event.currentTarget.querySelector("svg"), 1.3);
+                run();
+              }}
             >
               <ChoiceIcon choice={choice} />
               {text}

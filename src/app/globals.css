@@ -5,6 +5,9 @@
   --ink: #1a120b;
   --tomato: #d9531e;
   --oat: #b9a68c;
+  /* The veil that darkens the table photo behind the views (Table.module.css): a lighter, warm black than ink,
+     so the table stays a warm surface rather than going brown-black. Ink stays the colour of text. */
+  --veil: #2c2723;
   /* The table under the photo, while it loads or where it has none: the photo's dark wood. */
   --wood: #2b1a10;
   /* Muted text on cream: oat darkened until it reads at 4.5:1. Oat itself is for lines and text on the wood. */

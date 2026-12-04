@@ -174,9 +174,14 @@
   }
 }
 
+/* On the dock the whole tab lights up under the pointer, and only that: not its capsule as well. */
 @media (min-width: 601px) and (hover: hover) {
   .tab:not([aria-current="page"]):hover {
     background: color-mix(in srgb, var(--oat) 22%, transparent);
+  }
+
+  .tab:not([aria-current="page"]):hover .iconWrap {
+    background: transparent;
   }
 }
 

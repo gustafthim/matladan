@@ -231,6 +231,67 @@ test("filtermenyn flyter över listan och stängs med Escape, utanför eller Ren
   await expect(page.getByRole("list", { name: "Valda filter" })).toHaveCount(0);
 });
 
+test("ett reglage sätter hur många varor man högst vill köpa, och rensas som de andra filtren", async ({ page }) => {
+  const toBuy = (count: number) => Array.from({ length: count }, (_, i) => `vara ${i + 1}`);
+  await serve(page, {
+    recipes: [
+      recipe(1, { title: "En vara", missingIngredients: toBuy(1) }),
+      recipe(2, { title: "Tre varor", missingIngredients: toBuy(3) }),
+      recipe(3, { title: "Åtta varor", missingIngredients: toBuy(8) }),
+    ],
+  });
+  await chooseStore(page);
+  await expect(ideas(page)).toHaveCount(3);
+
+  await filterButton(page).click();
+  const slider = filterPanel(page).getByRole("slider", { name: "Varor att köpa" });
+  // No limit by default, at the top end: every recipe shows, and no filter counts as chosen.
+  await expect(slider).toHaveValue("50");
+  await expect(slider).toHaveAttribute("aria-valuetext", "Ingen gräns");
+  await expect(filterPanel(page).getByText("Ingen gräns")).toBeVisible();
+  await expect(filterButton(page)).toHaveAccessibleName("Filter");
+  // Drawn in the palette, not the browser's own, and tall enough for a finger.
+  expect(await slider.evaluate((input) => getComputedStyle(input).appearance)).toBe("none");
+  expect((await slider.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+  // The keyboard moves it: Home to one item, an arrow a step up.
+  await slider.focus();
+  await page.keyboard.press("Home");
+  await expect(slider).toHaveAttribute("aria-valuetext", "Högst 1 vara");
+  await expect(ideas(page)).toHaveText([/En vara/]);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(slider).toHaveValue("3");
+  await expect(filterPanel(page).getByText("Högst 3", { exact: true })).toBeVisible();
+  await expect(ideas(page)).toHaveCount(2);
+  await expect(filterButton(page)).toHaveAccessibleName("Filter, 1 valda");
+  await expect(filterPanel(page).getByRole("button", { name: "Visa 2 matlådor" })).toBeVisible();
+
+  // A press at the track's end moves it there: no limit again.
+  const track = (await slider.boundingBox())!;
+  await page.mouse.click(track.x + track.width - 2, track.y + track.height / 2);
+  await expect(slider).toHaveValue("50");
+  await expect(ideas(page)).toHaveCount(3);
+  await slider.fill("7");
+  await expect(ideas(page)).toHaveCount(2);
+
+  await filterPanel(page).getByRole("button", { name: "Visa 2 matlådor" }).click();
+  const chosen = page.getByRole("list", { name: "Valda filter" });
+  await expect(chosen.getByRole("listitem")).toHaveText(["Högst 7 varor att köpa✕"]);
+  await chosen.getByRole("button", { name: "Ta bort filter Högst 7 varor att köpa" }).click();
+  await expect(ideas(page)).toHaveCount(3);
+  await expect(chosen).toHaveCount(0);
+
+  await filterButton(page).click();
+  await expect(slider).toHaveValue("50");
+  await slider.fill("2");
+  await expect(ideas(page)).toHaveCount(1);
+  await filterPanel(page).getByRole("button", { name: "Rensa" }).click();
+  await expect(slider).toHaveValue("50");
+  await expect(ideas(page)).toHaveCount(3);
+  await expect(filterButton(page)).toHaveAccessibleName("Filter");
+});
+
 test("sorterar veckans matlådor efter det som skiljer dem åt", async ({ page }) => {
   await serve(page, { recipes: [wok, soup, salad] });
   await chooseStore(page);
@@ -403,6 +464,76 @@ test("lådan växer ur kortet man trycker på och krymper tillbaka in i det", as
   await expect(wokLink(page)).toBeFocused();
 });
 
+/**
+ * Closes the drawer with its ✕ and says how it looks in the same moment: Safari hides a dialog the moment it
+ * closes, so the drawer must still be open, drawn and moving while it leaves.
+ */
+async function closeAndLook(page: Page) {
+  return page.evaluate(() => {
+    const dialog = document.querySelector("dialog")!;
+    dialog.querySelector<HTMLButtonElement>('button[aria-label="Stäng"]')!.click();
+    return {
+      open: dialog.open,
+      drawn: getComputedStyle(dialog).display !== "none",
+      leaving: dialog.hasAttribute("data-leaving"),
+      intoCard: dialog.hasAttribute("data-grow"),
+      moving: dialog.getAnimations().length > 0,
+    };
+  });
+}
+
+test("lådan syns hela vägen in i kortet innan den stängs", async ({ page }) => {
+  await serve(page, { recipes: [wok, soup] });
+  await chooseStore(page);
+  await expect(ideas(page)).toHaveCount(2);
+  await transitionsDone(page);
+
+  await wokLink(page).click();
+  await expect(drawer(page)).toBeVisible();
+  await transitionsDone(page);
+  expect(await closeAndLook(page)).toEqual({ open: true, drawn: true, leaving: true, intoCard: true, moving: true });
+  await expect(drawer(page)).toBeHidden();
+  await expect(wokLink(page)).toBeFocused();
+});
+
+test("lådan syns hela vägen ut när den glider bort, innan den stängs", async ({ page }) => {
+  await serve(page, recipes(10));
+  await chooseStore(page);
+  await expect(ideas(page)).toHaveCount(10);
+  // Opened from its address, with its card out of sight below, it slides in and out instead.
+  await page.goto("./matlador/?recept=r10");
+  await expect(drawer(page)).toBeVisible();
+  await transitionsDone(page);
+  expect(await closeAndLook(page)).toEqual({ open: true, drawn: true, leaving: true, intoCard: false, moving: true });
+  await expect(drawer(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/matlador\/$/);
+});
+
+/**
+ * A tap on the card's drawing, away from its title: a finger on a phone, the mouse elsewhere. The press must not
+ * shrink the title link's overlay, which covers the card, to the title mid-tap, or the tap misses the link.
+ */
+async function pressCardDrawing(page: Page) {
+  const card = (await ideas(page).first().boundingBox())!;
+  const x = card.x + card.width / 2;
+  const y = card.y + card.height * 0.3;
+  if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+}
+
+test("ett tryck var som helst på kortet öppnar receptet, inte bara på titeln", async ({ page }) => {
+  await serve(page, { recipes: [wok, soup] });
+  await chooseStore(page);
+  // The view is in only once its cards are: until then the store's view transition may not have begun.
+  await expect(ideas(page)).toHaveCount(2);
+  await transitionsDone(page);
+
+  await pressCardDrawing(page);
+
+  await expect(drawer(page)).toBeVisible();
+  await expect(page).toHaveURL(/\?recept=r1$/);
+});
+
 test.describe("med minskad rörelse", () => {
   test.use({ reducedMotion: "reduce" });
 
@@ -412,6 +543,16 @@ test.describe("med minskad rörelse", () => {
     await wokLink(page).click();
     await expect(drawer(page)).toBeVisible();
     await expect(drawer(page)).not.toHaveAttribute("data-grow", "");
+  });
+
+  test("ett tryck på kortets teckning öppnar receptet också här", async ({ page }) => {
+    await serve(page, { recipes: [wok, soup] });
+    await chooseStore(page);
+    await expect(ideas(page)).toHaveCount(2);
+
+    await pressCardDrawing(page);
+
+    await expect(drawer(page)).toBeVisible();
   });
 });
 

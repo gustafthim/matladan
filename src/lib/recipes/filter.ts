@@ -41,8 +41,13 @@ const CATEGORY_LABELS: Readonly<Record<string, string>> = {
 
 export const QUICK_MINUTES = 30;
 
-/** Few enough items to buy at full price that the offers make the lunchbox cheap. */
-export const FEW_TO_BUY = 6;
+/**
+ * The top of the item limit's slider, where it means no limit: the limit is the most items to buy at full price
+ * (not on offer, staples aside), from 1 up to this.
+ */
+export const MAX_ITEMS = 50;
+
+export const ITEM_LIMIT_ID = "buy:max";
 
 /** Price limits per lunchbox, in kronor; shown only when the recipes have prices (demo mode). */
 export const PRICE_LIMITS = [30, 40];
@@ -52,7 +57,7 @@ export const MAX_CATEGORY_FILTERS = 8;
 
 /** The chips worth showing for these recipes: filters some recipe passes and some doesn't, so each narrows. */
 export function availableFilters(recipes: readonly Recipe[]): Filter[] {
-  const candidates = [...dietFilters(), ...priceFilters(), quickFilter(), fewToBuyFilter(), ...categoryFilters(recipes)];
+  const candidates = [...dietFilters(), ...priceFilters(), quickFilter(), ...categoryFilters(recipes)];
   const useful = candidates.filter((filter) => recipes.some(filter.matches) && !recipes.every(filter.matches));
   // A category named like a diet ("vegetariskt") would show the same chip twice; the diet, which is checked, wins.
   return useful.filter((filter, index) => useful.findIndex((other) => other.label === filter.label) === index);
@@ -76,12 +81,24 @@ function quickFilter(): Filter {
   };
 }
 
-function fewToBuyFilter(): Filter {
+/** How many items the recipe needs to buy at full price: those not on offer, staples aside. */
+export function itemsToBuy(recipe: Recipe): number {
+  return recipe.missingIngredients.length;
+}
+
+/** Whether a limit on the items to buy narrows these recipes: some need more than others. */
+export function offersItemLimit(recipes: readonly Recipe[]): boolean {
+  return new Set(recipes.map(itemsToBuy)).size > 1;
+}
+
+/** The filter for at most `max` items to buy, or none at the slider's top, `MAX_ITEMS`, which means no limit. */
+export function itemLimitFilter(max: number): Filter | null {
+  if (max >= MAX_ITEMS) return null;
   return {
-    id: "buy:few",
-    label: `Högst ${FEW_TO_BUY} varor att köpa`,
+    id: ITEM_LIMIT_ID,
+    label: `Högst ${max} ${max === 1 ? "vara" : "varor"} att köpa`,
     group: "effort",
-    matches: (recipe) => recipe.missingIngredients.length <= FEW_TO_BUY,
+    matches: (recipe) => itemsToBuy(recipe) <= max,
   };
 }
 
@@ -128,11 +145,14 @@ export function filterRecipes(recipes: readonly Recipe[], search: string, filter
   );
 }
 
-/** The filters by menu section, in the sections' order, leaving out empty sections. */
-export function groupFilters(filters: readonly Filter[]): Array<{ group: FilterGroup; filters: Filter[] }> {
+/** The filters by menu section, in the sections' order, leaving out empty sections but those in `keep`. */
+export function groupFilters(
+  filters: readonly Filter[],
+  keep: readonly FilterGroup[] = [],
+): Array<{ group: FilterGroup; filters: Filter[] }> {
   return (Object.keys(FILTER_GROUP_LABELS) as FilterGroup[])
     .map((group) => ({ group, filters: filters.filter((filter) => filter.group === group) }))
-    .filter(({ filters: inGroup }) => inGroup.length > 0);
+    .filter(({ group, filters: inGroup }) => inGroup.length > 0 || keep.includes(group));
 }
 
 function matchesWords(recipe: Recipe, words: readonly string[]): boolean {

@@ -232,7 +232,9 @@ the table).
     one, over 700ms on `--ease-camera`.
   - Opened from its card while the card is on screen, the recipe drawer grows out of the card and shrinks back
     into it (`origin` on `Drawer`, `data-recipe-card` on the card), on the drawer's own curve so it answers the
-    tap at once; otherwise it slides in from the side.
+    tap at once; otherwise it slides in from the side. It leaves while still open and closes once it is out
+    (`leave` in `Drawer.tsx`, `data-leaving`), Escape included: Safari has no `overlay` transition and hides a
+    dialog the moment it closes, so closing first left nothing to see leave.
   - All of it turns off under reduced motion: views swap, the drawer fades where it stands, the table cuts.
 - The tab bar is its own layer in a transition (`view-transition-name: tab-bar`), above the views, still, and
   without a cross-fade. Name layers in `globals.css`, never in a CSS module: CSS Modules hash the name, and the
@@ -245,7 +247,8 @@ Every tap answers at once, subtly, so the visitor sees it took and feels in cont
 - **The press is CSS, in one place** (`globals.css`, "A press answers at once"):
   - Every `button`, `summary`, classed link, `[role="button"]` and `select` sinks to `--press-to` while held.
     That is `--press` (0.96) by default; a module sets `--press-small` (0.92) for an icon button,
-    `--press-large` (0.98) for a card or a row, or 1 for none.
+    `--press-large` (0.98) for a card or a row, or `none` for none (not 1: `scale: 1` is a transform, and
+    a card link's overlay shrinks to the link mid-tap, so the tap misses).
   - It takes `--press-time` on `--ease-calm` both ways.
   - A module sets `--press-to`, never `scale` on `:active`, so reduced motion stays in that one rule. Under
     reduced motion nothing moves; the control darkens a touch (`brightness(0.94)`).
@@ -281,6 +284,10 @@ Every tap answers at once, subtly, so the visitor sees it took and feels in cont
   the chains' campaign data has been seen wrong in the store.
   And the klart view's feedback card (Views), "Hur gick handlingen?", since the owner wants to hear how the
   shopping went: one question, no further explanation.
+  And the filter menu's item limit, a slider with a visible "Varor att köpa" and its value ("Högst 12", "Ingen
+  gräns" at the top, 50, which is the default), since the owner wants to read the limit while setting it
+  (`itemLimitFilter` in `src/lib/recipes/filter.ts`). It counts the items to buy at full price (not on offer,
+  staples aside), and clears as the other filters do ("Rensa", or its "Högst 12 varor att köpa" chip).
 - Screen-reader status messages go in a visually hidden `role="status"` element, not on screen.
 
 ### The guided tour

@@ -259,7 +259,7 @@
 /* The native select over the whole cell: invisible, but it takes the tap and opens the phone's picker. The cell
    sinks, not the select. */
 .picker {
-  --press-to: 1;
+  --press-to: none;
   position: absolute;
   inset: 0;
   width: 100%;

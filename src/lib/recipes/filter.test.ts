@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { recipe } from "./fixtures";
-import { availableFilters, filterRecipes, groupFilters } from "./filter";
+import {
+  availableFilters,
+  filterRecipes,
+  groupFilters,
+  ITEM_LIMIT_ID,
+  itemLimitFilter,
+  MAX_ITEMS,
+  offersItemLimit,
+} from "./filter";
 
 const wok = recipe({
   id: "wok",
@@ -37,7 +45,6 @@ describe("availableFilters", () => {
       "Veganskt",
       "Pescetariskt",
       "Högst 30 min",
-      "Högst 6 varor att köpa",
       "Middag",
     ]);
   });
@@ -77,9 +84,50 @@ describe("groupFilters", () => {
 
     expect(groups).toEqual([
       ["diet", ["Vegetariskt", "Veganskt", "Pescetariskt"]],
-      ["effort", ["Högst 30 min", "Högst 6 varor att köpa"]],
+      ["effort", ["Högst 30 min"]],
       ["category", ["Middag"]],
     ]);
+  });
+
+  it("keeps a section asked for even when it has no chips, in its place", () => {
+    const groups = groupFilters(availableFilters([wok, soup]), ["effort"]).map(({ group }) => group);
+
+    expect(groups).toEqual(["diet", "effort"]);
+  });
+});
+
+describe("item limit", () => {
+  it("is offered only when the recipes need different numbers of items to buy", () => {
+    expect(offersItemLimit(all)).toBe(true);
+    expect(offersItemLimit([wok, soup])).toBe(false);
+    expect(offersItemLimit([])).toBe(false);
+  });
+
+  it("keeps the recipes with at most that many items to buy", () => {
+    const limit = itemLimitFilter(6)!;
+
+    expect(limit.id).toBe(ITEM_LIMIT_ID);
+    expect(limit.group).toBe("effort");
+    expect(limit.label).toBe("Högst 6 varor att köpa");
+    expect(ids(filterRecipes(all, "", [limit]))).toEqual(["wok", "soup"]);
+    expect(ids(filterRecipes(all, "", [itemLimitFilter(7)!]))).toEqual(["wok", "soup", "salad"]);
+  });
+
+  it("counts a single item in the singular", () => {
+    const one = recipe({ id: "one", missingIngredients: ["lök"] });
+    const two = recipe({ id: "two", missingIngredients: ["lök", "vitlök"] });
+
+    expect(itemLimitFilter(1)!.label).toBe("Högst 1 vara att köpa");
+    expect(ids(filterRecipes([one, two], "", [itemLimitFilter(1)!]))).toEqual(["one"]);
+  });
+
+  it("means no limit at the slider's top, so every recipe stays", () => {
+    expect(itemLimitFilter(MAX_ITEMS)).toBeNull();
+    expect(itemLimitFilter(MAX_ITEMS - 1)!.label).toBe(`Högst ${MAX_ITEMS - 1} varor att köpa`);
+  });
+
+  it("combines with the other filters", () => {
+    expect(ids(filterRecipes(all, "", [itemLimitFilter(6)!, byLabel("Veganskt")]))).toEqual(["soup"]);
   });
 });
 

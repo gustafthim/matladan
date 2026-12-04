@@ -9,7 +9,7 @@
     transition: translate 380ms cubic-bezier(0.32, 0.72, 0, 1);
   }
 
-  .section:has(dialog[open]) {
+  .section:has(dialog[open]:not([data-leaving])) {
     translate: calc(-1 * max(0px, min(996px - 50vw, 50vw - 420px))) 0;
   }
 }
@@ -292,7 +292,7 @@
 
 /* The whole card sinks under the finger (above), not its title on its own (globals.css, the shared press). */
 .cardTitle {
-  --press-to: 1;
+  --press-to: none;
   font-size: 1rem;
   line-height: 1.25;
   font-weight: 700;
@@ -420,7 +420,9 @@
 }
 
 /* Search, filter and sort stay above the results. Once stuck, the bar turns into frosted glass that the
-   cards scroll under, and its lower edge fades out instead of ending in a line. */
+   cards scroll under, and its lower edge fades out instead of ending in a line. Only the cream fades in: the blur
+   switches at once, since animating a backdrop blur redraws it every frame, mid-scroll, which a phone can't keep
+   up with (it sticks and unsticks as you scroll past the top). */
 .tools {
   position: sticky;
   top: 0;
@@ -430,10 +432,7 @@
   display: grid;
   gap: 10px;
   border-radius: 0 0 var(--radius) var(--radius);
-  transition:
-    background-color 200ms ease-out,
-    backdrop-filter 200ms ease-out,
-    -webkit-backdrop-filter 200ms ease-out;
+  transition: background-color 200ms ease-out;
 }
 
 .tools[data-stuck] {
@@ -473,6 +472,11 @@
 
   .card:has(.cardTitle:active) {
     filter: brightness(0.94);
+  }
+
+  /* The card darkens, not its title: a filter on the title, like a transform, would shrink the overlay to it. */
+  .cardTitle:active {
+    filter: none;
   }
 }
 

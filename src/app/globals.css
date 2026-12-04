@@ -160,7 +160,9 @@ a {
 
 /* A press answers at once. Every control sinks a little under the finger, to `--press-to`, which is `--press`
    unless its module says otherwise: `--press-small` for an icon button, `--press-large` for a card or a row, and
-   1 for none. The release settles back the same calm way. Under reduced motion nothing moves; the control darkens a touch
+   `none` for none. Not 1: `scale: 1` is still a transform, and makes the control the containing block of what is
+   positioned inside it, such as a card link's overlay, which then shrinks to the link mid-tap and the tap
+   misses it. The release settles back the same calm way. Under reduced motion nothing moves; the control darkens a touch
    instead. :where keeps all of it at zero specificity, so a module's own rules always win. A module that sets its
    own `transition` lists `scale` in it, and sets `--press-to` rather than `scale`, so reduced motion stays here.
    On iOS there is no grey tap flash and no wait for a double-tap zoom. */

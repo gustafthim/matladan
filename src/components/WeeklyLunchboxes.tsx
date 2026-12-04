@@ -4,7 +4,15 @@ import Link from "next/link";
 import { useMemo, useRef, useState, type Ref } from "react";
 import type { Recipe } from "@/lib/recipes/client";
 import { recipeKind, type RecipeKind } from "@/lib/recipes/emoji";
-import { availableFilters, filterRecipes, type Filter } from "@/lib/recipes/filter";
+import {
+  availableFilters,
+  filterRecipes,
+  ITEM_LIMIT_ID,
+  itemLimitFilter,
+  MAX_ITEMS,
+  offersItemLimit,
+  type Filter,
+} from "@/lib/recipes/filter";
 import { kronor } from "@/lib/recipes/price";
 import { leftoverMatches, type LeftoverMatch } from "@/lib/plan/leftovers";
 import { useStorePlan } from "@/lib/plan/usePlan";
@@ -155,18 +163,24 @@ interface RecipeListProps {
 function RecipeList({ recipes, matches, listRef, onOpen }: RecipeListProps) {
   const [search, setSearch] = useState("");
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const [itemLimit, setItemLimit] = useState(MAX_ITEMS);
   const [sort, setSort] = useState<SortId>(DEFAULT_SORT.id);
   const [shown, setShown] = useState(PAGE_SIZE);
   const { sentinelRef, stuck } = useStuck<HTMLDivElement>();
 
   const filters = useMemo(() => availableFilters(recipes), [recipes]);
+  const limitable = useMemo(() => offersItemLimit(recipes), [recipes]);
   const sorts = useMemo(
     () => [...availableSorts(recipes), ...(matches.size > 0 ? [LEFTOVER_SORT] : [])],
     [recipes, matches],
   );
   // A sort the list no longer offers (the basket left nothing over) falls back to the default.
   const order = sorts.some((option) => option.id === sort) ? sort : DEFAULT_SORT.id;
-  const active = useMemo(() => filters.filter((filter) => chosen.has(filter.id)), [filters, chosen]);
+  const active = useMemo(() => {
+    const chips = filters.filter((filter) => chosen.has(filter.id));
+    const limit = limitable ? itemLimitFilter(itemLimit) : null;
+    return limit ? [...chips, limit] : chips;
+  }, [filters, chosen, limitable, itemLimit]);
   const visible = useMemo(() => {
     const found = filterRecipes(recipes, search, active);
     return order === LEFTOVER_SORT.id
@@ -182,6 +196,15 @@ function RecipeList({ recipes, matches, listRef, onOpen }: RecipeListProps) {
     const next = new Set(chosen);
     if (!next.delete(id)) next.add(id);
     choose(next);
+  };
+  const limitItems = (max: number) => {
+    setItemLimit(max);
+    setShown(PAGE_SIZE);
+  };
+  const remove = (id: string) => (id === ITEM_LIMIT_ID ? limitItems(MAX_ITEMS) : toggle(id));
+  const clear = () => {
+    choose(new Set());
+    setItemLimit(MAX_ITEMS);
   };
 
   return (
@@ -200,15 +223,17 @@ function RecipeList({ recipes, matches, listRef, onOpen }: RecipeListProps) {
             setShown(PAGE_SIZE);
           }}
         />
-        {(filters.length > 0 || sorts.length > 1) && (
+        {(filters.length > 0 || limitable || sorts.length > 1) && (
           <div className={styles.controls}>
-            {filters.length > 0 && (
+            {(filters.length > 0 || limitable) && (
               <FilterMenu
                 filters={filters}
                 chosen={chosen}
+                inUse={active.length}
+                itemLimit={limitable ? { value: itemLimit, onChange: limitItems } : undefined}
                 matching={visible.length}
                 onToggle={toggle}
-                onClear={() => choose(new Set())}
+                onClear={clear}
               />
             )}
             {sorts.length > 1 && (
@@ -224,7 +249,7 @@ function RecipeList({ recipes, matches, listRef, onOpen }: RecipeListProps) {
           </div>
         )}
       </div>
-      {active.length > 0 && <ActiveFilters filters={active} onRemove={toggle} />}
+      {active.length > 0 && <ActiveFilters filters={active} onRemove={remove} />}
       <p className={styles.visuallyHidden} role="status">
         {visible.length === 1 ? "1 matlåda" : `${visible.length} matlådor`}
       </p>

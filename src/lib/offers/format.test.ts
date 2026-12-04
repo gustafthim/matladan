@@ -31,6 +31,15 @@ describe("offerFacts", () => {
     expect(offerFacts(offer({ offer_label: "Veckans pris" })).label).toBe("Veckans pris");
   });
 
+  it("tells a members-only price from a campaign everyone gets", () => {
+    const stammis = offerFacts(offer({ price: 115.95, offer_price: 99.5, member_price: 99.5 }));
+
+    expect(stammis.member).toBe(true);
+    expect(normalizeSpaces(stammis.price)).toBe("99,50 kr");
+    expect(normalizeSpaces(stammis.usualPrice)).toBe("115,95 kr");
+    expect(offerFacts(offer({ price: 115.95, offer_price: 99.5, member_price: null })).member).toBe(false);
+  });
+
   it("leaves out what Primat doesn't know", () => {
     const facts = offerFacts(offer({ price: null, offer_price: 15, offer_valid_until: null }));
 

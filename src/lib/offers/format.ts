@@ -1,3 +1,4 @@
+import { isMemberOffer } from "./member";
 import { multiBuy } from "./multibuy";
 import type { OfferRow } from "./types";
 
@@ -12,17 +13,24 @@ export interface OfferFacts {
   /** The chain's own text ("Veckans pris"), unless the price already says it. */
   label: string | null;
   until: string | null;
+  /** Only members get the price (Stammispris); everyone else pays the usual price. */
+  member: boolean;
 }
 
 export function offerFacts(
-  offer: Pick<OfferRow, "price" | "offer_price" | "offer_label" | "offer_valid_until" | "multi_count" | "multi_price">,
+  offer: Pick<
+    OfferRow,
+    "price" | "offer_price" | "offer_label" | "offer_valid_until" | "multi_count" | "multi_price" | "member_price"
+  >,
 ): OfferFacts {
   const until = offerUntil(offer.offer_valid_until);
-  const multi = multiBuy(offer);
+  const member = isMemberOffer(offer);
+  // A members' campaign is priced by its member price; reading its label as a multi-buy would guess.
+  const multi = member ? null : multiBuy(offer);
   if (multi) {
     const usual = offer.price !== null && offer.price * multi.count > multi.total ? offer.price : null;
     // "ord. 5,00 kr/st": the usual price is per item, the multi-buy's for them all.
-    return { price: multi.label, usualPrice: usual === null ? null : `${PRICE.format(usual)}/st`, label: null, until };
+    return { price: multi.label, usualPrice: usual === null ? null : `${PRICE.format(usual)}/st`, label: null, until, member };
   }
   const price = offer.offer_price ?? offer.price;
   const usual = offer.price !== null && price !== null && offer.price > price ? offer.price : null;
@@ -31,6 +39,7 @@ export function offerFacts(
     usualPrice: usual === null ? null : PRICE.format(usual),
     label: offer.offer_label,
     until,
+    member,
   };
 }
 

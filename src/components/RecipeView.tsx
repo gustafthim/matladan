@@ -5,6 +5,7 @@ import { pop, tick } from "@/lib/motion/feedback";
 import { formatPrice, offerFacts, offerUntil } from "@/lib/offers/format";
 import type { Pantry } from "@/lib/offers/ingredients";
 import { offerLink } from "@/lib/offers/link";
+import { isMemberOffer, memberPriceName } from "@/lib/offers/member";
 import {
   detour,
   nearbySavings,
@@ -467,7 +468,7 @@ function Ingredient({
       ) : (
         <LineText line={line} factor={factor} />
       )}
-      {offers.length > 0 && <span className={styles.tag}>Rea</span>}
+      {offers.length > 0 && <span className={styles.tag}>{offerTag(offers)}</span>}
     </>
   );
 
@@ -758,7 +759,7 @@ function PinIcon() {
 
 /** The proof of the discount: the product on offer, as Primat lists it for the store, and where to see it. */
 function Offer({ offer }: { offer: OfferRow }) {
-  const { price, usualPrice, label, until } = offerFacts(offer);
+  const { price, usualPrice, label, until, member } = offerFacts(offer);
   const link = offerLink(offer);
   return (
     <li className={styles.offer}>
@@ -767,7 +768,7 @@ function Offer({ offer }: { offer: OfferRow }) {
         {offer.brand && <span className={styles.muted}> · {offer.brand}</span>}
       </span>
       <span>
-        <span className={styles.tag}>På rea</span> {price}
+        <span className={styles.tag}>{member ? memberPriceName(offer.chain) : "På rea"}</span> {price}
         {usualPrice && <span className={styles.muted}> ord. {usualPrice}</span>}
         {label && <span className={styles.muted}> · {label}</span>}
       </span>
@@ -816,6 +817,11 @@ function LineText({ line, factor }: { line: IngredientLine; factor: number }) {
       {line.optional && <span className={styles.muted}> (valfritt)</span>}
     </span>
   );
+}
+
+/** "Rea", or the members' price's name ("Stammispris") when only members get any of the line's offers. */
+function offerTag(offers: readonly OfferRow[]): string {
+  return offers.every(isMemberOffer) ? memberPriceName(offers[0].chain) : "Rea";
 }
 
 function uniqueOffers(offers: readonly OfferRow[]): OfferRow[] {

@@ -636,10 +636,20 @@ function RowMeta({ row }: { row: ShoppingRow }) {
       {row.brand && <span>{row.brand}</span>}
       {price !== null && <span>{formatPrice(price)}</span>}
       {onSale && <span className={styles.tag}>Rea</span>}
+      {row.member && <MemberPrice member={row.member} />}
       {offer && <span>{offer.label}</span>}
       {deal && <span className={styles.deal}>{deal}</span>}
       {until && <span>t.o.m. {until}</span>}
       {row.packs === null && row.need && <span>{row.need}</span>}
+    </span>
+  );
+}
+
+/** "Stammispris 99,00 kr": what only members pay, beside the price everyone pays that the row counts. */
+function MemberPrice({ member }: { member: NonNullable<ShoppingRow["member"]> }) {
+  return (
+    <span>
+      <span className={styles.tag}>{member.name}</span> {formatPrice(member.price)}
     </span>
   );
 }

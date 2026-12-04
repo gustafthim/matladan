@@ -149,6 +149,26 @@ describe("shoppingList with real data", () => {
   it("totals only the offers, and says so", () => {
     expect(weekTotals(groups)).toEqual({ cost: 198, usual: 258, saved: 60, exact: false });
   });
+
+  it("buys a members-only offer at the price everyone pays, and shows the member price beside it", () => {
+    const stammis = new Map([["kycklingbröstfilé", [offer({ offer_price: 99, member_price: 99 })]]]);
+    const member = shoppingList(setPortions(EMPTY_PLAN, "wok", 8), [wok], stammis);
+
+    expect(member[0].rows[0]).toMatchObject({ price: 129, usualPrice: 129, member: { price: 99, name: "Stammispris" }, cost: 258 });
+    expect(weekTotals(member)).toMatchObject({ cost: 258, saved: 0 });
+    expect(groups[0].rows[0]).toMatchObject({ price: 99, member: null });
+  });
+
+  it("picks the offer everyone gets over a members-only one that looks cheaper", () => {
+    const both = new Map([
+      [
+        "kycklingbröstfilé",
+        [offer({ product_id: "stammis", offer_price: 89, member_price: 89 }), offer({ product_id: "alla", offer_price: 99 })],
+      ],
+    ]);
+
+    expect(shoppingList(setPortions(EMPTY_PLAN, "wok", 8), [wok], both)[0].rows[0].key).toBe("offer:ica:alla");
+  });
 });
 
 describe("multi-buys", () => {
@@ -277,6 +297,7 @@ describe("arrangeList", () => {
     cost: null,
     usualCost: null,
     until: null,
+    member: null,
     usedIn: [],
   });
   const groups: ShoppingGroup[] = [

@@ -1,3 +1,4 @@
+import { checkBuild } from "@/lib/api";
 import type { Store } from "./types";
 
 export class PrimatError extends Error {
@@ -16,6 +17,7 @@ export class PrimatError extends Error {
  */
 export async function fetchPrimatStores(apiUrl: string, fetchFn: typeof fetch = fetch): Promise<Store[]> {
   const response = await fetchFn(`${apiUrl}/stores`);
+  checkBuild(response);
   if (!response.ok) {
     throw new PrimatError(await describeFailure(response), response.status);
   }

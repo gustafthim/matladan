@@ -101,7 +101,8 @@ test("skickar butikens erbjudanden och listar recept", async ({ page }) => {
   await expect(first.getByRole("link", { name: "Kycklingwok" })).toHaveAttribute("href", /\/matlador\/\?recept=r1$/);
   // Off the landing the header's wordmark is back, as the way home.
   await expect(page.getByRole("link", { name: "matlådan" })).toBeVisible();
-  await expect(first.getByRole("paragraph")).toHaveText("26 min2 på rea");
+  await expect(first.getByRole("paragraph")).toHaveText("26 min");
+  await expect(first).toContainText("2 på rea");
   await expect(first).not.toContainText("soja");
   await expect(page.getByRole("button", { name: "Visa fler" })).toHaveCount(0);
 

@@ -37,10 +37,17 @@
     0 6px 18px color-mix(in srgb, var(--ink) 25%, transparent);
 
   --radius: 3.6px;
+  /* The recipe cards' round corners; where the browser draws a squircle, a larger radius gives the same size. */
+  --radius-card: 32px;
+  --radius-card-squircle: 54px;
   /* Cards lie on dark wood, so their shadows are deeper than on a light page. */
   --shadow-card:
     0 24px 48px -18px color-mix(in srgb, var(--ink) 75%, transparent),
     0 3px 10px color-mix(in srgb, var(--ink) 30%, transparent);
+  /* A recipe card lifted off the table under the pointer: further up, a longer and softer shadow. */
+  --shadow-card-lifted:
+    0 36px 60px -20px color-mix(in srgb, var(--ink) 85%, transparent),
+    0 10px 22px color-mix(in srgb, var(--ink) 35%, transparent);
   /* Lighter, for rows and controls that come many to a screen. */
   --shadow-row:
     0 10px 24px -12px color-mix(in srgb, var(--ink) 60%, transparent),

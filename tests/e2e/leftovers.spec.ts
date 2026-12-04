@@ -109,7 +109,9 @@ test("listan märker recepten som använder en rest och kan sortera dem först",
   // Bolognese takes all 200 g left: what is bought already comes off what its lunchboxes cost.
   const bolognese = ideas(page).filter({ hasText: "Spaghetti bolognese med nötfärs" });
   await expect(bolognese).toContainText(/≈ \d+ kr\/matlåda med din rest/);
-  const [usual, withRest] = [...(await bolognese.innerText()).matchAll(/≈ (\d+) kr\/matlåda/g)].map((m) => Number(m[1]));
+  const text = await bolognese.innerText();
+  const usual = Number(/≈ (\d+) kr\/matlåda(?! med din rest)/.exec(text)?.[1]);
+  const withRest = Number(/≈ (\d+) kr\/matlåda med din rest/.exec(text)?.[1]);
   expect(withRest).toBeLessThan(usual);
 });
 

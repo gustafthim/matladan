@@ -21,6 +21,7 @@ import { shoppingList } from "@/lib/plan/shopping";
 import { useDetours } from "@/lib/plan/useDetours";
 import { useStorePlan } from "@/lib/plan/usePlan";
 import type { IngredientLine, LineProduct, Recipe } from "@/lib/recipes/client";
+import { lineNote } from "@/lib/recipes/note";
 import { kronor } from "@/lib/recipes/price";
 import { scaleLine, scaleParts, servingsCount } from "@/lib/recipes/quantity";
 import { distanceText, nameWithoutCity } from "@/lib/stores/nearby";
@@ -806,11 +807,12 @@ function Product({ product }: { product: LineProduct }) {
 /** The line's amount for the lunchboxes chosen, set apart, then the food and its note. */
 function LineText({ line, factor }: { line: IngredientLine; factor: number }) {
   const { amount, rest } = scaleParts(line.text, factor);
+  const note = lineNote(line);
   return (
     <span className={styles.lineText}>
       {amount && <span className={styles.amount}>{amount}</span>}
       {rest}
-      {line.note && <span className={styles.muted}>, {line.note}</span>}
+      {note && <span className={styles.muted}>, {note}</span>}
       {line.optional && <span className={styles.muted}> (valfritt)</span>}
     </span>
   );

@@ -18,6 +18,9 @@ export interface OfferRow {
    */
   multi_count?: number | null;
   multi_price?: number | null;
-  /** The members' price. Not used yet. */
+  /**
+   * The members' price (ICA's Stammispris), set only while one runs. Primat's `offer_price` includes member
+   * campaigns, and no field says a campaign is members-only: `isMemberOffer` reads it from the two prices.
+   */
   member_price?: number | null;
 }

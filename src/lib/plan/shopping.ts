@@ -1,4 +1,5 @@
 import { categoryRank, packSize, type Pantry } from "@/lib/offers/ingredients";
+import { isMemberOffer, memberPriceName, publicPrice } from "@/lib/offers/member";
 import { multiBuy, type MultiBuy } from "@/lib/offers/multibuy";
 import { MAX_EXTRA_STORES, worthIt, type Neighbour } from "@/lib/offers/nearby";
 import type { OfferRow } from "@/lib/offers/types";
@@ -37,7 +38,15 @@ export interface ShoppingRow {
   usualCost: number | null;
   /** The offer's last day, as `OfferRow.offer_valid_until`. */
   until: string | null;
+  /** The price only members pay ("Stammispris"), shown beside the row; `price` and the cost are everyone's. */
+  member: MemberPrice | null;
   usedIn: string[];
+}
+
+export interface MemberPrice {
+  price: number;
+  /** What the chain calls it: "Stammispris". */
+  name: string;
 }
 
 /**
@@ -86,13 +95,14 @@ interface Need {
   usualPrice: number | null;
   offer: MultiBuy | null;
   until: string | null;
+  member: MemberPrice | null;
   usedIn: Set<string>;
   /** The product at each extra store that sells it, by store key. */
   elsewhere: Map<string, LineProduct>;
 }
 
 /** What a row's packs are bought at: one store's prices for it. */
-type Pricing = Pick<Need, "price" | "usualPrice" | "offer" | "until">;
+type Pricing = Pick<Need, "price" | "usualPrice" | "offer" | "until" | "member">;
 
 /**
  * What to buy for the plan's lunchboxes, grouped by category, staples of a lunchbox first. Lines of the same
@@ -314,7 +324,6 @@ function describe(line: IngredientLine, pantry: Pantry): Described {
 
   const found = cheapest(line.onSale.flatMap((name) => pantry.get(name) ?? []));
   if (found) {
-    const offer = multiBuy(found);
     return {
       key: `offer:${found.chain}:${found.product_id}`,
       label: found.name,
@@ -322,10 +331,7 @@ function describe(line: IngredientLine, pantry: Pantry): Described {
       category: topCategory(found.category),
       amount,
       pack: packSize(found.name),
-      price: offer ? found.price : (found.offer_price ?? found.price),
-      usualPrice: found.price,
-      offer,
-      until: found.offer_valid_until,
+      ...offerPricing(found),
     };
   }
 
@@ -341,6 +347,26 @@ function describe(line: IngredientLine, pantry: Pantry): Described {
     usualPrice: null,
     offer: null,
     until: null,
+    member: null,
+  };
+}
+
+/**
+ * An offer's prices. A members-only campaign is bought at the usual price, as the app doesn't know whether the
+ * visitor is a member: the row shows the member price beside it, and the week's cost and savings leave it out.
+ */
+function offerPricing(found: OfferRow): Pricing {
+  if (isMemberOffer(found)) {
+    const member = { price: found.offer_price!, name: memberPriceName(found.chain) };
+    return { price: found.price, usualPrice: found.price, offer: null, until: found.offer_valid_until, member };
+  }
+  const offer = multiBuy(found);
+  return {
+    price: offer ? found.price : publicPrice(found),
+    usualPrice: found.price,
+    offer,
+    until: found.offer_valid_until,
+    member: null,
   };
 }
 
@@ -353,6 +379,7 @@ function productPricing(product: LineProduct): Pricing {
     usualPrice: product.price,
     offer,
     until: product.offerUntil,
+    member: null,
   };
 }
 
@@ -379,6 +406,7 @@ function toRow(need: Need, pricing: Pricing): ShoppingRow {
     cost: bought.cost,
     usualCost: bought.usualCost,
     until: pricing.until,
+    member: pricing.member,
     usedIn: [...need.usedIn],
   };
 }
@@ -393,14 +421,17 @@ function amountText(amount: number, unit: string): string {
   return `${rounded.toLocaleString("sv-SE", { maximumFractionDigits: 1 })} ${unit}`;
 }
 
-/** The offer that costs the least per item: a multi-buy's when buying the bundle, its price alone untrusted. */
+/**
+ * The offer that costs the least per item for everyone: a multi-buy's when buying the bundle, its price alone
+ * untrusted, and a members-only campaign at the usual price.
+ */
 function cheapest(offers: readonly OfferRow[]): OfferRow | undefined {
   return [...offers].sort((a, b) => unitPrice(a) - unitPrice(b))[0];
 }
 
 function unitPrice(offer: OfferRow): number {
-  const multi = multiBuy(offer);
-  return multi ? multi.total / multi.count : (offer.offer_price ?? offer.price ?? Infinity);
+  const multi = isMemberOffer(offer) ? null : multiBuy(offer);
+  return multi ? multi.total / multi.count : (publicPrice(offer) ?? Infinity);
 }
 
 function topCategory(category: string | null): string {

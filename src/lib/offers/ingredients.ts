@@ -39,6 +39,7 @@ const NOISE_WORDS = new Set([
   "portioner",
   "fryst",
   "frysta",
+  // Fresh, a state; never "färs" (mince), which names the ingredient.
   "färsk",
   "färska",
   "hel",

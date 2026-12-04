@@ -107,6 +107,10 @@ the table).
     dinner. Each cell shows the lunchbox's emoji and name under an invisible select: a screen reader hears a
     plain select, and a tap opens its list (Glass, above). On a phone the week scrolls sideways and opens on today.
   - `/matlador/handla/`: the shopping list, a row per pack count and product, grouped by store category.
+    Above it, the basket's recipes folded into one card, "3 recept · 12 matlådor" (`BasketRecipes`): open,
+    each recipe with its lunchboxes and a quiet "Ta bort" ("Ta bort Linssoppa" to a screen reader), for a
+    visitor who changes their mind in the store. It goes with "Ångra" in the same floating bar as the rows'
+    (below), and the focus moves to the next recipe's "Ta bort", or the title when none is left.
     Under each row's text, on a line of its own so a long name never crowds them, are two big labelled
     buttons with icons: "Hemma" (a house) and "I korgen" (a basket), quiet cream-shade with an ink-muted rim,
     at least 48px tall, named with the product for a screen reader ("Fetaost: hemma"). No checkbox: the
@@ -148,7 +152,11 @@ the table).
   a phone. It shows `RecipeDetails` (`RecipeView.tsx`): the facts, a portion stepper ("− 14 matlådor +") that
   scales every amount (`src/lib/recipes/quantity.ts`), "Lägg i varukorgen" with a quiet line under it on what
   the count leaves over of a pack (and a tap to the count that uses it up, when one is near), the
-  ingredients, the steps and a link to the original. The address is `/matlador/?recept=…` (`recipeHref`), so reload, shared links and
+  ingredients, the steps and a link to the original. A recipe in the basket shows "I varukorgen" with a quiet
+  "Ta bort ur varukorgen" beside it: the drawer stays open, now with "Lägg i varukorgen" (focused, if the
+  removal had the focus) and "Ångra" in an undo bar inside the drawer (`UndoSnackbar` `contained`, on a sticky box at the end of the recipe, since a fixed bar in
+  the drawer would scroll with it, and outside the modal it would be inert). The address is
+  `/matlador/?recept=…` (`recipeHref`), so reload, shared links and
   Back/Forward work; Escape, ✕ or a tap outside close it, and focus goes back to the recipe's row. "Lägg i varukorgen" closes
   it too: the job is done, so the drawer shrinks down into the basket on the Handla tab (`basketIcon`), which
   lifts a little as it takes it in (`receiveInBasket`) and counts the lunchboxes, and a status
@@ -209,7 +217,10 @@ the table).
   (`tabs.spec.ts` checks that it never covers content).
 - The plan (basket, calendar, ticks) lives in `localStorage` per store and per mode (`src/lib/plan/`). It
   keeps a snapshot of each basket recipe (`Plan.recipes`), saved when it goes into the basket and dropped
-  with it, for Laga. In demo
+  with it, for Laga. A recipe leaves the basket with `removeRecipe` (`src/lib/plan/removal.ts`; the drawer,
+  Handla and Veckan's "Ta bort"): its days, its snapshot and the "I korgen" and "Hemma" ticks of the rows only
+  it needed go too, so a row it shared just shrinks; `restoreRecipe` is the "Ångra", putting it back in its
+  place with what it had, on top of whatever changed since. In demo
   mode every product has a price, so the week's cost is exact. With real data only the offers have one, so
   the totals are the offers' and are marked "≈".
 - Every `/matlador/` view reads one load of the store's week (`src/lib/week.ts`), so opening a recipe, the

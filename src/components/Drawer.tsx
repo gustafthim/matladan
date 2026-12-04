@@ -12,14 +12,17 @@ interface DrawerProps {
   onClosed: (id: string, byVisitor: boolean) => void;
   /** The content for an id. The last one stays in the drawer while it slides out. */
   children: (id: string) => ReactNode;
+  /** The element an id was opened from, such as its card in the list: the drawer grows out of it while it is on screen. */
+  origin?: (id: string) => HTMLElement | null;
 }
 
 /**
  * A modal drawer over a view: a side panel on a wide screen, a full-height sheet on a phone. The native
  * dialog moves focus in, keeps it there and closes on Escape. The address opens and closes it
- * (useDrawerAddress), so a reload, a shared link and Back and Forward all show the same.
+ * (useDrawerAddress), so a reload, a shared link and Back and Forward all show the same. Opened from a card
+ * that is on screen (`origin`), it grows out of the card and shrinks back into it; otherwise it slides.
  */
-export function Drawer({ id, titleId, onClosed, children }: DrawerProps) {
+export function Drawer({ id, titleId, onClosed, children, origin }: DrawerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closingForAddress = useRef(false);
   const pressedOutside = useRef(false);
@@ -30,7 +33,11 @@ export function Drawer({ id, titleId, onClosed, children }: DrawerProps) {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (id && !dialog.open) {
+      const card = cardOnScreen(origin, id);
+      settle(dialog);
+      dialog.toggleAttribute("data-grow", Boolean(card));
       dialog.showModal();
+      if (card) grow(dialog, card);
       // The title, not the close button: a tap shouldn't light up a focus ring, and a screen reader starts
       // with the content's name. The title is in the DOM already, because `shown` updates in render.
       dialog.querySelector<HTMLElement>(`#${CSS.escape(titleId)}`)?.focus();
@@ -39,12 +46,17 @@ export function Drawer({ id, titleId, onClosed, children }: DrawerProps) {
       closingForAddress.current = true;
       dialog.close();
     }
-  }, [id, titleId]);
+  }, [id, titleId, origin]);
 
   const close = () => dialogRef.current?.close();
   const handleClose = () => {
     const byVisitor = !closingForAddress.current;
     closingForAddress.current = false;
+    // Still drawn while it leaves (Drawer.module.css): back into its card, or out to the side.
+    const dialog = dialogRef.current;
+    const card = shown ? cardOnScreen(origin, shown) : null;
+    if (dialog) dialog.toggleAttribute("data-grow", Boolean(card));
+    if (dialog && card) shrink(dialog, card);
     if (shown) onClosed(shown, byVisitor);
   };
   // A tap on the backdrop lands on the dialog itself; the drawer's content fills it everywhere else.
@@ -86,4 +98,74 @@ export function DrawerMessage({ titleId, children }: { titleId: string; children
       {children}
     </p>
   );
+}
+
+/** How long the drawer takes to shrink into its card: within the 380ms it stays drawn as it closes (`--drawer-time`). */
+const SHRINK_MS = 360;
+const GROW_MS = 460;
+
+/** The card an id was opened from, where it is on screen; null without one, out of sight, or under reduced motion. */
+function cardOnScreen(origin: DrawerProps["origin"], id: string): DOMRect | null {
+  if (!origin || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+  const box = origin(id)?.getBoundingClientRect();
+  if (!box || box.width === 0 || box.bottom <= 0 || box.top >= window.innerHeight) return null;
+  return box;
+}
+
+/** The drawer laid over the card: moved and stretched from its top left corner (`data-grow` in the CSS). */
+function onCard(dialog: HTMLElement, card: DOMRect): string {
+  const box = dialog.getBoundingClientRect();
+  const scale = `scale(${card.width / box.width}, ${card.height / box.height})`;
+  return `translate(${card.left - box.left}px, ${card.top - box.top}px) ${scale}`;
+}
+
+/** Ends the last shrink, which holds the drawer, and its content's fade, on the card. */
+function settle(dialog: HTMLDialogElement) {
+  for (const element of [dialog, dialog.firstElementChild]) {
+    for (const animation of element?.getAnimations() ?? []) {
+      if (!(animation instanceof CSSTransition)) animation.cancel();
+    }
+  }
+}
+
+/**
+ * The drawer's own curve (`--drawer-ease` in Drawer.module.css): it answers the tap at once and lands softly. A
+ * curve that starts slowly kept the drawer sitting on the card before it moved.
+ */
+function drawerEase(dialog: HTMLElement): string {
+  return getComputedStyle(dialog).getPropertyValue("--drawer-ease").trim() || "ease-out";
+}
+
+/**
+ * Out of the card to the drawer's place (the owner's reference video): it takes over from the card in the first
+ * moment, and its content fades in once it has room.
+ */
+function grow(dialog: HTMLDialogElement, card: DOMRect) {
+  dialog.animate(
+    [
+      { transform: onCard(dialog, card), opacity: 0 },
+      { opacity: 1, offset: 0.15 },
+      { transform: "none", opacity: 1 },
+    ],
+    { duration: GROW_MS, easing: drawerEase(dialog) },
+  );
+  dialog.firstElementChild?.animate([{ opacity: 0 }, { opacity: 1 }], {
+    duration: 240,
+    delay: 200,
+    easing: "ease-out",
+    fill: "backwards",
+  });
+}
+
+/** Back into the card: the content fades first, and the drawer melts into the card as it lands on it. */
+function shrink(dialog: HTMLDialogElement, card: DOMRect) {
+  dialog.animate(
+    [
+      { transform: "none", opacity: 1 },
+      { opacity: 1, offset: 0.6 },
+      { transform: onCard(dialog, card), opacity: 0 },
+    ],
+    { duration: SHRINK_MS, easing: drawerEase(dialog), fill: "forwards" },
+  );
+  dialog.firstElementChild?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: "ease-in", fill: "forwards" });
 }

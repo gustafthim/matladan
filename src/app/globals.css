@@ -57,6 +57,8 @@
   --tracking-label: 0.12em;
   /* Calm motion: a long, soft ease-out, for things that arrive and settle. */
   --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
+  /* A camera move: a slow start, a quick middle and a soft landing (a view settling in, the table's zoom). */
+  --ease-camera: cubic-bezier(0.65, 0, 0.35, 1);
   /* The tab bar's row of tabs (TabBar.module.css), without the home indicator's room under it. */
   --tab-bar-height: 64px;
 }
@@ -142,46 +144,62 @@ html:has(dialog:modal) {
   overflow: hidden;
 }
 
-/* View transitions (ViewSlide). The old view is gone before the new one shows, so two views never overlap: it
-   fades out fast, then the new one settles in, slowly and softly. A tab switch (`nav-tab`) is between peers, so
-   the new view only rises a little into place; a step deeper or back out (`nav-forward`, `nav-back`) drifts
-   out to one side and slides in from the other. The table, header and footer are outside it and stay put. */
-::view-transition-old(.nav-tab) {
-  animation: 140ms ease-out both fade-out;
-}
-
+/* View transitions (ViewSlide), after the owner's reference: the camera moves, and what moves fast is soft. The
+   old view goes out of focus and fades in 180ms; the new one comes into focus as it settles, so two views meet
+   only while both are blurred, never sharp over each other.
+   - A step deeper (`nav-forward`) goes in: the new view comes up from a little further off (0.96) to its place.
+   - Back out (`nav-back`) pulls back: the new view comes in from a little closer (1.04).
+   - A tab switch is between peers: the views slide side by side, towards the tab's side of the bar
+     (`nav-tab-next` to the right, `nav-tab-prev` to the left).
+   Only the new view scales, from about the middle of the screen (its own middle, when it is shorter): the old
+   one may be scrolled far down, where a scale would shift what shows. The table, header and footer are outside
+   it and stay put. */
 ::view-transition-old(.nav-forward),
 ::view-transition-old(.nav-back) {
-  animation:
-    140ms ease-out both fade-out,
-    140ms ease-in both slide-out;
+  animation: 180ms ease-out both view-out;
 }
 
-::view-transition-new(.nav-tab),
 ::view-transition-new(.nav-forward),
 ::view-transition-new(.nav-back) {
+  transform-origin: 50% min(50%, 50vh);
   animation:
-    300ms ease-out 120ms both fade-in,
-    500ms var(--ease-calm) 120ms both slide-in;
-}
-
-::view-transition-new(.nav-tab) {
-  --slide: 0 12px;
-}
-
-::view-transition-old(.nav-forward) {
-  --slide: -24px 0;
+    280ms ease-out 80ms both fade-in,
+    520ms var(--ease-camera) 80ms both view-in;
 }
 
 ::view-transition-new(.nav-forward) {
-  --slide: 40px 0;
-}
-
-::view-transition-old(.nav-back) {
-  --slide: 24px 0;
+  --view-scale: 0.96;
 }
 
 ::view-transition-new(.nav-back) {
+  --view-scale: 1.04;
+}
+
+::view-transition-old(.nav-tab-next),
+::view-transition-old(.nav-tab-prev) {
+  animation: 180ms ease-out both tab-out;
+}
+
+::view-transition-new(.nav-tab-next),
+::view-transition-new(.nav-tab-prev) {
+  animation:
+    260ms ease-out 100ms both fade-in,
+    460ms var(--ease-calm) 100ms both tab-in;
+}
+
+::view-transition-old(.nav-tab-next) {
+  --slide: -24px 0;
+}
+
+::view-transition-new(.nav-tab-next) {
+  --slide: 40px 0;
+}
+
+::view-transition-old(.nav-tab-prev) {
+  --slide: 24px 0;
+}
+
+::view-transition-new(.nav-tab-prev) {
   --slide: -40px 0;
 }
 
@@ -197,15 +215,32 @@ html:has(dialog:modal) {
   }
 }
 
-@keyframes slide-out {
+@keyframes view-out {
   to {
-    translate: var(--slide);
+    opacity: 0;
+    filter: blur(6px);
   }
 }
 
-@keyframes slide-in {
+@keyframes view-in {
+  from {
+    scale: var(--view-scale);
+    filter: blur(8px);
+  }
+}
+
+@keyframes tab-out {
+  to {
+    opacity: 0;
+    translate: var(--slide);
+    filter: blur(4px);
+  }
+}
+
+@keyframes tab-in {
   from {
     translate: var(--slide);
+    filter: blur(4px);
   }
 }
 
@@ -233,11 +268,11 @@ html:has(dialog:modal) {
 
 ::view-transition-old(tab-bar):only-child {
   display: block;
-  animation: 140ms ease-out both fade-out;
+  animation: 180ms ease-in both fade-out;
 }
 
 ::view-transition-new(tab-bar):only-child {
-  animation: 300ms ease-out 120ms both fade-in;
+  animation: 280ms ease-out 80ms both fade-in;
 }
 
 /* Views swap without moving. */

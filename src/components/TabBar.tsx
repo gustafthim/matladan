@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { totalPortions, type Plan } from "@/lib/plan/plan";
 import { useStorePlan } from "@/lib/plan/usePlan";
 import { useSelectedStore } from "@/lib/stores/useSelectedStore";
+import { tabMove, type ViewType } from "@/lib/viewMoves";
 import styles from "./TabBar.module.css";
 
 interface Tab {
@@ -17,8 +18,8 @@ interface Tab {
 }
 
 /**
- * The tabs, left to right. Switching tabs fades one view into the next (`nav-tab`): they are peers, so no
- * direction. A new view is one more entry here.
+ * The tabs, left to right. Switching tabs slides the views towards the tab's side (`tabMove`). A new view is
+ * one more entry here.
  */
 const TABS: readonly Tab[] = [
   {
@@ -70,8 +71,6 @@ const TABS: readonly Tab[] = [
 /** The views the tab bar is on: every view of a store's week, not the landing. */
 const SECTION = "/matlador/";
 
-const TAB_SWITCH = ["nav-tab"];
-
 /**
  * Apple's tab bar, fixed at the bottom of every /matlador/ view while a store is chosen: an icon and a label
  * per view, the current one marked. Views leave room for it at the bottom (shell.module.css), and the recipe
@@ -89,7 +88,7 @@ export function TabBar() {
       <ul className={styles.tabs}>
         {TABS.map((tab, index) => (
           <li key={tab.href}>
-            <TabLink tab={tab} plan={plan} current={index === current} />
+            <TabLink tab={tab} plan={plan} current={index === current} move={tabMove(current, index)} />
           </li>
         ))}
       </ul>
@@ -101,9 +100,10 @@ interface TabLinkProps {
   tab: Tab;
   plan: Plan;
   current: boolean;
+  move: ViewType;
 }
 
-function TabLink({ tab, plan, current }: TabLinkProps) {
+function TabLink({ tab, plan, current, move }: TabLinkProps) {
   const badge = tab.badge?.(plan);
   const counted = badge && badge.count > 0 ? badge : null;
   return (
@@ -112,7 +112,7 @@ function TabLink({ tab, plan, current }: TabLinkProps) {
       className={styles.tab}
       aria-current={current ? "page" : undefined}
       aria-label={counted ? `${tab.label}, ${counted.text}` : undefined}
-      transitionTypes={current ? undefined : TAB_SWITCH}
+      transitionTypes={current ? undefined : [move]}
       data-tour={`tab-${tab.label.toLowerCase()}`}
     >
       <span className={styles.iconWrap}>

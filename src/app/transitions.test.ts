@@ -1,14 +1,27 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { VIEW_TYPES } from "@/lib/viewMoves";
 
 const src = join(import.meta.dirname, "..");
 const modules = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".module.css"));
+const globals = readFileSync(join(import.meta.dirname, "globals.css"), "utf8");
 
 describe("view transitions", () => {
   // CSS Modules hash a view-transition-name ("tab-bar" became "tbBujG_tab-bar"), so the rules for it in
   // globals.css never matched and the views came in over the tab bar. Names belong in globals.css.
   it.each(modules)("names no layer in the CSS module %s", (file) => {
     expect(readFileSync(join(src, file), "utf8")).not.toMatch(/view-transition-name/);
+  });
+
+  // A type with no rules would swap the views with the browser's own cross-fade, out of step with the rest.
+  it.each(VIEW_TYPES)("animates the old and the new view on %s", (type) => {
+    expect(globals).toContain(`::view-transition-old(.${type})`);
+    expect(globals).toContain(`::view-transition-new(.${type})`);
+  });
+
+  it("has no rules left for a type that no navigation sends", () => {
+    const styled = new Set([...globals.matchAll(/::view-transition-(?:old|new)\(\.([\w-]+)\)/g)].map(([, type]) => type));
+    expect([...styled].filter((type) => !(VIEW_TYPES as readonly string[]).includes(type))).toEqual([]);
   });
 });

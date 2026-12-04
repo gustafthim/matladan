@@ -39,6 +39,20 @@
   }
 }
 
+/* Opened from a card on screen (Drawer.tsx), it grows out of the card and shrinks back into it, by a script
+   animation from its top left corner, instead of sliding. */
+.drawer[data-grow],
+.drawer[data-grow][open] {
+  translate: 0 0;
+  transform-origin: 0 0;
+}
+
+@starting-style {
+  .drawer[data-grow][open] {
+    translate: 0 0;
+  }
+}
+
 /* An espresso veil dims the view, so the recipe is the one thing in focus. */
 .drawer::backdrop {
   background: transparent;

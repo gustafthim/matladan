@@ -356,6 +356,36 @@ test("lådan öppnas där man är i listan, stängs med Stäng och lämnar fokus
   expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
 });
 
+test("lådan växer ur kortet man trycker på och krymper tillbaka in i det", async ({ page }) => {
+  await serve(page, { recipes: [wok, soup] });
+  await chooseStore(page);
+  await transitionsDone(page);
+  await wokLink(page).click();
+  await expect(drawer(page)).toBeVisible();
+  // It grows out of the card, then stands where a drawer stands.
+  await expect(drawer(page)).toHaveAttribute("data-grow", "");
+  await transitionsDone(page);
+  const card = (await ideas(page).first().boundingBox())!;
+  const open = (await drawer(page).boundingBox())!;
+  expect(open.height).toBeGreaterThan(card.height);
+
+  await page.keyboard.press("Escape");
+  await expect(drawer(page)).toBeHidden();
+  await expect(wokLink(page)).toBeFocused();
+});
+
+test.describe("med minskad rörelse", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  test("tonar lådan in där den står, utan att växa ur kortet", async ({ page }) => {
+    await serve(page, { recipes: [wok, soup] });
+    await chooseStore(page);
+    await wokLink(page).click();
+    await expect(drawer(page)).toBeVisible();
+    await expect(drawer(page)).not.toHaveAttribute("data-grow", "");
+  });
+});
+
 test("ett recept har en egen adress som tål omladdning, Bakåt och Framåt", async ({ page }) => {
   await serve(page, { recipes: [wok] });
   await chooseStore(page);

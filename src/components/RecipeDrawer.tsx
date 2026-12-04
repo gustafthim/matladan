@@ -23,7 +23,7 @@ export function RecipeDrawer({ store, week, id, onClosed }: RecipeDrawerProps) {
   // The tour's "Tryck på en" is done when a recipe opens, and its drawer steps go back when it closes.
   useEffect(() => tourEvent(id ? "recipe-opened" : "recipe-closed"), [id]);
   return (
-    <Drawer id={id} titleId={TITLE_ID} onClosed={onClosed}>
+    <Drawer id={id} titleId={TITLE_ID} onClosed={onClosed} origin={cardOf}>
       {(shown) => {
         const recipe = week.recipes.find((candidate) => candidate.id === shown);
         return recipe ? (
@@ -41,4 +41,9 @@ export function RecipeDrawer({ store, week, id, onClosed }: RecipeDrawerProps) {
       }}
     </Drawer>
   );
+}
+
+/** The recipe's card in the list (WeeklyLunchboxes), which the drawer grows out of. */
+function cardOf(id: string): HTMLElement | null {
+  return document.querySelector(`[data-recipe-card="${CSS.escape(id)}"]`);
 }

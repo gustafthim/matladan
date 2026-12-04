@@ -172,37 +172,6 @@
   outline-offset: 2px;
 }
 
-/* The way on to the week, beside the basket button once the recipe is in the basket: yellow when it is the next
-   step ("I varukorgen"), white beside "Uppdatera varukorgen". */
-.week {
-  min-height: 48px;
-  padding: 0 18px;
-  display: inline-grid;
-  place-items: center;
-  font-size: 1.05rem;
-  font-weight: 500;
-  color: var(--ink);
-  text-decoration: none;
-  background: var(--cream);
-  border-radius: var(--radius);
-  touch-action: manipulation;
-  transition: scale 120ms ease-out;
-}
-
-.week[data-primary] {
-  background: var(--tomato);
-  box-shadow: var(--shadow-row);
-}
-
-.week:active {
-  scale: 0.97;
-}
-
-.week:focus-visible {
-  outline: 3px solid var(--tomato);
-  outline-offset: 2px;
-}
-
 /* What the chosen count leaves over: quiet text under the stepper, and a plain white tap to use it up. */
 .hint {
   display: flex;
@@ -239,7 +208,6 @@
   .hintAction,
   .chevron,
   .add,
-  .week,
   .cookNumber {
     transition: none;
   }

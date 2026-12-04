@@ -99,7 +99,6 @@ test("flikfältet täcker aldrig innehållet längst ner", async ({ page }) => {
   await openFirstRecipe(page);
   const drawer = page.getByRole("dialog");
   await transitionsDone(page);
-  await drawer.getByRole("button", { name: "Lägg i varukorgen" }).click();
   await drawer.evaluate((dialog) => dialog.scrollTo(0, dialog.scrollHeight));
   const original = drawer.getByRole("link", { name: /Originalreceptet/ });
   await expect(original).toBeInViewport();
@@ -109,7 +108,8 @@ test("flikfältet täcker aldrig innehållet längst ner", async ({ page }) => {
     { x: box.x + box.width / 2, y: box.y + box.height / 2 },
   );
   expect(onTop).toBe(true);
-  await page.keyboard.press("Escape");
+  // Which closes the drawer, and gives Veckan something to show.
+  await drawer.getByRole("button", { name: "Lägg i varukorgen" }).click();
   await expect(drawer).toBeHidden();
 
   await goTo(page, "Veckan");
@@ -120,29 +120,26 @@ test("flikfältet täcker aldrig innehållet längst ner", async ({ page }) => {
   await expectClearAtBottom(page, page.getByRole("list", { name: "Recept att laga" }).getByRole("listitem").last());
 });
 
-test("Visa veckan i receptlådan går till veckan, och Bakåt därifrån till listan", async ({ page }) => {
+test("Lägg i varukorgen stänger receptlådan, och Veckan-fliken räknar matlådorna", async ({ page }) => {
   await chooseStore(page);
   await openFirstRecipe(page);
   const drawer = page.getByRole("dialog");
-  await expect(drawer.getByRole("link", { name: "Visa veckan" })).toHaveCount(0);
 
   await drawer.getByRole("button", { name: "Lägg i varukorgen" }).click();
-  await expect(drawer.getByRole("button", { name: /I varukorgen/ })).toBeDisabled();
-  await transitionsDone(page);
-  await drawer.getByRole("link", { name: "Visa veckan" }).click();
-
-  await expect(heading(page, "Veckan")).toBeVisible();
-  await expect(page).toHaveURL(/\/matlador\/vecka\/$/);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(tab(page, "Veckan")).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("region", { name: "Varukorgen" })).toContainText("Kycklingwok");
-
-  // The drawer's step was replaced: Back goes to the list, with the drawer closed.
-  await transitionsDone(page);
-  await page.goBack();
-  await expect(heading(page, "Veckans matlådor")).toBeVisible();
-  await expect(page).toHaveURL(/\/matlador\/$/);
   await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page).toHaveURL(/\/matlador\/$/);
+  // Said outside the dialog, which is gone by then.
+  await expect(page.getByRole("status").filter({ hasText: /^\d+ matlådor? i varukorgen$/ })).toHaveCount(1);
+  await expect(tab(page, "Veckan")).toHaveAccessibleName(/^Veckan, \d+ matlådor?$/);
+
+  // Opened again, the recipe says it is in the basket.
+  await openFirstRecipe(page);
+  await expect(drawer.getByRole("button", { name: /I varukorgen/ })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  await goTo(page, "Veckan");
+  await expect(page.getByRole("region", { name: "Varukorgen" })).toContainText("Kycklingwok");
 });
 
 test("en ny vy kommer in under flikfältet, aldrig över det", async ({ page, browserName }) => {

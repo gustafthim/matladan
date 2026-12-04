@@ -112,8 +112,6 @@ async function openRecipe(page: Page) {
 async function addSalsa(page: Page) {
   await openRecipe(page);
   await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
-  await transitionsDone(page);
-  await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Limesalsa" })).toBeHidden();
 }
 
@@ -171,9 +169,10 @@ test("turen går från startsidan till Laga med riktiga tryck, och varje vara ma
   await expectStep(page, "Lägg i varukorgen.");
   await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
 
+  // The drawer closes once the lunchboxes are in the basket, and the step points at the tab.
+  await expect(page.getByRole("dialog", { name: "Limesalsa" })).toBeHidden();
   await expectStep(page, "Tryck här och se veckan.");
-  await page.getByRole("link", { name: "Visa veckan" }).click();
-  await expect(page.getByRole("heading", { name: "Veckan", exact: true })).toBeVisible();
+  await open(page, "Veckan", "Veckan");
 
   await expectStep(page, "Lägg matlådorna på dagar, eller tryck Fyll veckan.");
   await next(page);

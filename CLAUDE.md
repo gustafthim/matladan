@@ -139,11 +139,11 @@ the table).
   the right on a wide screen, with the list moving left beside it, and a full-height sheet from the bottom on
   a phone. It shows `RecipeDetails` (`RecipeView.tsx`): the facts, a portion stepper ("− 14 matlådor +") that
   scales every amount (`src/lib/recipes/quantity.ts`), "Lägg i varukorgen" with a quiet line under it on what
-  the count leaves over of a pack (and a tap to the count that uses it up, when one is near), "Visa veckan"
-  beside it once the recipe is in the basket (it takes the drawer's place in the history, so Back from the
-  week goes to the list), the
+  the count leaves over of a pack (and a tap to the count that uses it up, when one is near), the
   ingredients, the steps and a link to the original. The address is `/matlador/?recept=…` (`recipeHref`), so reload, shared links and
-  Back/Forward work; Escape, ✕ or a tap outside close it, and focus goes back to the recipe's row. The old
+  Back/Forward work; Escape, ✕ or a tap outside close it, and focus goes back to the recipe's row. "Lägg i varukorgen" closes
+  it too, into its card: the job is done, the Veckan tab's count shows where the lunchboxes went, and a status
+  outside the dialog says "4 matlådor i varukorgen" (the drawer has no "Visa veckan"; the tab is the way on). The old
   address `/matlador/recept/?id=…` replaces itself with the new one.
 - Links that open a new tab use `ExternalLink.tsx`: `target="_blank" rel="noopener noreferrer"`, a new-tab
   icon and "(öppnas i ny flik)" in the name. An offer links to the product search of its chain's own site

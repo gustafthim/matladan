@@ -50,8 +50,6 @@ async function addEightWoks(page: Page) {
   for (let i = 0; i < 4; i++) await stepper.getByRole("button", { name: "En matlåda till" }).click();
   await expect(stepper).toContainText("8 matlådor");
   await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
-  await transitionsDone(page);
-  await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useReducer, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import styles from "./Drawer.module.css";
 
 interface DrawerProps {
@@ -10,8 +10,11 @@ interface DrawerProps {
   titleId: string;
   /** After the drawer closed: `byVisitor` when they closed it (Escape, ✕ or outside), not the address. */
   onClosed: (id: string, byVisitor: boolean) => void;
-  /** The content for an id. The last one stays in the drawer while it slides out. */
-  children: (id: string) => ReactNode;
+  /**
+   * The content for an id. The last one stays in the drawer while it slides out. `close` closes the drawer as
+   * the visitor's ✕ does, for content that is done once its job is.
+   */
+  children: (id: string, close: () => void) => ReactNode;
   /** The element an id was opened from, such as its card in the list: the drawer grows out of it while it is on screen. */
   origin?: (id: string) => HTMLElement | null;
 }
@@ -49,6 +52,11 @@ export function Drawer({ id, titleId, onClosed, children, origin }: DrawerProps)
   }, [id, titleId, origin]);
 
   const close = () => dialogRef.current?.close();
+  // The content asks, and an effect closes: the content is drawn in render, where the dialog's ref is off limits.
+  const [closeAsked, askToClose] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => {
+    if (closeAsked > 0) dialogRef.current?.close();
+  }, [closeAsked]);
   const handleClose = () => {
     const byVisitor = !closingForAddress.current;
     closingForAddress.current = false;
@@ -85,7 +93,7 @@ export function Drawer({ id, titleId, onClosed, children, origin }: DrawerProps)
             </svg>
           </button>
         </div>
-        {shown && children(shown)}
+        {shown && children(shown, askToClose)}
       </div>
     </dialog>
   );

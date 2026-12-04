@@ -49,8 +49,6 @@ async function addFirstRecipe(page: Page) {
   await ideas(page).first().getByRole("link").click();
   await expect(page.getByRole("dialog").getByRole("group", { name: "Antal matlådor" })).toBeVisible();
   await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
-  await transitionsDone(page);
-  await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
 }
 
@@ -81,8 +79,7 @@ test("ett flerköp som veckan inte når räknas till ordinarie pris, och föresl
   await expect(offer).toContainText("3 för 10 kr");
   await expect(offer).not.toContainText("10,00 kr");
   await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
-  await transitionsDone(page);
-  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
 
   // Four lunchboxes need one lime: 6 kr, at the usual price, nothing saved.
   await openWeek(page);

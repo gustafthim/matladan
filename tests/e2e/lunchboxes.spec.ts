@@ -194,7 +194,7 @@ test("söker och filtrerar bland veckans matlådor", async ({ page }) => {
 
   await search.fill("lax");
   await expect(page.getByText("Inga matlådor matchar.")).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText("0 matlådor");
+  await expect(page.getByRole("status").filter({ hasText: "matlåd" })).toHaveText("0 matlådor");
 });
 
 test("filtermenyn flyter över listan och stängs med Escape, utanför eller Rensa", async ({ page }) => {

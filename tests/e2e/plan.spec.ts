@@ -58,9 +58,9 @@ async function openFirstRecipe(page: Page) {
 }
 
 /** Closes the recipe drawer, which covers the tab bar while it is open. */
-async function closeRecipe(page: Page) {
-  await transitionsDone(page);
-  await page.keyboard.press("Escape");
+/** "Lägg i varukorgen", which closes the recipe drawer. */
+async function addToBasket(page: Page) {
+  await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
 }
 
@@ -92,9 +92,7 @@ test("räknar om mängderna för 14 matlådor och planerar veckan med veckans er
   await expect(ingredients).toContainText("3½ broccoli");
   await expect(ingredients).toContainText("7 msk soja");
 
-  await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
-  await expect(page.getByRole("button", { name: /I varukorgen/ })).toBeDisabled();
-  await closeRecipe(page);
+  await addToBasket(page);
   await expect(tab(page, "Veckan")).toHaveAccessibleName("Veckan, 14 matlådor");
 
   await openWeek(page);
@@ -135,8 +133,7 @@ test("demoläget räknar veckans kostnad, besparing och pris per matlåda exakt"
   await chooseDemoStore(page);
   await openFirstRecipe(page);
   await page.getByRole("group", { name: "Antal matlådor" }).getByRole("button", { name: "En matlåda till" }).click();
-  await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
-  await closeRecipe(page);
+  await addToBasket(page);
   await expect(tab(page, "Veckan")).toHaveAccessibleName(/^Veckan, \d+ matlådor$/);
 
   await openWeek(page);
@@ -166,8 +163,7 @@ test("varukorgen är tom tills man lägger något i den, och man kan tömma den 
   await transitionsDone(page);
   await page.getByRole("link", { name: "Välj matlådor" }).click();
   await openFirstRecipe(page);
-  await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
-  await closeRecipe(page);
+  await addToBasket(page);
   await openWeek(page);
   await page.getByRole("button", { name: "Ta bort Kycklingwok" }).click();
   await expect(page.getByText("Varukorgen är tom.")).toBeVisible();
@@ -178,8 +174,7 @@ test("kalendern har veckodagarna bredvid varandra, med veckans datum, och öppna
   await page.clock.setFixedTime(new Date(2026, 11, 3, 12));
   await chooseLiveStore(page, [wok]);
   await openFirstRecipe(page);
-  await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
-  await closeRecipe(page);
+  await addToBasket(page);
   await openWeek(page);
 
   const calendar = page.getByRole("region", { name: "Kalender" });
@@ -208,8 +203,7 @@ test("kalenderns väljare visar matlådorna i appens lista, inom skärmen, och g
 }) => {
   await chooseLiveStore(page, [wok]);
   await openFirstRecipe(page);
-  await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
-  await closeRecipe(page);
+  await addToBasket(page);
   await openWeek(page);
   const calendar = page.getByRole("region", { name: "Kalender" });
 
@@ -254,8 +248,7 @@ test.describe("inköpslistan", () => {
   test.beforeEach(async ({ page }) => {
     await chooseLiveStore(page, [wok]);
     await openFirstRecipe(page);
-    await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
-    await closeRecipe(page);
+    await addToBasket(page);
     await openWeek(page);
     await openShopping(page);
     await expect(progress(page)).toHaveText("0 av 3 klara");

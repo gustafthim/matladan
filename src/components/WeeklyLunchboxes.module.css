@@ -61,11 +61,6 @@
   border-radius: var(--radius);
   cursor: pointer;
   touch-action: manipulation;
-  transition: scale 120ms ease-out;
-}
-
-.change:active {
-  scale: 0.96;
 }
 
 .change:focus-visible {
@@ -265,7 +260,7 @@
 
 .card:has(.cardTitle:active) {
   translate: none;
-  scale: 0.98;
+  scale: var(--press-large);
   transition-duration: 120ms;
 }
 
@@ -293,7 +288,9 @@
   padding: 0 4px;
 }
 
+/* The whole card sinks under the finger (above), not its title on its own (globals.css, the shared press). */
 .cardTitle {
+  --press-to: 1;
   font-size: 1rem;
   line-height: 1.25;
   font-weight: 700;

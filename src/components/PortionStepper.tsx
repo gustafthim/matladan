@@ -1,5 +1,6 @@
 "use client";
 
+import { useBumpOnChange } from "@/lib/motion/feedback";
 import { MAX_PORTIONS } from "@/lib/plan/plan";
 import styles from "./PortionStepper.module.css";
 
@@ -16,6 +17,7 @@ interface PortionStepperProps {
 
 /** − 14 matlådor +: Apple's stepper, with the count between the buttons. */
 export function PortionStepper({ value, onChange, label, min = 1, tour }: PortionStepperProps) {
+  const count = useBumpOnChange<HTMLOutputElement>(value);
   return (
     <div className={styles.stepper} role="group" aria-label={label} data-tour={tour}>
       <button
@@ -27,7 +29,7 @@ export function PortionStepper({ value, onChange, label, min = 1, tour }: Portio
       >
         <span aria-hidden="true">−</span>
       </button>
-      <output className={styles.value} aria-live="polite">
+      <output ref={count} className={styles.value} aria-live="polite">
         {value} {value === 1 ? "matlåda" : "matlådor"}
       </output>
       <button

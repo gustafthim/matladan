@@ -81,12 +81,17 @@
   background: var(--cream);
   border-radius: var(--radius);
   box-shadow: var(--shadow-row);
-  transition: transform 120ms ease-out;
+  transition: scale var(--press-time) var(--ease-calm);
   -webkit-tap-highlight-color: transparent;
 }
 
+/* The whole card sinks, not its title. */
+.cardTitle {
+  --press-to: 1;
+}
+
 .card:has(.cardTitle:active) {
-  transform: scale(0.98);
+  scale: var(--press-large);
 }
 
 .card:has(.cardTitle:focus-visible) {
@@ -141,5 +146,10 @@
 @media (prefers-reduced-motion: reduce) {
   .card {
     transition: none;
+  }
+
+  .card:has(.cardTitle:active) {
+    scale: none;
+    filter: brightness(0.94);
   }
 }

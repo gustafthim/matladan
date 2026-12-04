@@ -355,6 +355,17 @@
   gap: 8px;
   font-size: 1rem;
   color: var(--ink-muted);
+  /* It comes into view as the chevron turns, rather than at once. */
+  transition:
+    opacity 200ms ease-out,
+    translate 240ms var(--ease-calm);
+}
+
+@starting-style {
+  .details {
+    opacity: 0;
+    translate: 0 -4px;
+  }
 }
 
 .details[hidden] {
@@ -397,8 +408,17 @@
   cursor: pointer;
   touch-action: manipulation;
   transition:
-    scale 100ms ease-out,
-    background-color 160ms ease-out;
+    scale var(--press-time) var(--ease-calm),
+    background-color 160ms ease-out,
+    border-color 160ms ease-out,
+    color 160ms ease-out;
+}
+
+/* Tapped: the row is on its way to that section. */
+.choice[data-chosen] {
+  color: var(--ink);
+  background: var(--tomato);
+  border-color: var(--tomato);
 }
 
 .choice .icon {
@@ -410,10 +430,6 @@
   .choice:hover {
     background: var(--cream);
   }
-}
-
-.choice:active {
-  scale: 0.97;
 }
 
 .choice:focus-visible {
@@ -521,11 +537,6 @@
   border-radius: var(--radius);
   box-shadow: var(--shadow-row);
   touch-action: manipulation;
-  transition: scale 100ms ease-out;
-}
-
-.primary:active {
-  scale: 0.97;
 }
 
 .primary:focus-visible {
@@ -595,16 +606,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .details {
+    transition: none;
+  }
+
   .chevron,
   .icon,
   .choice,
   .primary {
     transition: none;
-  }
-
-  .choice:active,
-  .primary:active {
-    scale: none;
   }
 
   .done {

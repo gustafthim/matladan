@@ -150,7 +150,6 @@
   border-radius: var(--radius);
   cursor: pointer;
   touch-action: manipulation;
-  transition: scale 100ms ease-out;
 }
 
 .primary {
@@ -165,11 +164,6 @@
   border-color: var(--line);
 }
 
-.primary:active,
-.secondary:active {
-  scale: 0.97;
-}
-
 .primary:focus-visible,
 .secondary:focus-visible {
   outline: 3px solid var(--tomato);
@@ -180,10 +174,5 @@
   .primary,
   .secondary {
     transition: none;
-  }
-
-  .primary:active,
-  .secondary:active {
-    scale: none;
   }
 }

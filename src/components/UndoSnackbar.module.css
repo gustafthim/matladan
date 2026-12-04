@@ -61,11 +61,6 @@
   border-radius: var(--radius);
   cursor: pointer;
   touch-action: manipulation;
-  transition: scale 100ms ease-out;
-}
-
-.undo:active {
-  scale: 0.96;
 }
 
 .undo:focus-visible {

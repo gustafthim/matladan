@@ -219,14 +219,24 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.result:hover,
 .result:focus-visible {
   background: var(--cream-shade);
+}
+
+/* Only under a pointer: on a phone a hover would stay on the result after the tap. */
+@media (hover: hover) {
+  .result:hover {
+    background: var(--cream-shade);
+  }
 }
 
 .result:focus-visible {
   outline: 3px solid var(--tomato);
   outline-offset: -3px;
+}
+
+.result {
+  --press-to: var(--press-large);
 }
 
 .result:active {

@@ -20,11 +20,6 @@
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: scale 120ms ease-out;
-}
-
-.toggle:active {
-  scale: 0.96;
 }
 
 .toggle:focus-visible {

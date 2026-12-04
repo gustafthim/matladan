@@ -35,6 +35,10 @@ describe("cleanProductName", () => {
     ["Stekfläsk rimmat och skivat 375g Tulip", "stekfläsk"],
     ["Västerbottensost® 450g 33%", "västerbottensost"],
     ["Salladslök ca 125g Klass 1", "salladslök"],
+    // "Färsk" (fresh) goes as a state, "färs" (mince) stays: the owner saw this lövbiff by "500 g nötfärs" at ICA.
+    ["Lövbiff Färsk ca 500g Hacksta Köttdisk", "lövbiff"],
+    ["Nötfärs 12% 500g", "nötfärs"],
+    ["Färs av nöt", "färs av nöt"],
   ])("%s → %s", (raw, cleaned) => {
     expect(cleanProductName(raw)).toBe(cleaned);
   });

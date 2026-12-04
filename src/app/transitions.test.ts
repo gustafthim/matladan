@@ -25,3 +25,19 @@ describe("view transitions", () => {
     expect([...styled].filter((type) => !(VIEW_TYPES as readonly string[]).includes(type))).toEqual([]);
   });
 });
+
+describe("motion a phone can keep up with", () => {
+  const sheets = [...modules.map((file) => [file, readFileSync(join(src, file), "utf8")]), ["globals.css", globals]];
+
+  // A backdrop blur that animates is redrawn every frame. The sticky search bar did it each time it stuck or came
+  // loose, mid-scroll, which an iPhone can't keep smooth: switch the blur and fade what is over it.
+  it.each(sheets)("never animates a backdrop blur in %s", (_, css) => {
+    expect(css).not.toMatch(/transition(?:-property)?:[^;{}]*backdrop-filter/);
+  });
+
+  // `scale: 1` is still a transform: it made a card's title link the containing block of its overlay, which shrank
+  // to the title mid-tap, so a tap anywhere else on the card missed the link. No press is `none`.
+  it.each(sheets)("turns the press off with none, not 1, in %s", (_, css) => {
+    expect(css).not.toMatch(/--press-to:\s*1\s*;/);
+  });
+});

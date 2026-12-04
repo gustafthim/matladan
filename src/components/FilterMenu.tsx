@@ -1,17 +1,27 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { useBumpOnChange } from "@/lib/motion/feedback";
-import { FILTER_GROUP_LABELS, groupFilters, type Filter } from "@/lib/recipes/filter";
+import { FILTER_GROUP_LABELS, groupFilters, MAX_ITEMS, type Filter } from "@/lib/recipes/filter";
 import { useSpaceBelow } from "@/lib/useSpaceBelow";
 import styles from "./FilterMenu.module.css";
 
 /** About two rows of chips and the buttons: the open panel never gets shorter than this. */
 const MIN_PANEL_PX = 220;
 
+/** The most items to buy at full price, `MAX_ITEMS` for no limit, and how to change it. */
+interface ItemLimitProps {
+  value: number;
+  onChange: (value: number) => void;
+}
+
 interface FilterMenuProps {
   filters: readonly Filter[];
   chosen: ReadonlySet<string>;
+  /** How many filters are in use: the chosen chips and a set item limit. */
+  inUse: number;
+  /** The item limit's slider, in "Tid och inköp", where it narrows the recipes. */
+  itemLimit?: ItemLimitProps;
   /** How many recipes the chosen filters leave, for the close button. */
   matching: number;
   onToggle: (id: string) => void;
@@ -19,9 +29,9 @@ interface FilterMenuProps {
 }
 
 /** A "Filter" button opening every filter in a panel that floats over the page, grouped by kind. */
-export function FilterMenu({ filters, chosen, matching, onToggle, onClear }: FilterMenuProps) {
+export function FilterMenu({ filters, chosen, inUse, itemLimit, matching, onToggle, onClear }: FilterMenuProps) {
   const [open, setOpen] = useState(false);
-  const count = useBumpOnChange<HTMLSpanElement>(chosen.size);
+  const count = useBumpOnChange<HTMLSpanElement>(inUse);
   const panelId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const rootRef = useSpaceBelow<HTMLDivElement>(open, MIN_PANEL_PX);
@@ -40,18 +50,18 @@ export function FilterMenu({ filters, chosen, matching, onToggle, onClear }: Fil
         className={styles.trigger}
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={chosen.size > 0 ? `Filter, ${chosen.size} valda` : "Filter"}
+        aria-label={inUse > 0 ? `Filter, ${inUse} valda` : "Filter"}
         onClick={() => setOpen(!open)}
       >
         Filter
-        {chosen.size > 0 && (
+        {inUse > 0 && (
           <span ref={count} className={styles.count} aria-hidden="true">
-            {chosen.size}
+            {inUse}
           </span>
         )}
       </button>
       <div id={panelId} className={styles.panel} role="group" aria-label="Filter" hidden={!open}>
-        {groupFilters(filters).map(({ group, filters: inGroup }) => (
+        {groupFilters(filters, itemLimit ? ["effort"] : []).map(({ group, filters: inGroup }) => (
           <div key={group} className={styles.section} role="group" aria-label={FILTER_GROUP_LABELS[group]}>
             {inGroup.map((filter) => (
               <button
@@ -64,10 +74,11 @@ export function FilterMenu({ filters, chosen, matching, onToggle, onClear }: Fil
                 {filter.label}
               </button>
             ))}
+            {group === "effort" && itemLimit && <ItemLimit {...itemLimit} />}
           </div>
         ))}
         <div className={styles.actions}>
-          {chosen.size > 0 && (
+          {inUse > 0 && (
             <button type="button" className={styles.clear} onClick={onClear}>
               Rensa
             </button>
@@ -77,6 +88,40 @@ export function FilterMenu({ filters, chosen, matching, onToggle, onClear }: Fil
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * A slider for the most items to buy at full price, from 1 to `MAX_ITEMS`, where the top means no limit. A
+ * visible label and value, as the owner asked; a screen reader hears the value as text ("Högst 12 varor").
+ */
+function ItemLimit({ value, onChange }: ItemLimitProps) {
+  const id = useId();
+  const unlimited = value >= MAX_ITEMS;
+  // How far along the track the thumb is, 0 to 1, for the tomato fill up to it (WebKit has no progress part).
+  const fill = (value - 1) / (MAX_ITEMS - 1);
+
+  return (
+    <div className={styles.range}>
+      <div className={styles.rangeHead}>
+        <label htmlFor={id}>Varor att köpa</label>
+        <span className={styles.rangeValue} aria-hidden="true">
+          {unlimited ? "Ingen gräns" : `Högst ${value}`}
+        </span>
+      </div>
+      <input
+        id={id}
+        type="range"
+        className={styles.slider}
+        min={1}
+        max={MAX_ITEMS}
+        step={1}
+        value={value}
+        aria-valuetext={unlimited ? "Ingen gräns" : `Högst ${value} ${value === 1 ? "vara" : "varor"}`}
+        style={{ "--fill": fill } as CSSProperties}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
     </div>
   );
 }

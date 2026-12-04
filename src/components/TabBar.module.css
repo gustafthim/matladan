@@ -72,7 +72,7 @@
 
 /* The capsule round the icon sinks, not the whole tab. */
 .tab {
-  --press-to: 1;
+  --press-to: none;
 }
 
 .tab:active .iconWrap {

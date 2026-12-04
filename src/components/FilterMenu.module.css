@@ -66,8 +66,10 @@
   left: 0;
   right: 0;
   z-index: 5;
-  /* --space-below is set by FilterMenu while the panel is open. */
-  max-height: min(480px, var(--space-below, 60vh));
+  /* --space-below is set by FilterMenu while the panel is open; the tab bar covers the bottom of it, so the panel,
+     with "Visa N matlådor" at its foot, ends above the bar. */
+  --tab-bar-room: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
+  max-height: min(480px, calc(var(--space-below, 60dvh) - var(--tab-bar-room)));
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 14px 14px 0;
@@ -91,6 +93,13 @@
   .panel {
     opacity: 0;
     scale: 0.97;
+  }
+}
+
+/* Above the floating dock on a wider screen (TabBar.module.css): its tabs, their padding and the gap under it. */
+@media (min-width: 601px) {
+  .panel {
+    --tab-bar-room: calc(var(--tab-bar-height) + 14px + var(--dock-gap) + env(safe-area-inset-bottom));
   }
 }
 
@@ -170,7 +179,106 @@
   }
 }
 
+/* The item limit: its label and value over a slider, the width of the panel. */
+.range {
+  flex-basis: 100%;
+  display: grid;
+  gap: 2px;
+}
+
+.rangeHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.rangeValue {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A slider in the palette, the same in WebKit, Chromium and Firefox: an oat track filled in tomato up to a cream
+   thumb with an ink rim. The thumb is 44px to the finger (a transparent border around a 28px disc), and the
+   whole row is 48px tall. --fill (0 to 1, set by FilterMenu) is where the thumb's middle is. */
+.slider {
+  --track: 8px;
+  --thumb: 44px;
+  --thumb-edge: 8px;
+  width: 100%;
+  height: 48px;
+  margin: 0;
+  font: inherit;
+  background: transparent;
+  border-radius: var(--radius);
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: var(--track);
+  background: linear-gradient(
+    to right,
+    var(--tomato) calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--fill, 1)),
+    var(--oat) 0
+  );
+  border-radius: 999px;
+}
+
+.slider::-webkit-slider-thumb {
+  box-sizing: border-box;
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: calc((var(--track) - var(--thumb)) / 2);
+  background: var(--cream);
+  background-clip: padding-box;
+  border: var(--thumb-edge) solid transparent;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--ink);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: transform var(--press-time) var(--ease-calm);
+}
+
+/* Held, the thumb grows a little under the finger, so the drag is felt to have caught. */
+.slider:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+
+.slider::-moz-range-track {
+  height: var(--track);
+  background: var(--oat);
+  border-radius: 999px;
+}
+
+.slider::-moz-range-progress {
+  height: var(--track);
+  background: var(--tomato);
+  border-radius: 999px;
+}
+
+.slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--thumb);
+  height: var(--thumb);
+  background: var(--cream);
+  background-clip: padding-box;
+  border: var(--thumb-edge) solid transparent;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--ink);
+  transition: transform var(--press-time) var(--ease-calm);
+}
+
+.slider:active::-moz-range-thumb {
+  transform: scale(1.12);
+}
+
 .chip:focus-visible,
+.slider:focus-visible,
 .clear:focus-visible,
 .done:focus-visible {
   outline: 3px solid var(--tomato);
@@ -219,5 +327,21 @@
   .panel,
   .chip {
     transition: none;
+  }
+
+  .slider::-webkit-slider-thumb {
+    transition: none;
+  }
+
+  .slider:active::-webkit-slider-thumb {
+    transform: none;
+  }
+
+  .slider::-moz-range-thumb {
+    transition: none;
+  }
+
+  .slider:active::-moz-range-thumb {
+    transform: none;
   }
 }

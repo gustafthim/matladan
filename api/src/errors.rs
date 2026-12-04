@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 
+use crate::feedback::{COOLDOWN_SECONDS, FeedbackError};
 use crate::primat::OffersQueryError;
 use crate::query::QueryError;
 use crate::upstream::UpstreamError;
@@ -80,6 +81,36 @@ impl ApiError {
             403,
             "origin_not_allowed",
             "Prisdata serveras bara till Matlådan.",
+        )
+    }
+
+    /// Feedback is for this app's visitors only: browsers on other sites get no answer.
+    pub fn feedback_origin_not_allowed() -> Self {
+        Self::new(
+            403,
+            "origin_not_allowed",
+            "Omdömen tas bara emot från Matlådan.",
+        )
+    }
+
+    /// The same client sent feedback less than a cooldown ago.
+    pub fn feedback_too_soon() -> Self {
+        Self {
+            retry_after: Some(COOLDOWN_SECONDS.to_string()),
+            ..Self::new(
+                429,
+                "feedback_too_soon",
+                "Du skickade nyss ett omdöme. Vänta en minut och försök igen.",
+            )
+        }
+    }
+
+    /// KV refused the write: the feedback is lost unless the visitor sends it again.
+    pub fn feedback_not_saved() -> Self {
+        Self::new(
+            503,
+            "feedback_not_saved",
+            "Omdömet kunde inte sparas just nu. Försök igen.",
         )
     }
 
@@ -163,9 +194,35 @@ impl From<OffersQueryError> for ApiError {
     }
 }
 
+impl From<FeedbackError> for ApiError {
+    fn from(error: FeedbackError) -> Self {
+        Self::new(400, "invalid_feedback", error.message())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bad_feedback_is_a_400_with_its_message() {
+        let error = ApiError::from(FeedbackError::CommentTooLong(501));
+
+        assert_eq!(error.status, 400);
+        assert_eq!(
+            error.body(),
+            r#"{"error":{"code":"invalid_feedback","message":"Högst 500 tecken i `comment`, fick 501."}}"#
+        );
+    }
+
+    #[test]
+    fn feedback_too_soon_is_a_429_with_the_cooldown_as_retry_after() {
+        let error = ApiError::feedback_too_soon();
+
+        assert_eq!(error.status, 429);
+        assert_eq!(error.code, "feedback_too_soon");
+        assert_eq!(error.retry_after.as_deref(), Some("60"));
+    }
 
     #[test]
     fn a_bad_query_is_a_400_with_its_message() {

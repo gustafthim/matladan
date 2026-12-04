@@ -21,6 +21,8 @@ turen hoppades över.
    "Alla tillbaka till listan" hela avdelningen. Ett flerköp som "3 för 10" räknas bara när veckan behöver så
    många, eller när hela erbjudandet är billigare.
 7. När allt är klart visar `/matlador/klart/` vad veckan kostade, vad du sparade och priset per matlåda.
+   Under det frågar ett kort "Hur gick handlingen?": ett betyg 1–5 och en valfri kommentar (högst 500
+   tecken). Efter "Skicka" står det "Tack!", och kortet frågar inte igen samma vecka.
 8. Hemma lagar du från Laga: varukorgens recept med mängderna för dina matlådor och stegen i stor stil att
    bocka av. Recepten sparas med varukorgen, så Laga fungerar utan nät och även när veckan har bytts.
 
@@ -78,6 +80,21 @@ butiks erbjudanden (`/prices?offers=1`), med Primats svar oförändrat. Primats 
 - Utan nyckeln svarar de 503 `price_source_not_configured`. Primats egna felkoder (till exempel
   `tryout_expired`) syns i felmeddelandet.
 
+`POST /feedback` med `{ "rating": 1–5, "comment": "…", "chain": "willys", "demo": false }` (bara `rating`
+krävs) sparar ett omdöme i KV-namnrymden `FEEDBACK` och svarar 204. Ingen databas.
+
+- Nyckeln är `feedback:<ISO-tid>:<slumpsuffix>` och värdet `{ rating, comment, at, chain, demo }`. Inget som
+  pekar ut besökaren sparas, aldrig IP-adressen.
+- Kroppen får vara högst 4 KB, betyget ett heltal 1–5 och kommentaren, efter trim, högst 500 tecken (tecken,
+  inte byte). Annars 400 `invalid_feedback`; en för lång kommentar avvisas, den kortas aldrig.
+- Samma klient kan skicka en gång i minuten (429 `feedback_too_soon` med `Retry-After`): en KV-nyckel med en
+  SHA-256 av `CF-Connecting-IP` som går ut efter 60 sekunder, KV:s kortaste tid. Det är ett farthinder, inte ett
+  lås: KV är eventuellt konsistent, och en IPv4-hash går att vända genom att pröva alla adresser, därför lever
+  den bara en minut och aldrig bredvid ett omdöme.
+- Bara origins i `ALLOWED_ORIGINS` (annars 403 `origin_not_allowed`).
+- Läs omdömena med `npm run feedback` (`scripts/feedback.mjs`): listar `feedback:`-nycklarna med din egen
+  `wrangler login` och skriver ut dem, äldst först, med snittbetyget. Namnrymden skapas vid nästa deploy.
+
 ## Demoläget
 
 Knappen "Demo" i sidhuvudet byter till påhittad data i `public/demo-data.json`: fyra påhittade kedjor
@@ -87,7 +104,7 @@ varje ingrediens har ett pris visas pris per matlåda (andelen av varje förpack
 reapriset när varan är på rea), filtren "Högst 30/40 kr/matlåda" och sorteringen "Billigast först".
 Varukorgen visar då exakt veckokostnad, besparing och pris per matlåda, och inköpslistan har märke och
 förpackning för varje vara. Med riktig data har bara reavarorna pris, så där visas reavarornas summa med "≈".
-Av som standard; valet sparas i webbläsaren. Byt data med `npm run demo-data` (`scripts/demo/`).
+Av som standard; valet sparas i webbläsaren. Ett omdöme från klart-vyn skickas ändå till Worker:n, märkt `demo`. Byt data med `npm run demo-data` (`scripts/demo/`).
 
 ## Datakällor
 

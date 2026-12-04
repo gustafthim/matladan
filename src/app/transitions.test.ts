@@ -34,4 +34,10 @@ describe("motion a phone can keep up with", () => {
   it.each(sheets)("never animates a backdrop blur in %s", (_, css) => {
     expect(css).not.toMatch(/transition(?:-property)?:[^;{}]*backdrop-filter/);
   });
+
+  // `scale: 1` is still a transform: it made a card's title link the containing block of its overlay, which shrank
+  // to the title mid-tap, so a tap anywhere else on the card missed the link. No press is `none`.
+  it.each(sheets)("turns the press off with none, not 1, in %s", (_, css) => {
+    expect(css).not.toMatch(/--press-to:\s*1\s*;/);
+  });
 });

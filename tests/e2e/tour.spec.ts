@@ -55,6 +55,41 @@ async function expectOnScreen(page: Page, locator: Locator) {
   expect(box!.y + box!.height).toBeLessThanOrEqual(screen!.height);
 }
 
+/** No tint around the ring: the rest of the list doesn't look disabled. */
+async function expectUntinted(page: Page) {
+  await expect(page.locator("[data-tour-ring]")).toHaveCSS("box-shadow", "none");
+}
+
+/**
+ * Every row button on screen, above the tab bar and the undo bar, is what a tap at its middle hits: no tint
+ * layer and no bubble over it.
+ */
+async function expectRowButtonsFree(page: Page) {
+  await transitionsDone(page);
+  const { free, covered } = await page.evaluate(() => {
+    const undo = [...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Ångra");
+    const floor = Math.min(
+      document.querySelector("[data-tab-bar]")?.getBoundingClientRect().top ?? innerHeight,
+      undo?.parentElement?.getBoundingClientRect().top ?? innerHeight,
+    );
+    const free: string[] = [];
+    const covered: string[] = [];
+    for (const button of document.querySelectorAll<HTMLElement>('li[data-side="list"] button[data-choice]')) {
+      const box = button.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      const y = box.top + box.height / 2;
+      if (box.height === 0 || y < 0 || y > floor) continue;
+      const hit = document.elementFromPoint(x, y);
+      const name = button.getAttribute("aria-label") ?? "";
+      if (hit && button.contains(hit)) free.push(name);
+      else covered.push(`${name} under ${hit?.outerHTML.slice(0, 80)}`);
+    }
+    return { free, covered };
+  });
+  expect(covered).toEqual([]);
+  expect(free.length).toBeGreaterThan(0);
+}
+
 async function next(page: Page) {
   await bubble(page).getByRole("button", { name: /^(Nästa|Klar)$/ }).click();
 }
@@ -96,6 +131,8 @@ async function press(page: Page, choice: "hemma" | "i korgen") {
 
 /** Drags the first row on the list sideways with the mouse, as a finger would: right to the cart, left home. */
 async function swipe(page: Page, way: "right" | "left") {
+  // Not while a row marked just before is still on its way: the rows under it move up when it is gone.
+  await expect(page.locator("li[data-phase=leaving]")).toHaveCount(0);
   const row = firstRow(page);
   await row.evaluate((element) => element.scrollIntoView({ block: "center" }));
   await transitionsDone(page);
@@ -146,8 +183,10 @@ test("turen går från startsidan till Laga med riktiga tryck, och varje vara ma
 
   // Handla: each way to mark a row, by its button or by a swipe, moves the tour on.
   await expectStep(page, "Tryck Hemma, eller svep åt vänster, på det du redan har hemma.");
+  await expectUntinted(page);
   await press(page, "hemma");
   await expectStep(page, "Tryck I korgen, eller svep åt höger, när varan ligger i korgen.");
+  await expectUntinted(page);
   await swipe(page, "right");
   await expectStep(page, "Erbjudanden som 3 för 10 står på raden, men kolla priset på hyllan.");
   await next(page);
@@ -156,8 +195,17 @@ test("turen går från startsidan till Laga med riktiga tryck, och varje vara ma
   await expectStep(page, "Markera alla varor, hemma eller i korgen, så är du klar.");
   await expect(bubble(page).getByRole("button", { name: /^(Nästa|Klar)$/ })).toHaveCount(0);
   await expect(progress(page)).toHaveText("2 av 4 klara");
-  await press(page, "i korgen");
+  // The rows to mark are plain and free to tap, the bubble above them. Scrolled down, with no room left above
+  // the progress line, the bubble steps aside rather than over the rows, and comes back on the way up.
+  await expectUntinted(page);
+  await expectRowButtonsFree(page);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(page.locator("[data-tour-bubble]")).toBeHidden();
+  await expectRowButtonsFree(page);
+  await page.evaluate(() => window.scrollTo(0, 0));
   await expectStep(page, "Markera alla varor");
+  await press(page, "i korgen");
+  await expect(progress(page)).toHaveText("3 av 4 klara");
   await swipe(page, "left");
   await expect(progress(page)).toHaveText("4 av 4 klara");
   await expect(page.getByRole("heading", { name: "Allt klart!" })).toBeVisible();

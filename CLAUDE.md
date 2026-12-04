@@ -197,6 +197,10 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   is open they go inside it, opened after it, so they are above it and not inert. The bubble is placed by
   script each frame (it follows scrolls, resizes, transitions), faces the element, stays inside the screen
   and clear of the tab bar, and the element scrolls into view with room for it.
+- On Handla's four steps there is no tint (`tint: false`): the visitor marks rows there, and tinted rows look
+  disabled. "Markera alla varor" keeps its bubble above the progress line (`sideOnly`): with no room there
+  (the list scrolled down) the bubble hides rather than cover the rows, and comes back on the way up. Rows on
+  their way off the list are never tour targets, or the tour would jump, and scroll, to the next one.
 - The bubble takes the focus (so a screen reader reads the step); Tab out of it goes to the element, and
   Escape or "Hoppa över guiden" ends the tour for good. No animation under reduced motion, and on Handla the
   first row's peek (it slides left to show "Hemma", right to show "I korgen") is off there too.

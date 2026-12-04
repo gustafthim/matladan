@@ -60,10 +60,10 @@ interface CoachMarkProps {
 }
 
 /**
- * A ring around the step's element, a light tint over the rest, and a bubble beside it with the step's
- * sentence, "Nästa" where the step needs it and "Hoppa över guiden". Both are manual popovers, so they sit in
- * the top layer; with the drawer open they go inside it, opened after it, so they are above it and not inert.
- * Nothing shows until the element is on the page.
+ * A ring around the step's element, a light tint over the rest (unless the step says not), and a bubble
+ * beside it with the step's sentence, "Nästa" where the step needs it and "Hoppa över guiden". Both are manual
+ * popovers, so they sit in the top layer; with the drawer open they go inside it, opened after it, so they
+ * are above it and not inert. Nothing shows until the element is on the page.
  */
 function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
   const { step, last } = active;
@@ -147,6 +147,8 @@ function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
         }}
         popover="manual"
         className={styles.ring}
+        data-tour-ring=""
+        data-tint={step.tint === false ? "off" : undefined}
         aria-hidden="true"
       />
       <div
@@ -218,7 +220,8 @@ const ARROW_INSET = 22;
 
 /**
  * The ring around the element, and the bubble beside it on the side the step prefers, or the other one when
- * it doesn't fit there, inside the screen. The arrow points at the element's middle.
+ * it doesn't fit there, inside the screen; hidden instead when the step keeps to its side. The arrow points
+ * at the element's middle.
  */
 function place(target: HTMLElement, ring: HTMLElement, bubble: HTMLElement, step: Step) {
   const box = target.getBoundingClientRect();
@@ -234,6 +237,7 @@ function place(target: HTMLElement, ring: HTMLElement, bubble: HTMLElement, step
   const room = { below: screen.height - box.bottom - GAP - EDGE, above: box.top - GAP - EDGE };
   const prefer = step.side ?? "below";
   const other = prefer === "below" ? "above" : "below";
+  bubble.toggleAttribute("data-away", Boolean(step.sideOnly) && room[prefer] < height);
   const side =
     room[prefer] >= height ? prefer : room[other] >= height ? other : room.below >= room.above ? "below" : "above";
   const top = clamp(side === "below" ? box.bottom + GAP : box.top - GAP - height, EDGE, screen.height - height - EDGE);
@@ -264,7 +268,9 @@ function reveal(target: HTMLElement, bubble: HTMLElement, step: Step) {
   const box = target.getBoundingClientRect();
   const bottom = bottomOf(target);
   const room = GAP + bubble.offsetHeight + EDGE;
-  const fits = box.top - room >= 0 || box.bottom + room <= bottom;
+  const fitsAbove = box.top - room >= 0;
+  const fitsBelow = box.bottom + room <= bottom;
+  const fits = step.sideOnly ? (step.side === "above" ? fitsAbove : fitsBelow) : fitsAbove || fitsBelow;
   if (box.top >= 0 && box.bottom <= bottom && fits) return;
   const above = step.side === "above";
   const tabBar = window.innerHeight - bottom;

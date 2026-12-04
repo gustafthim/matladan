@@ -11,7 +11,7 @@ import {
   START,
   type Progress,
 } from "./progress";
-import { introSteps, STEPS, viewOf } from "./steps";
+import { introSteps, stepById, STEPS, viewOf } from "./steps";
 
 const at = (main: Progress["main"], intros: Progress["intros"] = {}): Progress => ({ main, intros });
 
@@ -37,6 +37,16 @@ describe("the steps", () => {
     expect(introSteps("handla").map((step) => step.id)).toEqual(["home", "cart", "multibuy", "all"]);
     expect(introSteps("laga").map((step) => step.id)).toEqual(["cook"]);
     for (const step of STEPS.filter((candidate) => candidate.intro)) expect(step.view).toBe(step.intro);
+  });
+
+  it("leave the shopping list untinted while it is marked, and keep the last bubble off the rows", () => {
+    for (const step of introSteps("handla")) expect(step.tint, step.id).toBe(false);
+    expect(stepById("all")).toMatchObject({ side: "above", sideOnly: true });
+    expect(stepById("cost")?.tint).toBeUndefined();
+  });
+
+  it("say which side a bubble keeps to", () => {
+    for (const step of STEPS.filter((candidate) => candidate.sideOnly)) expect(step.side, step.id).toBeDefined();
   });
 });
 

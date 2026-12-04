@@ -18,6 +18,11 @@
   pointer-events: none;
 }
 
+/* Where the visitor marks rows, a tint would make the rest of the list look disabled. */
+.ring[data-tint="off"] {
+  box-shadow: none;
+}
+
 .bubble {
   position: fixed;
   inset: auto;
@@ -45,7 +50,14 @@
   translate: 0 0;
   transition:
     opacity 220ms ease-out,
-    translate 360ms var(--ease-calm);
+    translate 360ms var(--ease-calm),
+    visibility 220ms;
+}
+
+/* No room on the side the step keeps to (Tour.tsx): out of sight, rather than over the rows. */
+.bubble[data-away] {
+  visibility: hidden;
+  opacity: 0;
 }
 
 /* It arrives from a little toward the element it points at. */

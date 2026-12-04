@@ -46,6 +46,13 @@ export interface Step {
   back?: { on: TourEvent; to: StepId };
   /** Where the bubble goes when there is room on both sides; below unless said. */
   side?: "above" | "below";
+  /**
+   * The bubble goes only on `side`: with no room there it hides until there is, rather than cover what the
+   * visitor taps on the other side.
+   */
+  sideOnly?: boolean;
+  /** No tint over the rest of the screen: where the visitor marks rows, tinted rows would look disabled. */
+  tint?: false;
   /** The target row slides this way once and back, to show the swipe (not under reduced motion). */
   peek?: "left" | "right";
   /** The step is also part of a view's first-visit intro. */
@@ -116,6 +123,7 @@ export const STEPS: readonly Step[] = [
     next: true,
     on: "home",
     peek: "left",
+    tint: false,
     intro: "handla",
   },
   {
@@ -126,6 +134,7 @@ export const STEPS: readonly Step[] = [
     next: true,
     on: "cart",
     peek: "right",
+    tint: false,
     intro: "handla",
   },
   {
@@ -135,6 +144,7 @@ export const STEPS: readonly Step[] = [
     targets: ["multibuy", "prices"],
     text: "Erbjudanden som 3 för 10 står på raden, men kolla priset på hyllan.",
     next: true,
+    tint: false,
     intro: "handla",
   },
   {
@@ -145,7 +155,10 @@ export const STEPS: readonly Step[] = [
     text: "Markera alla varor, hemma eller i korgen, så är du klar.",
     on: "all-done",
     catchUp: true,
+    // Above, over the title: below it would cover the rows to mark.
     side: "above",
+    sideOnly: true,
+    tint: false,
     intro: "handla",
   },
   {

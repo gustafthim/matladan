@@ -1,13 +1,24 @@
 import type { Locator, Page } from "@playwright/test";
 
+declare global {
+  interface Document {
+    /** The view transition running now, or null. TypeScript's DOM types don't have it yet. */
+    readonly activeViewTransition?: ViewTransition | null;
+  }
+}
+
 /**
  * Waits for the running view transition, and any other animation that ends (an endless one never does).
  * Measure the layout or start the next navigation after it. Mid-slide the page is still moving, and on a
  * slow CI machine WebKit never finished a navigation started while the previous one was still running.
  */
 export async function transitionsDone(page: Page): Promise<void> {
-  await page.evaluate(() =>
-    Promise.all(
+  await page.evaluate(async () => {
+    // A view transition that has updated the page but not yet started its animations is in no list of
+    // animations, and the new view's heading is already there: wait for the transition itself first.
+    // `finished` rejects only when the update failed, and then it is over too.
+    await document.activeViewTransition?.finished.catch(() => undefined);
+    await Promise.all(
       document
         .getAnimations()
         // A finished one needs no wait, and WebKit can crash the page on the `finished` promise of a view
@@ -16,8 +27,8 @@ export async function transitionsDone(page: Page): Promise<void> {
         .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
         // Scrolling cancels some animations, which rejects `finished`: a cancelled animation is done too.
         .map((animation) => animation.finished.catch(() => undefined)),
-    ),
-  );
+    );
+  });
 }
 
 /** A tab of the tab bar, by its label: "Matlådor", "Veckan", "Handla" or "Laga". */

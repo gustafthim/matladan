@@ -169,35 +169,55 @@ test("en ny vy kommer in under flikfältet, aldrig över det", async ({ page, br
   }
 });
 
-/** Pauses every animation of the next view transition as soon as it starts. */
+type Frozen = Window & { frozen?: Promise<boolean> };
+
+/**
+ * Pauses every animation of the next view transition, the one the next navigation starts, as soon as they start.
+ * `window.frozen` tells whether it did: false when that transition was skipped or over first, or none came.
+ */
 async function freezeNextTransition(page: Page) {
   await page.evaluate(() => {
-    const frozen = new Promise<void>((resolve) => {
-      const freeze = () => {
-        const animations = document.getAnimations().filter((animation) => {
-          return (animation.effect as KeyframeEffect | null)?.pseudoElement?.startsWith("::view-transition");
-        });
-        if (animations.length === 0) return requestAnimationFrame(freeze);
-        animations.forEach((animation) => animation.pause());
-        resolve();
+    // One still running is not the next one: frozen, its overlay would take the click for good.
+    const running = document.activeViewTransition;
+    const giveUp = performance.now() + 5000;
+    (window as Frozen).frozen = new Promise<boolean>((resolve) => {
+      const awaitNext = () => {
+        const transition = document.activeViewTransition;
+        if (!transition || transition === running) {
+          if (performance.now() > giveUp) return resolve(false);
+          return requestAnimationFrame(awaitNext);
+        }
+        transition.finished.then(() => resolve(false));
+        transition.ready.then(
+          () => {
+            for (const animation of document.getAnimations()) {
+              const effect = animation.effect as KeyframeEffect | null;
+              if (effect?.pseudoElement?.startsWith("::view-transition")) animation.pause();
+            }
+            resolve(true);
+          },
+          () => resolve(false),
+        );
       };
-      requestAnimationFrame(freeze);
+      awaitNext();
     });
-    (window as Window & { frozen?: Promise<void> }).frozen = frozen;
   });
 }
 
-/** Moves the frozen view transition to `time` ms after its start, or lets it play on from there with `null`. */
+/** Moves the frozen view transition to `time` ms after its start, or ends it with `null`. */
 async function seekTransition(page: Page, time: number | null) {
-  await page.evaluate(async (time) => {
-    await (window as Window & { frozen?: Promise<void> }).frozen;
+  const frozen = await page.evaluate(async (time) => {
+    if (!(await (window as Frozen).frozen)) return false;
     for (const animation of document.getAnimations()) {
       const effect = animation.effect as KeyframeEffect | null;
       if (!effect?.pseudoElement?.startsWith("::view-transition")) continue;
-      if (time === null) animation.play();
+      // `play()` would start one that is already past its end over again.
+      if (time === null) animation.finish();
       else animation.currentTime = time;
     }
+    return true;
   }, time);
+  expect(frozen, "the tab switch ran a view transition that could be paused").toBe(true);
   // Two frames, so the seeked state is on screen.
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }

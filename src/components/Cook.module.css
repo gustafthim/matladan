@@ -11,7 +11,7 @@
     transition: translate 380ms cubic-bezier(0.32, 0.72, 0, 1);
   }
 
-  .view:has(dialog[open]) {
+  .view:has(dialog[open]:not([data-leaving])) {
     translate: calc(-1 * max(0px, min(996px - 50vw, 50vw - 420px))) 0;
   }
 }

@@ -72,6 +72,16 @@
   }
 }
 
+/* On its way out (`leave` in Drawer.tsx): still open, so still drawn in Safari, it slides out the way it came
+   and its veil lifts; then it closes. Into a card it shrinks by script instead (`data-grow`). */
+.drawer[open][data-leaving]:not([data-grow]) {
+  translate: calc(100% + 24px) 0;
+}
+
+.drawer[open][data-leaving]::backdrop {
+  background: transparent;
+}
+
 /* Fills the dialog, so a tap on the dialog itself is a tap on the backdrop. */
 .content {
   min-height: 100%;
@@ -157,6 +167,10 @@
     }
   }
 
+  .drawer[open][data-leaving]:not([data-grow]) {
+    translate: 0 100%;
+  }
+
   .content {
     padding: 20px 20px calc(28px + env(safe-area-inset-bottom));
   }
@@ -189,6 +203,11 @@
 
   .drawer[open] {
     opacity: 1;
+  }
+
+  .drawer[open][data-leaving]:not([data-grow]) {
+    translate: none;
+    opacity: 0;
   }
 
   @starting-style {

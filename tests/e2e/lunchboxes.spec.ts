@@ -436,6 +436,51 @@ test("lådan växer ur kortet man trycker på och krymper tillbaka in i det", as
 });
 
 /**
+ * Closes the drawer with its ✕ and says how it looks in the same moment: Safari hides a dialog the moment it
+ * closes, so the drawer must still be open, drawn and moving while it leaves.
+ */
+async function closeAndLook(page: Page) {
+  return page.evaluate(() => {
+    const dialog = document.querySelector("dialog")!;
+    dialog.querySelector<HTMLButtonElement>('button[aria-label="Stäng"]')!.click();
+    return {
+      open: dialog.open,
+      drawn: getComputedStyle(dialog).display !== "none",
+      leaving: dialog.hasAttribute("data-leaving"),
+      intoCard: dialog.hasAttribute("data-grow"),
+      moving: dialog.getAnimations().length > 0,
+    };
+  });
+}
+
+test("lådan syns hela vägen in i kortet innan den stängs", async ({ page }) => {
+  await serve(page, { recipes: [wok, soup] });
+  await chooseStore(page);
+  await expect(ideas(page)).toHaveCount(2);
+  await transitionsDone(page);
+
+  await wokLink(page).click();
+  await expect(drawer(page)).toBeVisible();
+  await transitionsDone(page);
+  expect(await closeAndLook(page)).toEqual({ open: true, drawn: true, leaving: true, intoCard: true, moving: true });
+  await expect(drawer(page)).toBeHidden();
+  await expect(wokLink(page)).toBeFocused();
+});
+
+test("lådan syns hela vägen ut när den glider bort, innan den stängs", async ({ page }) => {
+  await serve(page, recipes(10));
+  await chooseStore(page);
+  await expect(ideas(page)).toHaveCount(10);
+  // Opened from its address, with its card out of sight below, it slides in and out instead.
+  await page.goto("./matlador/?recept=r10");
+  await expect(drawer(page)).toBeVisible();
+  await transitionsDone(page);
+  expect(await closeAndLook(page)).toEqual({ open: true, drawn: true, leaving: true, intoCard: false, moving: true });
+  await expect(drawer(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/matlador\/$/);
+});
+
+/**
  * A tap on the card's drawing, away from its title: a finger on a phone, the mouse elsewhere. The press must not
  * shrink the title link's overlay, which covers the card, to the title mid-tap, or the tap misses the link.
  */

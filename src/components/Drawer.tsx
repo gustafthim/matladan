@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useReducer, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useReducer, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { reducedMotion } from "@/lib/motion/feedback";
 import styles from "./Drawer.module.css";
 
@@ -30,12 +30,12 @@ interface DrawerProps {
  * A modal drawer over a view: a side panel on a wide screen, a full-height sheet on a phone. The native
  * dialog moves focus in, keeps it there and closes on Escape. The address opens and closes it
  * (useDrawerAddress), so a reload, a shared link and Back and Forward all show the same. Opened from a card
- * that is on screen (`origin`), it grows out of the card and shrinks back into it; otherwise it slides.
+ * that is on screen (`origin`), it grows out of the card and shrinks back into it; otherwise it slides. It
+ * leaves before it closes (`leave`), so it stays in sight on its way out in every browser.
  */
 export function Drawer({ id, titleId, onClosed, children, origin }: DrawerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closingForAddress = useRef(false);
-  const landing = useRef<DrawerLanding | undefined>(undefined);
   const pressedOutside = useRef(false);
   const [shown, setShown] = useState(id);
   if (id && id !== shown) setShown(id);
@@ -43,7 +43,9 @@ export function Drawer({ id, titleId, onClosed, children, origin }: DrawerProps)
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    if (id && !dialog.open) {
+    // Forward to a recipe while the drawer was on its way out: it stays.
+    if (id && leaving(dialog)) stay(dialog);
+    else if (id && !dialog.open) {
       const card = onScreen(origin?.(id));
       settle(dialog);
       dialog.toggleAttribute("data-grow", Boolean(card));
@@ -55,11 +57,13 @@ export function Drawer({ id, titleId, onClosed, children, origin }: DrawerProps)
     }
     if (!id && dialog.open) {
       closingForAddress.current = true;
-      dialog.close();
+      leave(dialog, backInto(shown ? origin?.(shown) : null));
     }
-  }, [id, titleId, origin]);
+  }, [id, titleId, origin, shown]);
 
-  const close = () => dialogRef.current?.close();
+  const close = () => {
+    if (dialogRef.current) leave(dialogRef.current, backInto(shown ? origin?.(shown) : null));
+  };
   // The content asks, and an effect closes: the content is drawn in render, where the dialog's ref is off limits.
   const [closeAsked, ask] = useReducer(
     (asked: { count: number; landing?: DrawerLanding }, landing: DrawerLanding | undefined) => ({
@@ -70,24 +74,26 @@ export function Drawer({ id, titleId, onClosed, children, origin }: DrawerProps)
   );
   const askToClose = (into?: DrawerLanding) => ask(into);
   useEffect(() => {
-    if (closeAsked.count === 0) return;
-    landing.current = closeAsked.landing;
-    dialogRef.current?.close();
+    const { count, landing } = closeAsked;
+    if (count === 0 || !dialogRef.current) return;
+    const target = onScreen(landing?.into());
+    leave(dialogRef.current, target && { to: target, land: true }, landing?.landed);
   }, [closeAsked]);
   const handleClose = () => {
     const byVisitor = !closingForAddress.current;
     closingForAddress.current = false;
-    const landed = landing.current;
-    landing.current = undefined;
-    // Still drawn while it leaves (Drawer.module.css): into where the content sent it, back into its card, or
-    // out to the side.
     const dialog = dialogRef.current;
-    const target = landed ? onScreen(landed.into()) : shown ? onScreen(origin?.(shown)) : null;
-    if (dialog) dialog.toggleAttribute("data-grow", Boolean(target));
-    if (dialog && target && landed) land(dialog, target).finished.then(landed.landed, () => {});
-    else if (dialog && target) shrink(dialog, target);
-    else landed?.landed?.();
+    // Closed by the browser itself, not by `leave` (a back gesture): where the browser keeps a closing dialog
+    // drawn, it slides out by CSS.
+    if (dialog && !leaving(dialog)) dialog.removeAttribute("data-grow");
+    dialog?.removeAttribute("data-leaving");
     if (shown) onClosed(shown, byVisitor);
+  };
+  // Escape takes the drawer out as ✕ does, rather than the browser closing it at once.
+  const escaped = (event: KeyboardEvent<HTMLDialogElement>) => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    event.preventDefault();
+    close();
   };
   // A tap on the backdrop lands on the dialog itself; the drawer's content fills it everywhere else.
   const pressed = (event: PointerEvent<HTMLDialogElement>) => {
@@ -104,6 +110,7 @@ export function Drawer({ id, titleId, onClosed, children, origin }: DrawerProps)
       className={styles.drawer}
       aria-labelledby={titleId}
       onClose={handleClose}
+      onKeyDown={escaped}
       onPointerDown={pressed}
       onPointerUp={released}
     >
@@ -130,7 +137,7 @@ export function DrawerMessage({ titleId, children }: { titleId: string; children
   );
 }
 
-/** How long the drawer takes to shrink into its card: within the 380ms it stays drawn as it closes (`--drawer-time`). */
+/** How long the drawer takes to shrink into its card, a little under its slide (`--drawer-time`). */
 const SHRINK_MS = 360;
 const GROW_MS = 460;
 
@@ -140,6 +147,53 @@ function onScreen(element: HTMLElement | null | undefined): DOMRect | null {
   const box = element.getBoundingClientRect();
   if (!box || box.width === 0 || box.bottom <= 0 || box.top >= window.innerHeight) return null;
   return box;
+}
+
+/** Where the drawer goes as it leaves: into an element on screen, shrinking (`land` keeps it in sight longer). */
+type Exit = { to: DOMRect; land: boolean } | null;
+
+/** Back into the card the drawer was opened from, while that is on screen; null slides it out instead. */
+function backInto(card: HTMLElement | null | undefined): Exit {
+  const box = onScreen(card);
+  return box && { to: box, land: false };
+}
+
+function leaving(dialog: HTMLDialogElement): boolean {
+  return dialog.hasAttribute("data-leaving");
+}
+
+/**
+ * Takes the drawer out while it is still open, then closes it and calls `landed`: into `exit`, or out to the side
+ * (down, on a phone) by CSS (`data-leaving`), its backdrop fading as it goes. Closing first and animating after
+ * would be simpler, but Safari has no `overlay` transition: it hides a dialog the moment it closes, so the slide,
+ * the shrink into the card and the backdrop's fade all vanished at once.
+ */
+function leave(dialog: HTMLDialogElement, exit: Exit, landed?: () => void) {
+  if (!dialog.open || leaving(dialog)) return;
+  dialog.toggleAttribute("data-grow", Boolean(exit));
+  dialog.setAttribute("data-leaving", "");
+  const out = exit ? [(exit.land ? land : shrink)(dialog, exit.to)] : slideOut(dialog);
+  // An animation stopped because the drawer stays (`stay`) rejects, and then it doesn't close.
+  Promise.all(out.map((animation) => animation.finished)).then(
+    () => {
+      landed?.();
+      dialog.close();
+    },
+    () => {},
+  );
+}
+
+/** The CSS transitions `data-leaving` starts: the slide, or the fade under reduced motion. */
+function slideOut(dialog: HTMLDialogElement): Animation[] {
+  // Reading the style applies `data-leaving`, so its transitions exist.
+  void getComputedStyle(dialog).translate;
+  return dialog.getAnimations().filter((animation) => animation instanceof CSSTransition);
+}
+
+/** Back in, from on its way out: what was taking it out stops, so it doesn't close. */
+function stay(dialog: HTMLDialogElement) {
+  dialog.removeAttribute("data-leaving");
+  settle(dialog);
 }
 
 /** The drawer laid over the card: moved and stretched from its top left corner (`data-grow` in the CSS). */
@@ -188,8 +242,9 @@ function grow(dialog: HTMLDialogElement, card: DOMRect) {
 }
 
 /** Back into the card: the content fades first, and the drawer melts into the card as it lands on it. */
-function shrink(dialog: HTMLDialogElement, card: DOMRect) {
-  dialog.animate(
+function shrink(dialog: HTMLDialogElement, card: DOMRect): Animation {
+  dialog.firstElementChild?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: "ease-in", fill: "forwards" });
+  return dialog.animate(
     [
       { transform: "none", opacity: 1 },
       { opacity: 1, offset: 0.6 },
@@ -197,7 +252,6 @@ function shrink(dialog: HTMLDialogElement, card: DOMRect) {
     ],
     { duration: SHRINK_MS, easing: drawerEase(dialog), fill: "forwards" },
   );
-  dialog.firstElementChild?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: "ease-in", fill: "forwards" });
 }
 
 /**

@@ -227,7 +227,9 @@ the table).
     one, over 700ms on `--ease-camera`.
   - Opened from its card while the card is on screen, the recipe drawer grows out of the card and shrinks back
     into it (`origin` on `Drawer`, `data-recipe-card` on the card), on the drawer's own curve so it answers the
-    tap at once; otherwise it slides in from the side.
+    tap at once; otherwise it slides in from the side. It leaves while still open and closes once it is out
+    (`leave` in `Drawer.tsx`, `data-leaving`), Escape included: Safari has no `overlay` transition and hides a
+    dialog the moment it closes, so closing first left nothing to see leave.
   - All of it turns off under reduced motion: views swap, the drawer fades where it stands, the table cuts.
 - The tab bar is its own layer in a transition (`view-transition-name: tab-bar`), above the views, still, and
   without a cross-fade. Name layers in `globals.css`, never in a CSS module: CSS Modules hash the name, and the

@@ -81,13 +81,21 @@ butiks erbjudanden (`/prices?offers=1`), med Primats svar oförändrat. Primats 
 ## Demoläget
 
 Knappen "Demo" i sidhuvudet byter till påhittad data i `public/demo-data.json`: fyra påhittade kedjor
-(inga riktiga kedjenamn, så att påhittade priser inte kan tas för riktiga), tolv butiker, en hel prislista
+(inga riktiga kedjenamn, så att påhittade priser inte kan tas för riktiga), 21 butiker med påhittade koordinater
+(Stockholm, Göteborg, Malmö och Uppsala har tre–fyra butiker var inom några kilometer), en hel prislista
 per butik med veckans erbjudanden och egna lunchrecept med mängder. Då anropas ingen API, och eftersom
 varje ingrediens har ett pris visas pris per matlåda (andelen av varje förpackning receptet använder, med
 reapriset när varan är på rea), filtren "Högst 30/40 kr/matlåda" och sorteringen "Billigast först".
 Varukorgen visar då exakt veckokostnad, besparing och pris per matlåda, och inköpslistan har märke och
 förpackning för varje vara. Med riktig data har bara reavarorna pris, så där visas reavarornas summa med "≈".
-Av som standard; valet sparas i webbläsaren. Byt data med `npm run demo-data` (`scripts/demo/`).
+Receptlådan visar också var en butik nära den valda (inom 5 km) säljer en vara billigare, på rea eller på
+hyllan: minst 5 kr och 10 % billigare per vara, högst två extra butiker, och "≈ … kr/matlåda med 2 butiker
+nära" vid priset när receptet blir minst 10 kr billigare. Det finns bara i demoläget, och utan demo görs inget
+anrop för det. Med riktig data kostar varje butik nära ett eget erbjudandeanrop till Primat, och provnyckelns
+rader per dygn räcker inte till det; dessutom har Primat bara pris på erbjudanden. Det väntar därför på en
+nyckel med större kvot.
+Av som standard; valet sparas i webbläsaren. Byt data med `npm run demo-data` (`scripts/demo/`). En ny
+butik läggs sist i `PLACES`, eftersom varje butiks priser slumpas från dess plats i listan.
 
 ## Datakällor
 

@@ -5,6 +5,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { formatPrice, offerFacts, offerUntil } from "@/lib/offers/format";
 import type { Pantry } from "@/lib/offers/ingredients";
 import { offerLink } from "@/lib/offers/link";
+import { nearbySavings, type NearbyLine, type NearbySavings } from "@/lib/offers/nearby";
 import type { OfferRow } from "@/lib/offers/types";
 import { boxesText, portionHint, type PortionHint } from "@/lib/plan/leftovers";
 import { portionsOf, setPortions } from "@/lib/plan/plan";
@@ -12,8 +13,10 @@ import { useStorePlan } from "@/lib/plan/usePlan";
 import type { IngredientLine, LineProduct, Recipe } from "@/lib/recipes/client";
 import { kronor } from "@/lib/recipes/price";
 import { scaleLine, scaleParts, servingsCount } from "@/lib/recipes/quantity";
+import { distanceText, nameWithoutCity } from "@/lib/stores/nearby";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { tourEvent } from "@/lib/tour/useTour";
+import { useNearby } from "@/lib/useNearby";
 import { ExternalLink } from "./ExternalLink";
 import { PortionStepper } from "./PortionStepper";
 import styles from "./RecipeView.module.css";
@@ -46,6 +49,8 @@ export function RecipeDetails({ store, recipe, recipes, pantry, titleId }: Recip
     () => portionHint(plan, recipes, pantry, recipe, portions),
     [plan, recipes, pantry, recipe, portions],
   );
+  const neighbours = useNearby(store);
+  const nearby = useMemo(() => nearbySavings(recipe, neighbours, portions), [recipe, neighbours, portions]);
 
   return (
     <article className={styles.recipe}>
@@ -58,7 +63,9 @@ export function RecipeDetails({ store, recipe, recipes, pantry, titleId }: Recip
           recipe.servings,
           recipe.rating && ratingText(recipe.rating),
         ]}
-      />
+      >
+        {nearby?.summarize && <NearbySummary nearby={nearby} />}
+      </RecipeHead>
 
       <div className={styles.plan}>
         <PortionStepper
@@ -92,7 +99,7 @@ export function RecipeDetails({ store, recipe, recipes, pantry, titleId }: Recip
       {hint && <LeftoverHint hint={hint} onChoose={setChosen} />}
 
       <div className={styles.columns}>
-        <Ingredients recipe={recipe} factor={factor} pantry={pantry} titleId={titleId}>
+        <Ingredients recipe={recipe} factor={factor} pantry={pantry} nearby={nearby} titleId={titleId}>
           {recipe.cost && (
             <p className={styles.total}>
               {kronor(recipe.cost.perServing)}/matlåda
@@ -156,15 +163,17 @@ export function CookingRecipe({ recipe, portions, titleId }: CookingRecipeProps)
   );
 }
 
-/** The title, where it is from, the facts and the description. */
+/** The title, where it is from, the facts, what `children` adds by the price, and the description. */
 function RecipeHead({
   recipe,
   titleId,
   facts,
+  children,
 }: {
   recipe: Recipe;
   titleId: string;
   facts: ReadonlyArray<string | null | undefined | 0 | false>;
+  children?: ReactNode;
 }) {
   return (
     <>
@@ -173,6 +182,7 @@ function RecipeHead({
       </h2>
       {recipe.source && <p className={styles.muted}>Från {recipe.source}</p>}
       <Facts facts={facts} />
+      {children}
       {recipe.description && (
         <p className={styles.description}>{recipe.description}</p>
       )}
@@ -182,18 +192,20 @@ function RecipeHead({
 
 /**
  * The ingredient list, scaled by `factor`. With the week's pantry each line can open to the offer or product
- * behind it; without (cooking) the lines are plain.
+ * behind it, and says where near it costs less; without (cooking) the lines are plain.
  */
 function Ingredients({
   recipe,
   factor,
   pantry,
+  nearby = null,
   titleId,
   children,
 }: {
   recipe: Recipe;
   factor: number;
   pantry: Pantry | null;
+  nearby?: NearbySavings | null;
   titleId: string;
   children?: ReactNode;
 }) {
@@ -220,6 +232,7 @@ function Ingredients({
                   factor={factor}
                   pantry={pantry}
                   cost={recipe.cost && recipe.cost.lines[lineIndex] * factor}
+                  near={nearby?.lines[lineIndex] ?? null}
                 />
               ) : (
                 <li key={lineIndex} className={styles.line}>
@@ -402,19 +415,22 @@ function ratingText({
 }
 
 /**
- * One line, made to cook from: the amount for the chosen number of lunchboxes, the food, and a "Rea" tag.
- * A line with a product behind it opens to show which pack to look for, its price and the offer's last day.
+ * One line, made to cook from: the amount for the chosen number of lunchboxes, the food, and a "Rea" tag,
+ * with a quiet line under it when a store near sells it for less. A line with a product behind it opens to
+ * show which pack to look for, its price and the offer's last day.
  */
 function Ingredient({
   line,
   factor,
   pantry,
   cost,
+  near,
 }: {
   line: IngredientLine;
   factor: number;
   pantry: Pantry;
   cost?: number;
+  near: NearbyLine | null;
 }) {
   const offers = uniqueOffers(
     line.onSale.flatMap((name) => pantry.get(name) ?? []),
@@ -422,7 +438,14 @@ function Ingredient({
   const text = scaleLine(line.text, factor).trim();
   const content = (
     <>
-      <LineText line={line} factor={factor} />
+      {near ? (
+        <span className={styles.lineStack}>
+          <LineText line={line} factor={factor} />
+          <NearbyNote near={near} />
+        </span>
+      ) : (
+        <LineText line={line} factor={factor} />
+      )}
       {offers.length > 0 && <span className={styles.tag}>Rea</span>}
     </>
   );
@@ -462,6 +485,46 @@ function Ingredient({
         </div>
       </details>
     </li>
+  );
+}
+
+/** By the price: what a lunchbox costs with the stores near, "≈ 23 kr/matlåda med 2 butiker nära". */
+function NearbySummary({ nearby }: { nearby: NearbySavings }) {
+  const count = nearby.stores.length;
+  return (
+    <p className={styles.nearbySummary}>
+      <PinIcon />
+      <span>
+        {kronor(nearby.perServing.nearby)}/matlåda med {count} {count === 1 ? "butik" : "butiker"} nära
+      </span>
+    </p>
+  );
+}
+
+/**
+ * Under an ingredient: "8 kr billigare hos Prisbilla Mariatorget · 0,6 km", after a "Rea" tag when it is the
+ * offer there that makes it cheaper, and without one when it is the shelf price.
+ */
+function NearbyNote({ near }: { near: NearbyLine }) {
+  return (
+    <span className={styles.nearby}>
+      <PinIcon />
+      <span>
+        {near.onOffer && <span className={styles.nearbyTag}>Rea</span>}
+        <span className={styles.nearbySaving}>{Math.round(near.saving)} kr billigare</span> hos{" "}
+        {nameWithoutCity(near.store)} · {distanceText(near.distanceKm)}
+      </span>
+    </span>
+  );
+}
+
+/** A map pin: a store near the chosen one. */
+function PinIcon() {
+  return (
+    <svg className={styles.pin} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M12 21s-6.5-6.1-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.9 12 21 12 21Z" />
+      <circle cx="12" cy="9.8" r="2.4" />
+    </svg>
   );
 }
 

@@ -138,6 +138,18 @@ the table).
   ingredients, the steps and a link to the original. The address is `/matlador/?recept=…` (`recipeHref`), so reload, shared links and
   Back/Forward work; Escape, ✕ or a tap outside close it, and focus goes back to the recipe's row. The old
   address `/matlador/recept/?id=…` replaces itself with the new one.
+- Stores near (demo mode only, for now): the recipe drawer says where a store near the chosen one sells a line
+  for less, in a quiet line under the food with a map pin ("14 kr billigare hos Prisbilla Mariatorget · 3,2 km",
+  after a small "Rea" tag when the offer there does it), and by the price "≈ 40 kr/matlåda med 2 butiker nära".
+  Laga's cooking view and Handla show none of it. The stores are those within 5 km, at most three, nearest first
+  (`src/lib/stores/nearby.ts`, the chosen store's coordinates looked up in the store list, so `SelectedStore`
+  is unchanged). Each line is priced as the recipe is, offer or shelf (`cost.lines`), and compared with the
+  same line there (`src/lib/offers/nearby.ts`): it counts from 5 kr and 10 % off, staples never; at most two
+  extra stores, picked greedily by what each adds; the summary only from 10 kr off the recipe. `loadNearby` in
+  `src/lib/week.ts` builds the neighbours from the demo data already loaded, and outside demo returns none
+  without a request. Real data waits for phase 2: a Primat key with a bigger row quota, since every store near
+  costs its own offers call; and Primat has prices only for offers, so there it would compare offers only,
+  unless a store's tier is "full".
 - Links that open a new tab use `ExternalLink.tsx`: `target="_blank" rel="noopener noreferrer"`, a new-tab
   icon and "(öppnas i ny flik)" in the name. An offer links to the product search of its chain's own site
   (`src/lib/offers/link.ts`), since Primat's rows have no URL.

@@ -404,3 +404,70 @@
   border-top: 1px solid var(--line);
   font-weight: 600;
 }
+
+/* A store near that sells the line for less: a quiet line under the food, the saving in ink, the rest muted. */
+.lineStack {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+
+/* With a note under the food, the "Rea" tag and the chevron stay by the food's line: beside the note, the tag
+   would read as the other store's offer. */
+.lineRow:has(> .lineStack) {
+  align-items: flex-start;
+}
+
+.lineRow:has(> .lineStack) > .tag {
+  margin-top: 1px;
+}
+
+.lineRow:has(> .lineStack) > .chevron {
+  margin-top: 7px;
+}
+
+.nearby {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 1rem;
+  color: var(--ink-muted);
+}
+
+.nearbySaving {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* By the price: what a lunchbox costs with the stores near. */
+.nearbySummary {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.pin {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  /* Centred on the first line of text, which may wrap. */
+  margin-top: calc((1lh - 18px) / 2);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The recipe's own "Rea" tag, in front of a saving the offer there makes. */
+.nearbyTag {
+  margin-right: 6px;
+  padding: 0 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--tomato);
+  border-radius: var(--radius);
+}

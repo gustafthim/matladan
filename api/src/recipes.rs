@@ -361,6 +361,13 @@ const OTHER_PRODUCT_IDS: &[&[&str]] = &[
     &["cream", "cheese"],
     // The vegetable, paprika in Swedish; a recipe's "pepper" is the spice.
     &["bell", "pepper"],
+    // Plant drinks, not the cow's milk a recipe means.
+    &["oat", "milk"],
+    &["almond", "milk"],
+    &["soy", "milk"],
+    // Icing sugar, not granulated.
+    &["powdered", "sugar"],
+    &["icing", "sugar"],
 ];
 
 /// The ids share a run of parts, either way round: "chicken" and "chicken-broth". Only `resembles` asks.
@@ -474,9 +481,18 @@ const OTHER_PRODUCT_WORDS: &[&str] = &[
     // A spice blend and a chili powder: a recipe's "peppar" is black pepper.
     "citronpeppar",
     "cayennepeppar",
-    // Chickpeas, not the green peas "ärtor" means.
+    // Chickpeas, not the green peas "ärtor" means; sugar snaps are eaten whole, pod and all.
     "kikärtor",
     "kikärter",
+    "sockerärtor",
+    // Plant drinks: a recipe that needs mjölk means cow's milk, which they don't stand in for in a sauce.
+    "havremjölk",
+    "mandelmjölk",
+    "sojamjölk",
+    // Icing sugar, not the granulated socker a recipe means.
+    "florsocker",
+    // Pickled: a recipe that needs gurka means a fresh one.
+    "saltgurka",
 ];
 
 /// A long enough word of the product name sits inside a word of the line, or the other way round:
@@ -796,6 +812,9 @@ mod tests {
             ("pepper", "bell-pepper"),
             ("pepper", "lemon-pepper"),
             ("pepper", "cayenne-pepper"),
+            ("milk", "oat-milk"),
+            ("milk", "almond-milk"),
+            ("sugar", "powdered-sugar"),
             // Neither is the other's head.
             ("bell-pepper", "black-pepper"),
             ("chicken-thigh", "chicken-breast"),
@@ -849,6 +868,11 @@ mod tests {
             ("peppar", "citronpeppar"),
             ("peppar", "cayennepeppar"),
             ("ärtor", "kikärtor"),
+            ("ärtor", "sockerärtor"),
+            ("mjölk", "havremjölk"),
+            ("mjölk", "mandelmjölk"),
+            ("socker", "florsocker"),
+            ("gurka", "saltgurka"),
             // Neither is the other's head.
             ("peppar", "paprika"),
             ("kycklingbröst", "kycklinglår"),

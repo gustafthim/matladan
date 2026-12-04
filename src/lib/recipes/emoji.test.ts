@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { recipe } from "./fixtures";
-import { DEFAULT_EMOJI, recipeEmoji } from "./emoji";
+import { DEFAULT_EMOJI, recipeEmoji, recipeKind } from "./emoji";
 
 const titled = (title: string, ingredients: string[] = []) =>
   recipeEmoji(recipe({ title, matchedIngredients: ingredients, missingIngredients: [] }));
@@ -27,5 +27,25 @@ describe("recipeEmoji", () => {
   it("falls back on the ingredients, then on a lunchbox", () => {
     expect(titled("Veckans gryta", ["kycklingfilé", "lök"])).toBe("🍗");
     expect(titled("Mormors favorit", ["mjöl", "socker"])).toBe(DEFAULT_EMOJI);
+  });
+});
+
+describe("recipeKind", () => {
+  const kind = (title: string, ingredients: string[] = []) =>
+    recipeKind(recipe({ title, matchedIngredients: ingredients, missingIngredients: [] }));
+
+  it("groups the dishes the way the emoji tells them apart, the protein first", () => {
+    expect(kind("Laxsoppa med potatis")).toBe("fisk");
+    expect(kind("Räkpasta med chili")).toBe("skaldjur");
+    expect(kind("Fläskfilé med champinjonsås")).toBe("kott");
+    expect(kind("Korv stroganoff")).toBe("kott");
+    expect(kind("Potatis- och purjolökssoppa")).toBe("gryta");
+    expect(kind("Halloumiburgare")).toBe("gront");
+    expect(kind("Tacos med bönor")).toBe("baljvaxter");
+  });
+
+  it("falls back on the ingredients, then on the rest", () => {
+    expect(kind("Veckans gryta", ["kycklingfilé"])).toBe("kyckling");
+    expect(kind("Mormors favorit", ["mjöl"])).toBe("ovrigt");
   });
 });

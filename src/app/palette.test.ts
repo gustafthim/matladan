@@ -87,3 +87,26 @@ describe("the palette's pairs pass WCAG AA", () => {
     expect(contrast(cream, tomato)).toBeLessThan(TEXT);
   });
 });
+
+/**
+ * The recipe cards (WeeklyLunchboxes.module.css, `.card[data-tone]`): a long title can reach up into the field,
+ * so the text must read on the field, on the light tone at the bottom and on the way between them.
+ */
+describe("the recipe cards' text reads on every tone, from the field to the bottom", () => {
+  const solid = (field: Rgb) => mix(cream, 0.72, field);
+  const peach = mix(tomato, 0.45, cream);
+  const tones: Array<[tone: string, text: Rgb, soft: Rgb, field: Rgb, bottom: Rgb]> = [
+    ["shade", ink, ink, creamShade, solid(creamShade)],
+    ["oat", ink, ink, oat, solid(oat)],
+    ["peach", ink, ink, peach, solid(peach)],
+    ["tomato", ink, ink, tomato, solid(tomato)],
+    ["wood", cream, oat, wood, mix(ink, 0.45, wood)],
+  ];
+
+  it.each(tones)("%s", (_tone, text, soft, field, bottom) => {
+    for (const background of [field, mix(field, 0.5, bottom), bottom]) {
+      expect(contrast(text, background)).toBeGreaterThanOrEqual(TEXT);
+      expect(contrast(soft, background)).toBeGreaterThanOrEqual(TEXT);
+    }
+  });
+});

@@ -1,0 +1,232 @@
+/* The field and "Lägg till" side by side, the field taking the room, where Veckans erbjudanden has its search. */
+.add {
+  margin-top: 12px;
+  display: flex;
+  gap: 10px;
+}
+
+/* Like the list's search field: cream on the table, 16px or more so iOS doesn't zoom in. */
+/* No width of its own: an input's default one (its `size`) widened the page's grid on a phone. It takes the room. */
+.field {
+  flex: 1 1 auto;
+  width: 0;
+  min-width: 0;
+  min-height: 48px;
+  padding: 12px 16px;
+  font: inherit;
+  font-size: 1.1rem;
+  letter-spacing: inherit;
+  color: var(--ink);
+  background: var(--cream);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-row);
+  appearance: none;
+}
+
+.field::placeholder {
+  color: var(--ink-muted);
+}
+
+.field:disabled {
+  opacity: 0.7;
+}
+
+.field:focus-visible {
+  outline: 3px solid var(--tomato);
+  outline-offset: 2px;
+}
+
+/* A quiet button beside the field: "Visa recept" is the primary one. */
+.addButton {
+  flex: none;
+  min-height: 48px;
+  padding: 0 18px;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: inherit;
+  color: var(--ink);
+  background: var(--cream-shade);
+  border: 1px solid var(--ink-muted);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-row);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.addButton:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.addButton:focus-visible {
+  outline: 3px solid var(--tomato);
+  outline-offset: 2px;
+}
+
+/* The items, cream chips on the table with an oat edge. */
+.chips {
+  list-style: none;
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  min-height: 44px;
+  padding: 2px 2px 2px 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--cream);
+  border: 1px solid var(--oat);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-row);
+}
+
+.remove {
+  --press-to: var(--press-small);
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  font: inherit;
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cross {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+@media (hover: hover) {
+  .remove:hover {
+    background: var(--cream-shade);
+  }
+}
+
+.remove:focus-visible {
+  outline: 3px solid var(--tomato);
+  outline-offset: 0;
+}
+
+/* "Någon av varorna | Alla varor", the switch and "Visa recept", one under the other. */
+.choices {
+  margin-top: 12px;
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+/* A pane of glass like the Demo switch, in sentence case: it is a choice to read, not a corner label. */
+.switch {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px 8px 12px;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: inherit;
+  text-align: start;
+  color: var(--ink);
+  background: var(--glass-thick);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  box-shadow: var(--glass-shadow);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.switch:focus-visible {
+  outline: 3px solid var(--tomato);
+  outline-offset: 3px;
+}
+
+.track {
+  flex: none;
+  position: relative;
+  width: 40px;
+  height: 24px;
+  background: transparent;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  transition: background-color 160ms ease-out;
+}
+
+.switch[aria-checked="true"] .track {
+  background: var(--tomato);
+}
+
+.thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  background: var(--ink);
+  border-radius: 50%;
+  transition: translate 240ms var(--ease-calm);
+}
+
+.switch[aria-checked="true"] .thumb {
+  translate: 16px 0;
+}
+
+.show {
+  min-height: 48px;
+  padding: 0 22px;
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 600;
+  letter-spacing: inherit;
+  color: var(--ink);
+  background: var(--tomato);
+  border: none;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-row);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Up to date: quiet like "Lägg till", in muted ink, and still readable (palette.test.ts). */
+.show[aria-disabled="true"] {
+  color: var(--ink-muted);
+  background: var(--cream-shade);
+  box-shadow: inset 0 0 0 1px var(--ink-muted), var(--shadow-row);
+  cursor: default;
+}
+
+.show:focus-visible {
+  outline: 3px solid var(--tomato);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track,
+  .thumb {
+    transition: none;
+  }
+}

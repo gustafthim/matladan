@@ -34,7 +34,7 @@ import type { Recipe } from "@/lib/recipes/client";
 import { recipeEmoji } from "@/lib/recipes/emoji";
 import { cookHref, recipeHref } from "@/lib/recipes/href";
 import type { SelectedStore } from "@/lib/stores/selection";
-import { useWeek } from "@/lib/useWeek";
+import { useBasketWeek } from "@/lib/useWeek";
 import { wholeKronor } from "@/lib/recipes/price";
 import { ErrorNotice } from "./ErrorNotice";
 import { PickerChoice, pickerClass, quietChoiceClass } from "./Picker";
@@ -50,8 +50,8 @@ export function WeekPlanView() {
 }
 
 function WeekPlan({ store }: { store: SelectedStore }) {
-  const { state, retry } = useWeek(store);
   const { plan, update } = useStorePlan(store);
+  const { state, retry } = useBasketWeek(store, plan);
   const { extra } = useDetours(store);
 
   return (
@@ -398,8 +398,9 @@ function Basket({
               {recipe ? (
                 <Link
                   className={styles.itemTitle}
-                  href={inWeek(recipeId) ? recipeHref(recipeId) : cookHref(recipeId)}
-                  // Back out to the list, where the recipe opens in its drawer, or on to Laga.
+                  href={inWeek(recipeId) ? recipeHref(recipeId, plan.recipes[recipeId]?.ownItems ? "fynd" : "offers") : cookHref(recipeId)}
+                  // Back out to the list (Mina fynd for one chosen there), where the recipe opens in its drawer, or
+                  // on to Laga.
                   transitionTypes={[inWeek(recipeId) ? "nav-back" : "nav-forward"]}
                 >
                   {title}

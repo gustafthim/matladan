@@ -173,6 +173,8 @@ test("vid minskad rörelse mörknar Välj i stället för att sjunka", async ({ 
   const choose = ideas(page).first().getByRole("link", { name: "Välj Kycklingwok", exact: true });
   const face = choose.getByText("Välj", { exact: true });
   await expect(face).toBeVisible();
+  // On a phone the first card's "Välj" can sit under the tab bar, where the press would land on the bar instead.
+  await face.evaluate((element) => element.scrollIntoView({ block: "center" }));
   const box = (await face.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();

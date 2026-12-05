@@ -7,6 +7,7 @@ import { useBumpOnChange } from "@/lib/motion/feedback";
 import type { Recipe } from "@/lib/recipes/client";
 import { recipeKind } from "@/lib/recipes/emoji";
 import { cardTone } from "@/lib/recipes/tone";
+import { tourEvent } from "@/lib/tour/useTour";
 import { viewPart } from "@/lib/viewMoves";
 import { DishIcon } from "./DishIcon";
 import { useDragToSlot, type Drag } from "./useDragToSlot";
@@ -31,6 +32,8 @@ export function WeekPlanner({ plan, update, find }: { plan: Plan; update: Update
   const { drag, handlers, clickWasDrag } = useDragToSlot(area, ghost, (source, target) => {
     update((next) => dropped(next, source, target));
     setChosen(null);
+    // The tour's "Dra en matlåda till en dag" waits for a lunchbox from a stack on a day.
+    if (target && target !== "stacks" && !source.from) tourEvent("slot-placed");
   });
   const total = totalPortions(plan);
   const out = placedTotal(plan);
@@ -43,6 +46,7 @@ export function WeekPlanner({ plan, update, find }: { plan: Plan; update: Update
     const next = dropped(plan, { recipeId: current, from: null }, { slot });
     update(() => next);
     setChosen(stillChosen(next, current));
+    tourEvent("slot-placed");
   }
 
   function choose(recipeId: string) {
@@ -74,6 +78,7 @@ export function WeekPlanner({ plan, update, find }: { plan: Plan; update: Update
           <button
             type="button"
             className={styles.fill}
+            data-tour="fill-week"
             onClick={() => {
               setChosen(null);
               update(fillWeek);
@@ -257,6 +262,7 @@ function Stacks({ plan, find, chosen, takesBack, aimed, showDragTag, handlers, o
   return (
     <div
       className={styles.stacks}
+      data-tour="stacks"
       data-drop="stacks"
       data-takes-back={takesBack ? "" : undefined}
       data-aimed={aimed ? "" : undefined}

@@ -21,6 +21,8 @@
   --cream-shade: color-mix(in srgb, var(--oat) 22%, var(--cream));
   /* The tour's light tint over everything but the element it points at: dimmed, never blacked out. */
   --tint: color-mix(in srgb, var(--ink) 32%, transparent);
+  /* Darker, as a spotlight, on Veckan's steps, so the eye goes to one part at a time. */
+  --tint-dim: color-mix(in srgb, var(--ink) 58%, transparent);
   /* Light catching the edge of glass. The only white, and never a surface. */
   --sheen: rgb(255 255 255 / 0.72);
 

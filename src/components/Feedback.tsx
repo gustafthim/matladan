@@ -108,7 +108,7 @@ function Bubble({
   }
 
   return (
-    <div className={styles.ask} {...viewPart("klart-rating")}>
+    <div className={styles.ask} data-tour="rating" {...viewPart("klart-rating")}>
       {/* A static export has no image optimiser; the figure is a small SVG. Decoration: the bubble says it all. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className={styles.developer} src={DEVELOPER} alt="" width={180} height={232} draggable={false} />

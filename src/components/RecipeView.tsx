@@ -92,7 +92,6 @@ export function RecipeDetails({ store, recipe, recipes, pantry, titleId, onAdded
           value={portions}
           onChange={setChosen}
           label="Antal matlådor"
-          tour="portions"
         />
         <AddToBasket
           inBasket={inBasket}

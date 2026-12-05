@@ -1,13 +1,14 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import { parseIntros, parseMain, receive, type Progress } from "./progress";
+import { parseMain, receive, type Progress } from "./progress";
 import type { TourEvent } from "./steps";
 
-/** The main tour's step, or "done" or "skipped". */
+/**
+ * The tour's step, or "done" or "skipped". (Handla's and Laga's first-visit intros, gone now, kept theirs under
+ * `matladan:tour:intros:v1`, which nothing reads any more.)
+ */
 export const TOUR_STORAGE_KEY = "matladan:tour:v1";
-/** The first-visit intros of Handla and Laga, as JSON: { "handla": "done", "laga": "cook" }. */
-export const TOUR_INTROS_STORAGE_KEY = "matladan:tour:intros:v1";
 /** The event a component sends when the visitor does what a step asks (`tourEvent`). */
 export const TOUR_EVENT = "matladan:tour";
 
@@ -22,15 +23,13 @@ function subscribe(onChange: () => void): () => void {
   };
 }
 
-/** Both keys in one string, so the snapshot only changes when the stored tour does. */
+/** The stored step as it is, so the snapshot only changes when the stored tour does; "" for none. */
 function readRaw(): string {
-  const storage = window.localStorage;
-  return JSON.stringify([storage.getItem(TOUR_STORAGE_KEY), storage.getItem(TOUR_INTROS_STORAGE_KEY)]);
+  return window.localStorage.getItem(TOUR_STORAGE_KEY) ?? "";
 }
 
 function parseRaw(raw: string): Progress {
-  const [main, intros] = JSON.parse(raw) as [string | null, string | null];
-  return { main: parseMain(main), intros: parseIntros(intros) };
+  return { main: parseMain(raw || null) };
 }
 
 /** Where the visitor is in the tour, read straight from storage (browser only). */
@@ -42,9 +41,8 @@ export function readProgress(): Progress {
 export function updateProgress(change: (progress: Progress) => Progress): void {
   const before = readProgress();
   const next = change(before);
-  if (next.main === before.main && JSON.stringify(next.intros) === JSON.stringify(before.intros)) return;
+  if (next.main === before.main) return;
   window.localStorage.setItem(TOUR_STORAGE_KEY, next.main);
-  window.localStorage.setItem(TOUR_INTROS_STORAGE_KEY, JSON.stringify(next.intros));
   listeners.forEach((listener) => listener());
 }
 

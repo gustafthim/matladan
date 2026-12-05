@@ -45,7 +45,13 @@ async function expectStep(page: Page, text: string | RegExp) {
   await expectOnScreen(page, bubble(page));
 }
 
+/**
+ * On screen. WebKit's iPhone emulation on Windows draws a 14px scrollbar, so its visible area is 14px narrower
+ * than the page and pans sideways when a click lands near the right edge, which shifts every fixed box by 14px
+ * (a real iPhone's scrollbar lies over the page). Pan back first, so the box is measured where the page put it.
+ */
 async function expectOnScreen(page: Page, locator: Locator) {
+  await page.evaluate(() => window.scrollTo({ left: 0, top: window.scrollY, behavior: "instant" }));
   const box = await locator.boundingBox();
   const screen = page.viewportSize();
   expect(box && screen).toBeTruthy();

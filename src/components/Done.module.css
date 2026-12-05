@@ -15,6 +15,11 @@
   text-shadow: var(--text-on-wood-shadow);
 }
 
+/* Focused by script only, after "Hoppa över", so it needs no ring. */
+.title:focus {
+  outline: none;
+}
+
 .status {
   display: grid;
   gap: 12px;
@@ -39,7 +44,7 @@
   gap: 4px;
 }
 
-.figure dt {
+.label {
   font-size: 0.85rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -55,6 +60,57 @@
   font-variant-numeric: tabular-nums;
   color: var(--cream);
   text-shadow: var(--text-on-wood-shadow);
+}
+
+/* Board B3: until the rating is answered or skipped, the figures and the lunchboxes shimmer under their labels. */
+.reckoning {
+  display: grid;
+  gap: 12px;
+}
+
+.reckoningText {
+  font-size: 1.0625rem;
+  font-weight: 500;
+  color: var(--cream);
+  text-shadow: var(--text-on-wood-shadow);
+}
+
+.shim {
+  display: block;
+  border-radius: var(--radius);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--cream) 14%, transparent) 0%,
+    color-mix(in srgb, var(--cream) 30%, transparent) 50%,
+    color-mix(in srgb, var(--cream) 14%, transparent) 100%
+  );
+  background-size: 200% 100%;
+  animation: shim 1.4s linear infinite;
+}
+
+.shimFigure {
+  width: 104px;
+  height: 35px;
+}
+
+.shimRows {
+  margin-top: 16px;
+  display: grid;
+  gap: 10px;
+}
+
+.shimRow {
+  height: 80px;
+}
+
+@keyframes shim {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
 }
 
 .card {
@@ -174,5 +230,9 @@
   .primary,
   .secondary {
     transition: none;
+  }
+
+  .shim {
+    animation: none;
   }
 }

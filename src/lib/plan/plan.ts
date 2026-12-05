@@ -65,9 +65,15 @@ export interface Plan {
    * network, also once the week's offers have moved on.
    */
   recipes: Record<string, Recipe>;
+  /**
+   * Whether the klart view's "Hur gick handlingen?" has been answered or skipped for this basket. It is asked
+   * once a shopping trip: the basket emptied and filled again is a new trip, and asks again; a changed count
+   * isn't.
+   */
+  rated: boolean;
 }
 
-export const EMPTY_PLAN: Plan = { items: [], slots: {}, checked: [], home: [], recipes: {} };
+export const EMPTY_PLAN: Plan = { items: [], slots: {}, checked: [], home: [], recipes: {}, rated: false };
 
 /** The most lunchboxes of one recipe; a hundred is past any week. */
 export const MAX_PORTIONS = 99;
@@ -93,7 +99,7 @@ export function remaining(plan: Plan, recipeId: string): number {
 /**
  * The recipe with this many lunchboxes, added when new and removed at 0. With fewer lunchboxes than days it
  * is on, the last days lose it. Given the recipe, its snapshot is saved (or refreshed); without, the one
- * there is kept.
+ * there is kept. The first recipe in an empty basket starts a new shopping trip, so it isn't rated yet.
  */
 export function setPortions(plan: Plan, recipeId: string, portions: number, recipe?: Recipe): Plan {
   const count = Math.min(MAX_PORTIONS, Math.max(0, Math.round(portions)));
@@ -104,7 +110,16 @@ export function setPortions(plan: Plan, recipeId: string, portions: number, reci
     ? plan.items.map((item) => (item.recipeId === recipeId ? { ...item, portions: count } : item))
     : [...plan.items, { recipeId, portions: count }];
   const recipes = recipe ? { ...plan.recipes, [recipeId]: recipe } : plan.recipes;
-  return { ...plan, items, slots: keepPlaced(plan.slots, recipeId, count), recipes };
+  const rated = plan.items.length > 0 && plan.rated;
+  return { ...plan, items, slots: keepPlaced(plan.slots, recipeId, count), recipes, rated };
+}
+
+/**
+ * "Hur gick handlingen?" answered or skipped for this trip. Emptying the basket keeps it, so "Ångra" on its last
+ * recipe doesn't ask again; the next recipe in the empty basket does (`setPortions`).
+ */
+export function markRated(plan: Plan): Plan {
+  return plan.rated ? plan : { ...plan, rated: true };
 }
 
 export function removeItem(plan: Plan, recipeId: string): Plan {
@@ -209,7 +224,9 @@ export function parsePlan(raw: string | null): Plan {
     const checked = keys(value.checked);
     // Plans stored before "Hemma" have none at home. A row can't be both: the cart wins.
     const home = keys(value.home).filter((key) => !checked.includes(key));
-    return { items, slots, checked, home, recipes: parseRecipes(value.recipes, items) };
+    // Plans stored before the rating was asked once a trip read as not rated: asked once more.
+    const rated = value.rated === true;
+    return { items, slots, checked, home, recipes: parseRecipes(value.recipes, items), rated };
   } catch {
     return EMPTY_PLAN;
   }

@@ -1,31 +1,26 @@
 import { API_URL } from "@/lib/api";
 
 /**
- * Feedback on the shopping, from the klart view: a rating from 1 to 5 and an optional short comment, sent to
- * the Worker's `POST /feedback` (which checks the same limits and stores it in KV). Asked once a week.
+ * Feedback on the shopping, from the klart view: Dåligt, Okej or Bra and, after the first two, an optional
+ * short comment, sent to the Worker's `POST /feedback` (which checks the same limits and stores it in KV).
+ * Asked once a shopping trip (`Plan.rated`).
  */
 
 /** The Worker refuses a longer comment rather than cutting it; the textarea's `maxLength` keeps under it. */
 export const MAX_COMMENT = 500;
 /** The counter shows from here: a quiet "480/500" near the cap, nothing before. */
 export const COUNTER_FROM = 450;
-export const RATINGS = [1, 2, 3, 4, 5] as const;
-/** The ISO week the visitor last sent feedback in, such as "2026-W49". */
-export const FEEDBACK_STORAGE_KEY = "matladan:feedback:v1";
 
-/** The ISO 8601 week `day` is in: the plan is a week's, and the offers it comes from end with the week. */
-export function feedbackWeek(day: Date): string {
-  // The week belongs to the year of its Thursday.
-  const thursday = new Date(Date.UTC(day.getFullYear(), day.getMonth(), day.getDate()));
-  thursday.setUTCDate(thursday.getUTCDate() + 4 - (thursday.getUTCDay() || 7));
-  const year = thursday.getUTCFullYear();
-  const week = Math.ceil(((thursday.getTime() - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7);
-  return `${year}-W${String(week).padStart(2, "0")}`;
-}
+/** The three answers, on the Worker's scale of 1 to 5: its bottom, middle and top, so earlier ratings compare. */
+export const CHOICES = [
+  { label: "Dåligt", rating: 1 },
+  { label: "Okej", rating: 3 },
+  { label: "Bra", rating: 5 },
+] as const;
 
-/** Whether the visitor already gave feedback this week, by what `FEEDBACK_STORAGE_KEY` holds. */
-export function alreadySent(stored: string | null, today: Date): boolean {
-  return stored === feedbackWeek(today);
+/** After Dåligt or Okej a comment field asks what could be better; Bra needs no reason. */
+export function asksWhy(rating: number): boolean {
+  return rating < 5;
 }
 
 /** "480/500" once the comment is near the cap, otherwise nothing. */

@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { IngredientLine } from "@/lib/recipes/client";
 import { recipe } from "@/lib/recipes/fixtures";
-import { assignSlot, EMPTY_PLAN, fillWeek, parsePlan, setChecked, setHome, setPortions, type Plan } from "./plan";
+import {
+  assignSlot,
+  EMPTY_PLAN,
+  fillWeek,
+  markRated,
+  parsePlan,
+  setChecked,
+  setHome,
+  setPortions,
+  type Plan,
+} from "./plan";
 import { removeRecipe, restoreRecipe } from "./removal";
 import { shoppingList } from "./shopping";
 
@@ -113,5 +123,12 @@ describe("restoreRecipe", () => {
 
     expect(restoreRecipe(again, full, "wok", week, pantry)).toBe(again);
     expect(restoreRecipe(removed, EMPTY_PLAN, "wok", week, pantry)).toBe(removed);
+  });
+
+  it("brings the last recipe back in the same shopping trip, so the rating isn't asked again", () => {
+    const one = markRated(setPortions(EMPTY_PLAN, "soppa", 2, soup));
+    const emptied = removeRecipe(one, "soppa", week, pantry);
+
+    expect(restoreRecipe(emptied, one, "soppa", week, pantry)).toEqual(one);
   });
 });

@@ -1,29 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import { alreadySent, counterText, feedbackBody, feedbackWeek, sendFeedback } from "./feedback";
+import { asksWhy, CHOICES, counterText, feedbackBody, sendFeedback } from "./feedback";
 
-describe("feedbackWeek", () => {
-  it("names the ISO week, Monday to Sunday", () => {
-    expect(feedbackWeek(new Date(2026, 11, 4))).toBe("2026-W49");
-    expect(feedbackWeek(new Date(2026, 10, 30))).toBe("2026-W49");
-    expect(feedbackWeek(new Date(2026, 11, 6, 23, 59))).toBe("2026-W49");
-    expect(feedbackWeek(new Date(2026, 11, 7))).toBe("2026-W50");
-  });
-
-  it("gives a week at the turn of the year to the year of its Thursday", () => {
-    expect(feedbackWeek(new Date(2027, 0, 1))).toBe("2026-W53");
-    expect(feedbackWeek(new Date(2025, 11, 29))).toBe("2026-W01");
-  });
-});
-
-describe("alreadySent", () => {
-  const friday = new Date(2026, 11, 4);
-
-  it("is true only for the week the feedback was sent in", () => {
-    expect(alreadySent("2026-W49", friday)).toBe(true);
-    expect(alreadySent("2026-W48", friday)).toBe(false);
-    expect(alreadySent("2026-W49", new Date(2026, 11, 7))).toBe(false);
-    expect(alreadySent(null, friday)).toBe(false);
-    expect(alreadySent("garbage", friday)).toBe(false);
+describe("CHOICES", () => {
+  it("puts Dåligt, Okej and Bra on the Worker's 1 to 5, and asks why after the first two only", () => {
+    expect(CHOICES.map(({ label, rating }) => [label, rating, asksWhy(rating)])).toEqual([
+      ["Dåligt", 1, true],
+      ["Okej", 3, true],
+      ["Bra", 5, false],
+    ]);
   });
 });
 

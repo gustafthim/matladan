@@ -14,3 +14,9 @@ above and run `node scripts/images.mjs <photo>` to make them again.
 
 Ours: modelled in code with [three.js](https://threejs.org) (MIT) in `scripts/icons/` and rendered by
 `node scripts/icons/render.mjs`. No photo or third-party artwork goes into them.
+
+## The developer leaning in (`utvecklare.svg`)
+
+Ours: drawn for the design lab's board F4 ("Lutar in") and copied from it unchanged, the clay figure that asks
+how the shopping went on the klart view. Its skin, hair and knit colours lie outside the palette, as the dish
+icons' do.

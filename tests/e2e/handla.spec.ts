@@ -130,6 +130,8 @@ test("när allt är klart visar en egen vy vad det kostade, exakt i demoläget o
   await page.getByRole("link", { name: "Se vad det kostade" }).click();
   await expect(page.getByRole("heading", { name: "Vad det kostade" })).toBeVisible();
   await expect(page).toHaveURL(/\/matlador\/klart\/$/);
+  // The price waits for "Hur gick handlingen?" (feedback.spec.ts).
+  await page.getByRole("button", { name: "Hoppa över" }).click();
   const summary = page.getByLabel("Vad veckan kostade");
   await expect(summary).toContainText(`Totalt${total}`);
   await expect(summary).toContainText("Per matlåda");

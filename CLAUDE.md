@@ -421,6 +421,21 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
 
 ## Working in this repo
 
+- No big assumptions: plan first, then build. Before any change that isn't a mechanical fix, write the plan:
+  what changes, where in the code, and how it will be verified.
+  - Settle the details with what the repo already has: the rules in this file, the existing components,
+    tokens and patterns, and how a similar case is already handled. Accessibility, focus, tap sizes,
+    reduced motion, error copy, timings and test layout all have a pattern to follow.
+  - Ask the owner about the bigger decisions those don't answer, before building:
+    - what the visitor sees or reads that is new: wording, placement, a new kind of control or view;
+    - what the app does differently: behaviour, what happens to saved data;
+    - anything that changes scope, cost or calls to an outside service.
+
+    An edge case follows an existing pattern where one fits. Ask about it only when none does and the
+    choice is visible to the visitor.
+  - List the details settled from existing patterns in the PR, so the owner can check them afterwards.
+  - Work handed to an agent carries the owner's answers in its brief. The agent follows the same line and
+    stops to ask only about a bigger decision.
 - Before pushing: `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e`.
 - Linux WebKit (CI, the Playwright Docker image) paints on the CPU in e2e (`WEBKIT_SKIA_ENABLE_CPU_RENDERING` in
   `playwright.config.ts`). On its default GPU path, without a GPU, the page drew no frame for 5-6 s at a time

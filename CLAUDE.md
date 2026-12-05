@@ -421,6 +421,12 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
 
 ## Working in this repo
 
+- No assumptions: plan first, then build. Before any change that isn't a mechanical fix, write the plan:
+  what changes, where in the code, and how it will be verified. List every decision the request leaves
+  open (wording, placement, behaviour, which control, what happens at the edges) and ask the owner about
+  each one before building. A sensible default is still an assumption: ask instead of picking. Work handed
+  to an agent carries the owner's answers in its brief, and the agent stops and asks rather than deciding
+  an open question itself.
 - Before pushing: `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e`.
 - A failure never shows a status code, an error code or an API's message in its visible text: those go only
   in the closed "Visa tekniskt fel" `<details>`. Every failure surface uses the shared notice, `ErrorNotice`

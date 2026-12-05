@@ -7,6 +7,7 @@ import { failureOf, friendlyCopy, type Failure } from "@/lib/errors";
 import { pop } from "@/lib/motion/feedback";
 import { counterText, MAX_COMMENT, RATINGS, sendFeedback } from "@/lib/feedback/feedback";
 import { useFeedbackSent } from "@/lib/feedback/useFeedbackSent";
+import { viewPart } from "@/lib/viewMoves";
 import done from "./Done.module.css";
 import { TechnicalDetails } from "./ErrorNotice";
 import styles from "./Feedback.module.css";
@@ -42,7 +43,7 @@ function Thanks() {
   const ref = useRef<HTMLParagraphElement>(null);
   useEffect(() => ref.current?.focus(), []);
   return (
-    <p ref={ref} role="status" tabIndex={-1} className={styles.thanks}>
+    <p ref={ref} role="status" tabIndex={-1} className={styles.thanks} {...viewPart("klart-rating")}>
       Tack!
     </p>
   );
@@ -78,7 +79,7 @@ function FeedbackCard({
   }
 
   return (
-    <section className={done.card} aria-labelledby={titleId}>
+    <section className={done.card} aria-labelledby={titleId} {...viewPart("klart-rating")}>
       <h2 id={titleId} className={done.heading}>
         Hur gick handlingen?
       </h2>

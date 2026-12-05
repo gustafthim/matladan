@@ -36,6 +36,7 @@ import { cookHref, recipeHref } from "@/lib/recipes/href";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { useWeek } from "@/lib/useWeek";
 import { wholeKronor } from "@/lib/recipes/price";
+import { viewPart } from "@/lib/viewMoves";
 import { ErrorNotice } from "./ErrorNotice";
 import { PickerChoice, pickerClass, quietChoiceClass } from "./Picker";
 import { PortionStepper } from "./PortionStepper";
@@ -56,7 +57,7 @@ function WeekPlan({ store }: { store: SelectedStore }) {
 
   return (
     <section className={styles.view} aria-labelledby="week-title">
-      <h1 id="week-title" className={styles.title}>
+      <h1 id="week-title" className={styles.title} {...viewPart("vecka-heading")}>
         Veckan
       </h1>
       {state.status === "loading" && (

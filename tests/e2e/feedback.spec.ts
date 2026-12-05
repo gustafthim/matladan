@@ -85,7 +85,7 @@ async function shopAgain(page: Page) {
 /** "Töm veckan" on Veckan, and back to Matlådor with the basket empty. */
 async function emptyTheBasket(page: Page) {
   await page.getByRole("link", { name: "Till veckan" }).click();
-  await expect(page.getByRole("heading", { name: "Veckan", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Planera veckan", exact: true })).toBeVisible();
   await transitionsDone(page);
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Töm veckan" }).click();

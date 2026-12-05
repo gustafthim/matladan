@@ -13,6 +13,7 @@ import { useSelectedStore } from "@/lib/stores/useSelectedStore";
 import { staticPlaceholder } from "@/lib/typing";
 import { useSpaceBelow } from "@/lib/useSpaceBelow";
 import { useTypingPlaceholder } from "@/lib/useTypingPlaceholder";
+import { viewPart } from "@/lib/viewMoves";
 import { ErrorNotice } from "./ErrorNotice";
 import styles from "./StorePicker.module.css";
 
@@ -103,7 +104,7 @@ function StoreSearch({ state, onRetry, onSelect }: StoreSearchProps) {
   }
 
   return (
-    <div className={styles.search} ref={searchRef} data-tour="store-search">
+    <div className={styles.search} ref={searchRef} data-tour="store-search" {...viewPart("start-search")}>
       <input
         id={inputId}
         type="search"

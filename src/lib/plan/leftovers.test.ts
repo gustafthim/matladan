@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { OfferRow } from "@/lib/offers/types";
 import type { IngredientLine, LineProduct, Recipe } from "@/lib/recipes/client";
 import { recipe } from "@/lib/recipes/fixtures";
-import { basketLeftovers, boxesText, leftoverMatches, leftoverUses, portionHint } from "./leftovers";
+import { basketLeftovers, boxesText, leftoverMatches, portionHint } from "./leftovers";
 import { EMPTY_PLAN, setPortions, type Plan } from "./plan";
 import { shoppingList } from "./shopping";
 
@@ -154,31 +154,6 @@ describe("portionHint", () => {
   });
 });
 
-describe("leftoverUses", () => {
-  it("offers the basket recipe the leftover makes the most more lunchboxes of, in whole ones", () => {
-    // 375 g of 500 g: 125 g makes one more chili (125 g each) or two more tacos (62.5 g each).
-    const uses = leftoverUses(plan(["chili", 2], ["tacos", 2]), recipes, new Map());
-
-    expect(uses.get("product:notfars")).toMatchObject({ recipeId: "tacos", title: "Tacos", covers: 2, add: 2 });
-    // 950 g of onions would make 38 more: too far to be a suggestion.
-    expect(uses.has("product:gul-lok")).toBe(false);
-  });
-
-  it("says how far half a lunchbox goes, but adds none", () => {
-    // 75 g a lunchbox: six take 450 g of the 500 g pack, and the 50 g left is two thirds of one more.
-    const light = recipe({ ...chili, id: "light", ingredients: [line("300 g nötfärs", { product: product({ amount: 300 }) })] });
-    const uses = leftoverUses(plan(["light", 6]), [light], new Map());
-
-    expect(uses.get("product:notfars")).toMatchObject({ recipeId: "light", covers: 0.5, add: 0 });
-  });
-
-  it("adds no lunchbox past the most a recipe can have", () => {
-    const uses = leftoverUses(plan(["chili", 99]), recipes, new Map());
-    // 99 × 125 g = 12 375 g: 25 packs, 125 g left, one more lunchbox that the basket can't take.
-    expect(uses.get("product:notfars")).toMatchObject({ covers: 1, add: 0 });
-  });
-});
-
 describe("leftoverMatches", () => {
   const bolognese = recipe({
     id: "bolognese",
@@ -251,7 +226,6 @@ describe("with real data", () => {
 
     expect(basketLeftovers(plan(["real-chili", 2]), [realChili], pantry)).toEqual([]);
     expect(portionHint(EMPTY_PLAN, [realChili], pantry, realChili, 2)).toBeNull();
-    expect(leftoverUses(plan(["real-chili", 2]), [realChili], pantry).size).toBe(0);
     expect(leftoverMatches(plan(["real-chili", 2]), [realChili, realTacos], pantry).size).toBe(0);
   });
 });

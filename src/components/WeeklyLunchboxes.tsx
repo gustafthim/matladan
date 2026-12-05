@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useRef, useState, type Ref } from "react";
 import type { Recipe } from "@/lib/recipes/client";
-import { recipeKind, type RecipeKind } from "@/lib/recipes/emoji";
+import { recipeKind } from "@/lib/recipes/emoji";
 import {
   availableFilters,
   filterRecipes,
@@ -28,8 +28,10 @@ import {
 import type { SelectedStore } from "@/lib/stores/selection";
 import { storeKey } from "@/lib/stores/types";
 import { lunchboxesHref, recipeHref, type LunchboxMode } from "@/lib/recipes/href";
+import { cardTone } from "@/lib/recipes/tone";
 import { useStuck } from "@/lib/useStuck";
 import { useWeek, type WeekState } from "@/lib/useWeek";
+import { viewPart } from "@/lib/viewMoves";
 import type { Week } from "@/lib/week";
 import { DishIcon } from "./DishIcon";
 import { ErrorNotice } from "./ErrorNotice";
@@ -82,19 +84,20 @@ function LunchboxIdeas({ store, onChangeStore }: WeeklyLunchboxesProps) {
   const { mode, change } = useLunchboxMode(MODE_TITLES);
   return (
     <section className={styles.section} aria-labelledby="lunchboxes-title">
-      <h1 id="lunchboxes-title" className={styles.title}>
+      <h1 id="lunchboxes-title" className={styles.title} {...viewPart("matlador-heading")}>
         {MODE_TITLES[mode]}
       </h1>
       <button
         type="button"
         className={styles.store}
         data-testid="chosen-store"
+        {...viewPart("matlador-store")}
         aria-label={`${store.name}, byt butik`}
         onClick={onChangeStore}
       >
         {store.name}
       </button>
-      <div className={styles.mode}>
+      <div className={styles.mode} {...viewPart("matlador-mode")}>
         <Segmented label="Recept från" segments={MODES} value={mode} onChange={change} tour="own" />
       </div>
       <ViewSlide key={mode}>
@@ -261,7 +264,7 @@ export function RecipeList({ recipes, matches, listRef, onOpen, finds = false }:
     <>
       <div ref={sentinelRef} className={styles.sentinel} aria-hidden="true" />
       {/* The tour's ring goes under it, as the cards do (data-tour-cover, Tour.tsx). */}
-      <div className={styles.tools} data-stuck={stuck || undefined} data-tour-cover="">
+      <div className={styles.tools} data-stuck={stuck || undefined} data-tour-cover="" {...viewPart("matlador-tools")}>
         {!finds && (
           <input
             type="search"
@@ -374,26 +377,6 @@ function ActiveFilters({ filters, onRemove }: { filters: Filter[]; onRemove: (id
 }
 
 /**
- * The card's colours, one tone per family of dishes (WeeklyLunchboxes.module.css, `[data-tone]`): the field at
- * the top fades into a light tone the title sits on.
- */
-const TONE_BY_KIND: Record<RecipeKind, "oat" | "peach" | "tomato" | "wood" | "shade"> = {
-  fisk: "oat",
-  pasta: "oat",
-  ris: "oat",
-  skaldjur: "peach",
-  gryta: "peach",
-  streetfood: "peach",
-  kyckling: "tomato",
-  kott: "wood",
-  agg: "shade",
-  baljvaxter: "shade",
-  sallad: "shade",
-  gront: "shade",
-  ovrigt: "shade",
-};
-
-/**
  * One recipe as a tall card: a clay icon of its kind, the title, the time and the price per lunchbox side by side
  * where there is a price, "N på rea" on top, a mark when it would use the basket's leftovers or (Mina fynd) which
  * of the visitor's items it uses, and "Välj" at the bottom. "Välj" is the card's one control: its link covers the whole card, so a tap anywhere opens the recipe, and a
@@ -424,7 +407,7 @@ export function RecipeCard({
   return (
     <li
       className={styles.card}
-      data-tone={TONE_BY_KIND[kind]}
+      data-tone={cardTone(kind)}
       data-tour={tour ? "recipe" : undefined}
       data-recipe-card={recipe.id}
     >

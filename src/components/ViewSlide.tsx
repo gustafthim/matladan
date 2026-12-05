@@ -1,7 +1,11 @@
 import { ViewTransition, type ReactNode } from "react";
 import type { ViewType } from "@/lib/viewMoves";
 
-/** Each type is its own class on the transition's layers. */
+/**
+ * Which navigations animate: one of the view types gives the layers a class, which is all React needs to run the
+ * transition; "none" swaps the views. The CSS (globals.css) selects by the navigation's type, not by this class:
+ * WebKit matched a leaving view's class on the wrong layer.
+ */
 const MOVES: Record<ViewType | "default", string> = {
   "nav-forward": "nav-forward",
   "nav-back": "nav-back",
@@ -13,7 +17,8 @@ const MOVES: Record<ViewType | "default", string> = {
 /**
  * Takes a view out and brings the next one in when a navigation carries one of the view types: `nav-forward`
  * (deeper), `nav-back` (back out), or `nav-tab-next` and `nav-tab-prev` (a tab to the right or the left). The
- * CSS is in globals.css. Wrap each page's content, not the layout: layouts never enter or exit.
+ * CSS is in globals.css; the parts that come in on their own steps are marked with `viewPart`. Wrap each page's
+ * content, not the layout: layouts never enter or exit.
  */
 export function ViewSlide({ children }: { children: ReactNode }) {
   return (

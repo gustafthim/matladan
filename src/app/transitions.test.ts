@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { VIEW_TYPES } from "@/lib/viewMoves";
+import { VIEW_PARTS, VIEW_TYPES } from "@/lib/viewMoves";
 
 const src = join(import.meta.dirname, "..");
 const modules = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".module.css"));
@@ -16,13 +16,29 @@ describe("view transitions", () => {
 
   // A type with no rules would swap the views with the browser's own cross-fade, out of step with the rest.
   it.each(VIEW_TYPES)("animates the old and the new view on %s", (type) => {
-    expect(globals).toContain(`::view-transition-old(.${type})`);
-    expect(globals).toContain(`::view-transition-new(.${type})`);
+    const typed = [...globals.matchAll(/:root:active-view-transition-type\(([^)]*)\)::view-transition-(old|new)\(\*\)/g)];
+    const sides = typed.filter(([, types]) => types.split(",").map((one) => one.trim()).includes(type)).map(([, , side]) => side);
+    expect(sides).toContain("old");
+    expect(sides).toContain("new");
   });
 
-  it("has no rules left for a type that no navigation sends", () => {
-    const styled = new Set([...globals.matchAll(/::view-transition-(?:old|new)\(\.([\w-]+)\)/g)].map(([, type]) => type));
-    expect([...styled].filter((type) => !(VIEW_TYPES as readonly string[]).includes(type))).toEqual([]);
+  // WebKit ran a class's animations on a layer that held no picture: the leaving view's class matched the arriving
+  // view's group, and the old view stayed whole on top of the new one. Select by the navigation's type instead.
+  it("selects no layer by its view-transition class", () => {
+    expect(globals).not.toMatch(/::view-transition-(?:old|new|group|image-pair)\(\./);
+  });
+
+  // Two views are never visible at once: a blur let the old view show through the new one.
+  it("blurs nothing in a view transition", () => {
+    const keyframes = [...globals.matchAll(/@keyframes [\w-]+ \{[\s\S]*?\n\}/g)].map(([block]) => block);
+    expect(keyframes.length).toBeGreaterThan(0);
+    expect(keyframes.filter((block) => block.includes("blur("))).toEqual([]);
+  });
+
+  // Each part of a view (viewPart) is named in globals.css, or it would come in with the rest of the view.
+  it.each(Object.values(VIEW_PARTS).flat())("names the view part %s", (part) => {
+    expect(globals).toMatch(new RegExp(`\\[data-view-part="${part}"\\] \\{\\s+view-transition-name: ${part};`));
+    expect(globals).toContain(`::view-transition-new(${part})`);
   });
 });
 

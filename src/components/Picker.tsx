@@ -3,9 +3,6 @@ import styles from "./Picker.module.css";
 /** The class for every select: its list is cream glass where the browser lets us style it (Picker.module.css). */
 export const pickerClass = styles.select;
 
-/** The class for a quiet choice, such as "Ingen matlåda": muted, set apart from the lunchboxes below it. */
-export const quietChoiceClass = styles.quiet;
-
 interface PickerChoiceProps {
   /** Drawn in a tile at the start of the row. */
   emoji?: string;

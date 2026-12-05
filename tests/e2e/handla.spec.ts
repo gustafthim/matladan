@@ -53,7 +53,7 @@ async function addFirstRecipe(page: Page) {
 async function openWeek(page: Page) {
   await transitionsDone(page);
   await tab(page, "Veckan").click();
-  await expect(page.getByRole("heading", { name: "Veckan", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Planera veckan" })).toBeVisible();
 }
 
 async function openShopping(page: Page) {
@@ -92,7 +92,7 @@ test("ett flerköp som veckan inte når räknas till ordinarie pris, och föresl
   // Eight need two, 12 kr: three for 10 kr cost less.
   await transitionsDone(page);
   await tab(page, "Veckan").click();
-  await expect(page.getByRole("heading", { name: "Veckan", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Planera veckan" })).toBeVisible();
   const stepper = page.getByRole("group", { name: "Antal matlådor av Limesalsa" });
   for (let i = 0; i < 4; i++) await stepper.getByRole("button", { name: "En matlåda till" }).click();
   await expect(stepper).toContainText("8");
@@ -144,7 +144,7 @@ test("när allt är klart visar en egen vy vad det kostade, exakt i demoläget o
   // The week counts the same, without what was at home.
   await transitionsDone(page);
   await page.getByRole("link", { name: "Till veckan" }).click();
-  await expect(page.getByRole("heading", { name: "Veckan", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Planera veckan" })).toBeVisible();
   const week = page.getByLabel("Veckans kostnad");
   await expect(week).toContainText(`Veckan kostar${total}`);
   await expect(week).toContainText(`Per matlåda${perBox}`);

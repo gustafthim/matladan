@@ -67,8 +67,15 @@
   --tracking-label: 0.12em;
   /* Calm motion: a long, soft ease-out, for things that arrive and settle. */
   --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
-  /* A camera move: a slow start, a quick middle and a soft landing (a view settling in, the table's zoom). */
+  /* A camera move: a slow start, a quick middle and a soft landing (the table's zoom). */
   --ease-camera: cubic-bezier(0.65, 0, 0.35, 1);
+  /* A view transition (the design lab's C33 and C9): how long it takes, and its curves. What leaves speeds up
+     (emphasized accelerate), what arrives slows into place (emphasized decelerate), and C9 runs on the standard
+     curve. The table's photo changes in the same time (Table.module.css). */
+  --view-time: 450ms;
+  --ease-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --ease-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   /* A press (see "A press answers at once" below): how far a control sinks under the finger, and how long it
      takes. With --ease-calm most of the way is in the first 80ms, so the press is felt at once and the release
      settles. */
@@ -212,66 +219,275 @@ html:has(dialog:modal) {
   overflow: hidden;
 }
 
-/* View transitions (ViewSlide), after the owner's reference: the camera moves, and what moves fast is soft. The
-   old view goes out of focus and fades in 180ms; the new one comes into focus as it settles, so two views meet
-   only while both are blurred, never sharp over each other.
-   - A step deeper (`nav-forward`) goes in: the new view comes up from a little further off (0.96) to its place.
-   - Back out (`nav-back`) pulls back: the new view comes in from a little closer (1.04).
-   - A tab switch is between peers: the views slide side by side, towards the tab's side of the bar
-     (`nav-tab-next` to the right, `nav-tab-prev` to the left).
-   Only the new view scales, from about the middle of the screen (its own middle, when it is shorter): the old
-   one may be scrolled far down, where a scale would shift what shows. The table, header and footer are outside
-   it and stay put. */
-::view-transition-old(.nav-forward),
-::view-transition-old(.nav-back) {
-  animation: 180ms ease-out both view-out;
+/* View transitions (ViewSlide): two views are never visible at once. The leaving view is gone before the arriving
+   one shows, and nothing is blurred. After the design lab's C33 and C9, on one 450ms timeline (--view-time):
+   - A step deeper or a tab switch (C33, "Trappa"): everything old leaves at once, 12px upwards, gone at 28%. The
+     new view comes in in three steps 40ms apart, each from 24px below: its heading from 30%, then its figures or
+     search (the parts in VIEW_PARTS, src/lib/viewMoves.ts) from 39%, then the rest from 48%.
+   - Back out (C9, "Rullande rubrik", mirrored): the headings roll through one clipping box, the old one down and
+     out by 33%, the new one in from above after it; the rest of the old view fades out by 30%, and the new one fades
+     in from 8px above after 33%.
+   The rules select by the navigation's type (`:active-view-transition-type`), never by `view-transition-class`,
+   and an old layer is hidden unless its animation shows it: WebKit ran a leaving view's animations on layers that
+   held no picture (with classes, and on other runs with types), so the old view stayed whole on top of the new
+   one until the end. The table, header and footer are outside the views. */
+
+/* A view's parts (VIEW_PARTS) are named only while one of these transitions runs: a name makes an element a layer
+   of its own (a stacking context, a backdrop root) for as long as it has one. */
+:root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="start-heading"] {
+  view-transition-name: start-heading;
 }
 
-::view-transition-new(.nav-forward),
-::view-transition-new(.nav-back) {
-  transform-origin: 50% min(50%, 50vh);
-  animation:
-    280ms ease-out 80ms both fade-in,
-    520ms var(--ease-camera) 80ms both view-in;
+:root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="matlador-heading"] {
+  view-transition-name: matlador-heading;
 }
 
-::view-transition-new(.nav-forward) {
-  --view-scale: 0.96;
+:root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="vecka-heading"] {
+  view-transition-name: vecka-heading;
 }
 
-::view-transition-new(.nav-back) {
-  --view-scale: 1.04;
+:root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="handla-heading"] {
+  view-transition-name: handla-heading;
 }
 
-::view-transition-old(.nav-tab-next),
-::view-transition-old(.nav-tab-prev) {
-  animation: 180ms ease-out both tab-out;
+:root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="klart-heading"] {
+  view-transition-name: klart-heading;
 }
 
-::view-transition-new(.nav-tab-next),
-::view-transition-new(.nav-tab-prev) {
-  animation:
-    260ms ease-out 100ms both fade-in,
-    460ms var(--ease-calm) 100ms both tab-in;
+:root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="laga-heading"] {
+  view-transition-name: laga-heading;
 }
 
-::view-transition-old(.nav-tab-next) {
-  --slide: -24px 0;
+:root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="start-search"] {
+  view-transition-name: start-search;
 }
 
-::view-transition-new(.nav-tab-next) {
-  --slide: 40px 0;
+:root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="matlador-store"] {
+  view-transition-name: matlador-store;
 }
 
-::view-transition-old(.nav-tab-prev) {
-  --slide: 24px 0;
+:root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="matlador-mode"] {
+  view-transition-name: matlador-mode;
 }
 
-::view-transition-new(.nav-tab-prev) {
-  --slide: -40px 0;
+:root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="matlador-tools"] {
+  view-transition-name: matlador-tools;
+}
+
+:root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="vecka-stacks"] {
+  view-transition-name: vecka-stacks;
+}
+
+:root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="handla-progress"] {
+  view-transition-name: handla-progress;
+}
+
+:root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="handla-total"] {
+  view-transition-name: handla-total;
+}
+
+:root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="klart-costs"] {
+  view-transition-name: klart-costs;
+}
+
+:root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="klart-rating"] {
+  view-transition-name: klart-rating;
+}
+
+/* Back out, the two headings are one layer, so they share the box they roll through. */
+:root:active-view-transition-type(nav-back) [data-view-part$="-heading"] {
+  view-transition-name: view-heading;
+}
+
+/* An old layer shows only while its animation shows it (the keyframes start from opacity 1). WebKit sometimes runs
+   no animation on a leaving layer, and puts it on a layer with no picture: the leaving view then goes at once
+   instead of staying whole over the arriving one. */
+:root:active-view-transition-type(nav-forward, nav-back, nav-tab-next, nav-tab-prev)::view-transition-old(*) {
+  opacity: 0;
+}
+
+/* What lies outside the views (header, footer, table) is the same on both sides: the old copy goes at once, so a
+   footer that moved never shows twice, and the new one is there from the start. */
+:root:active-view-transition-type(nav-forward, nav-back, nav-tab-next, nav-tab-prev)::view-transition-old(root) {
+  animation: none;
+  opacity: 0;
+}
+
+:root:active-view-transition-type(nav-forward, nav-back, nav-tab-next, nav-tab-prev)::view-transition-new(root) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* C33: a step deeper, or a tab switch. */
+  :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-old(*) {
+    animation: var(--view-time) var(--ease-accelerate) both view-leave;
+  }
+
+  :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(*) {
+    animation: var(--view-time) var(--ease-decelerate) both view-step-3;
+  }
+
+  :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(start-heading),
+  :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(matlador-heading),
+  :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(vecka-heading),
+  :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(handla-heading),
+  :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(klart-heading),
+  :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(laga-heading) {
+    animation-name: view-step-1;
+  }
+
+  :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(start-search),
+  :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(matlador-store),
+  :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(matlador-mode),
+  :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(matlador-tools),
+  :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(vecka-stacks),
+  :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(handla-progress),
+  :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(handla-total),
+  :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(klart-costs),
+  :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(klart-rating) {
+    animation-name: view-step-2;
+  }
+
+  /* C9: back out. */
+  :root:active-view-transition-type(nav-back)::view-transition-old(*) {
+    animation: var(--view-time) var(--ease-standard) both back-leave;
+  }
+
+  :root:active-view-transition-type(nav-back)::view-transition-new(*) {
+    animation: var(--view-time) var(--ease-standard) both back-enter;
+  }
+
+  :root:active-view-transition-type(nav-back)::view-transition-group(view-heading) {
+    overflow: clip;
+    animation-duration: var(--view-time);
+    animation-timing-function: var(--ease-standard);
+  }
+
+  :root:active-view-transition-type(nav-back)::view-transition-old(view-heading) {
+    animation-name: heading-roll-out;
+  }
+
+  :root:active-view-transition-type(nav-back)::view-transition-new(view-heading) {
+    animation-name: heading-roll-in;
+  }
+}
+
+/* Everything old leaves at once: up and out, gone at 28%. */
+@keyframes view-leave {
+  from {
+    opacity: 1;
+  }
+
+  28%,
+  to {
+    opacity: 0;
+    translate: 0 -12px;
+  }
+}
+
+/* The new view's steps, 40ms (9%) apart: the heading, the figures or search, the rest. */
+@keyframes view-step-1 {
+  from,
+  30% {
+    opacity: 0;
+    translate: 0 24px;
+  }
+
+  82%,
+  to {
+    opacity: 1;
+    translate: none;
+  }
+}
+
+@keyframes view-step-2 {
+  from,
+  39% {
+    opacity: 0;
+    translate: 0 24px;
+  }
+
+  91%,
+  to {
+    opacity: 1;
+    translate: none;
+  }
+}
+
+@keyframes view-step-3 {
+  from,
+  48% {
+    opacity: 0;
+    translate: 0 24px;
+  }
+
+  to {
+    opacity: 1;
+    translate: none;
+  }
+}
+
+@keyframes back-leave {
+  from {
+    opacity: 1;
+  }
+
+  30%,
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes back-enter {
+  from,
+  33% {
+    opacity: 0;
+    translate: 0 -8px;
+  }
+
+  to {
+    opacity: 1;
+    translate: none;
+  }
+}
+
+/* The heading rolls down out of its box by a third of the way; then, out of sight, it is gone (opacity), so the two
+   headings are never both shown, even where the box would not clip. */
+@keyframes heading-roll-out {
+  from,
+  32.9% {
+    opacity: 1;
+  }
+
+  33%,
+  to {
+    opacity: 0;
+    translate: 0 110%;
+  }
+}
+
+@keyframes heading-roll-in {
+  from,
+  33% {
+    opacity: 0;
+    translate: 0 -110%;
+  }
+
+  33.1% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 1;
+    translate: none;
+  }
 }
 
 @keyframes fade-out {
+  from {
+    opacity: 1;
+  }
+
   to {
     opacity: 0;
   }
@@ -280,35 +496,6 @@ html:has(dialog:modal) {
 @keyframes fade-in {
   from {
     opacity: 0;
-  }
-}
-
-@keyframes view-out {
-  to {
-    opacity: 0;
-    filter: blur(6px);
-  }
-}
-
-@keyframes view-in {
-  from {
-    scale: var(--view-scale);
-    filter: blur(8px);
-  }
-}
-
-@keyframes tab-out {
-  to {
-    opacity: 0;
-    translate: var(--slide);
-    filter: blur(4px);
-  }
-}
-
-@keyframes tab-in {
-  from {
-    translate: var(--slide);
-    filter: blur(4px);
   }
 }
 
@@ -321,34 +508,42 @@ html:has(dialog:modal) {
 /* Between two views with the bar it stays put above them, and the current tab changes at once instead of
    cross-fading two copies of the bar. On the way to or from the landing, where it is in one view only, it
    fades. */
-::view-transition-group(tab-bar) {
+:root:active-view-transition-type(nav-forward, nav-back, nav-tab-next, nav-tab-prev)::view-transition-group(tab-bar) {
   z-index: 1;
   animation: none;
 }
 
-::view-transition-old(tab-bar) {
+:root:active-view-transition-type(nav-forward, nav-back, nav-tab-next, nav-tab-prev)::view-transition-old(tab-bar) {
   display: none;
 }
 
-::view-transition-new(tab-bar) {
+:root:active-view-transition-type(nav-forward, nav-back, nav-tab-next, nav-tab-prev)::view-transition-new(tab-bar) {
   animation: none;
 }
 
-::view-transition-old(tab-bar):only-child {
-  display: block;
-  animation: 180ms ease-in both fade-out;
+@media (prefers-reduced-motion: no-preference) {
+  :root:active-view-transition-type(nav-forward, nav-back, nav-tab-next, nav-tab-prev)::view-transition-old(tab-bar):only-child {
+    display: block;
+    animation: 180ms ease-in both fade-out;
+  }
+
+  :root:active-view-transition-type(nav-forward, nav-back, nav-tab-next, nav-tab-prev)::view-transition-new(tab-bar):only-child {
+    animation: 280ms ease-out 80ms both fade-in;
+  }
 }
 
-::view-transition-new(tab-bar):only-child {
-  animation: 280ms ease-out 80ms both fade-in;
-}
-
-/* Views swap without moving. */
+/* Reduced motion: nothing moves. The old view is gone at once and the new one fades in over the table. */
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(*),
-  ::view-transition-new(*),
-  ::view-transition-group(*) {
-    animation-duration: 0s !important;
-    animation-delay: 0s !important;
+  :root:active-view-transition-type(nav-forward, nav-back, nav-tab-next, nav-tab-prev)::view-transition-group(*) {
+    animation: none;
+  }
+
+  :root:active-view-transition-type(nav-forward, nav-back, nav-tab-next, nav-tab-prev)::view-transition-old(*) {
+    animation: none;
+    opacity: 0;
+  }
+
+  :root:active-view-transition-type(nav-forward, nav-back, nav-tab-next, nav-tab-prev)::view-transition-new(*) {
+    animation: 200ms linear both fade-in;
   }
 }

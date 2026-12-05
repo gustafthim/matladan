@@ -13,6 +13,7 @@ import { recipeEmoji } from "@/lib/recipes/emoji";
 import { wholeKronor } from "@/lib/recipes/price";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { useWeek } from "@/lib/useWeek";
+import { viewPart } from "@/lib/viewMoves";
 import styles from "./Done.module.css";
 import { ErrorNotice } from "./ErrorNotice";
 import { Feedback } from "./Feedback";
@@ -30,7 +31,7 @@ function Done({ store }: { store: SelectedStore }) {
 
   return (
     <section className={styles.view} aria-labelledby="done-title">
-      <h1 id="done-title" className={styles.title}>
+      <h1 id="done-title" className={styles.title} {...viewPart("klart-heading")}>
         Vad det kostade
       </h1>
       {state.status === "loading" && (
@@ -94,7 +95,7 @@ function Costs({
   return (
     <>
       {totals.cost > 0 && (
-        <dl className={styles.summary} aria-label="Vad veckan kostade">
+        <dl className={styles.summary} aria-label="Vad veckan kostade" {...viewPart("klart-costs")}>
           <div className={styles.figure}>
             <dt>{totals.exact ? "Totalt" : "Reavarorna"}</dt>
             <dd className={styles.big}>

@@ -231,22 +231,36 @@ the table).
 - Every navigation between views animates: wrap each page's content in `ViewSlide` and navigate with one of
   `VIEW_TYPES` (`src/lib/viewMoves.ts`): `["nav-forward"]` (deeper), `["nav-back"]` (back out), or a tab's
   `nav-tab-next` and `nav-tab-prev`, which only `TabBar` sends. The header, footer and table live in the
-  layout and stay put. The CSS is in `globals.css`, after the owner's reference video: the camera moves, and
-  what moves fast is soft, never bouncy.
-  - The old view fades out of focus in 180ms (blur 6px).
-  - On a step deeper the new view comes up from 0.96 and out of a blur over 520ms on `--ease-camera` (a slow
-    start, a quick middle, a soft landing); back out it comes in from 1.04. Only the new view scales, from about
-    the middle of the screen: the old one may be scrolled far down, where a scale shifts what shows.
-  - A tab switch slides the views side by side, towards the tab's side of the bar, with a 4px blur.
-  - Two views meet only while both are blurred, never sharp over each other.
+  layout and stay put. The CSS is in `globals.css`, after the design lab's C33 and C9, on one 450ms timeline
+  (`--view-time`).
+  - **Two views are never visible at once.** The leaving view is gone (opacity 0) before the arriving one shows,
+    and nothing is blurred: a blur let the old view show through the new one. `tests/e2e/transitions.spec.ts`
+    steps every kind of navigation through in frames of 1/60s, on desktop, mobile and iPhone, and fails if
+    the old view shows more than 0.15 while the new one does.
+  - A step deeper or a tab switch (C33): everything old leaves at once, 12px upwards, gone at 28%
+    (`--ease-accelerate`). The new view comes in in three steps from 24px below (`--ease-decelerate`): its
+    heading from 30%, its middle part from 39%, the rest from 48%. Mark a view's heading and middle part with
+    `viewPart(...)` and add the name to `VIEW_PARTS` (`src/lib/viewMoves.ts`); each part has a naming rule and
+    a step in `globals.css` (`transitions.test.ts` checks). Names are per view, so the two views' parts never pair.
+  - Back out (C9, mirrored): every heading is named `view-heading`, so the two roll through one clipping box,
+    the old one down and out by 33%, the new one in from above after it; the rest fades out by 30% and the new
+    view fades in from 8px above after 33% (`--ease-standard`).
+  - The rules select by the navigation's type (`:active-view-transition-type`), never by `view-transition-class`,
+    and every old layer is at opacity 0 unless its animation says otherwise. WebKit runs a view transition's
+    animations on the wrong layers now and then: a leaving view's animation ran on an empty
+    `::view-transition-new(...)` of its name, and the real old layer stayed at opacity 1 on top of the new view
+    to the end. It happened with class selectors and with type selectors, on different runs. WebKit applies
+    `overflow: clip` to the heading's group (computed style in the iPhone project); its pixels can't be checked
+    headless on Windows, where a screenshot shows the new view as the page, not as its layer.
   - The table moves with them: the landing's sharp photo grows a little (1.06) as it gives way to the blurred
-    one, over 700ms on `--ease-camera`.
+    one, in `--view-time` on `--ease-camera`.
   - Opened from its card while the card is on screen, the recipe drawer grows out of the card and shrinks back
     into it (`origin` on `Drawer`, `data-recipe-card` on the card), on the drawer's own curve so it answers the
     tap at once; otherwise it slides in from the side. It leaves while still open and closes once it is out
     (`leave` in `Drawer.tsx`, `data-leaving`), Escape included: Safari has no `overlay` transition and hides a
     dialog the moment it closes, so closing first left nothing to see leave.
-  - All of it turns off under reduced motion: views swap, the drawer fades where it stands, the table cuts.
+  - All of it turns off under reduced motion: nothing moves, the old view is gone at once and the new one fades in
+    over 200ms, the drawer fades where it stands, the table cuts.
   - A view comes in whole: what slides in is the page as it is when the transition starts. So no `Suspense` inside
     a `ViewSlide` (`transitions.test.ts`): a boundary there is new on every navigation, and React showed its empty
     fallback while the view's code loaded, so Veckans matlådor slid in empty and popped in after. Without one, the

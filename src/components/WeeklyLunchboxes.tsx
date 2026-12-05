@@ -30,6 +30,7 @@ import { storeKey } from "@/lib/stores/types";
 import { recipeHref } from "@/lib/recipes/href";
 import { useStuck } from "@/lib/useStuck";
 import { useWeek, type WeekState } from "@/lib/useWeek";
+import { viewPart } from "@/lib/viewMoves";
 import type { Week } from "@/lib/week";
 import { DishIcon } from "./DishIcon";
 import { ErrorNotice } from "./ErrorNotice";
@@ -60,10 +61,10 @@ function LunchboxIdeas({ store, onChangeStore }: WeeklyLunchboxesProps) {
 
   return (
     <section className={styles.section} aria-labelledby="lunchboxes-title">
-      <h1 id="lunchboxes-title" className={styles.title}>
+      <h1 id="lunchboxes-title" className={styles.title} {...viewPart("matlador-heading")}>
         Veckans matlådor
       </h1>
-      <div className={styles.store} data-testid="chosen-store">
+      <div className={styles.store} data-testid="chosen-store" {...viewPart("matlador-store")}>
         <span className={styles.storeName}>{store.name}</span>
         <button type="button" className={styles.change} onClick={onChangeStore}>
           Byt butik
@@ -213,7 +214,7 @@ function RecipeList({ recipes, matches, listRef, onOpen }: RecipeListProps) {
     <>
       <div ref={sentinelRef} className={styles.sentinel} aria-hidden="true" />
       {/* The tour's ring goes under it, as the cards do (data-tour-cover, Tour.tsx). */}
-      <div className={styles.tools} data-stuck={stuck || undefined} data-tour-cover="">
+      <div className={styles.tools} data-stuck={stuck || undefined} data-tour-cover="" {...viewPart("matlador-tools")}>
         <input
           type="search"
           className={styles.search}

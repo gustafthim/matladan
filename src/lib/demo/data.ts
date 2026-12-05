@@ -48,13 +48,24 @@ export interface DemoRecipe {
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
+/** The demo data failed to load; its status tells the error notice it was our site's trouble (src/lib/errors.ts). */
+export class DemoDataError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "DemoDataError";
+  }
+}
+
 let loading: Promise<DemoData> | null = null;
 let loaded: DemoData | null = null;
 
 /** The demo data, fetched once per page load and only when demo mode is on. */
 export function loadDemoData(fetchFn: typeof fetch = fetch): Promise<DemoData> {
   loading ??= fetchFn(`${BASE_PATH}/demo-data.json`).then(async (response) => {
-    if (!response.ok) throw new Error(`Demodatan svarade med HTTP ${response.status}.`);
+    if (!response.ok) throw new DemoDataError(`Demodatan svarade med HTTP ${response.status}.`, response.status);
     loaded = (await response.json()) as DemoData;
     return loaded;
   });

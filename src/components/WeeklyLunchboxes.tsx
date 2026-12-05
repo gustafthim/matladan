@@ -32,6 +32,7 @@ import { useStuck } from "@/lib/useStuck";
 import { useWeek, type WeekState } from "@/lib/useWeek";
 import type { Week } from "@/lib/week";
 import { DishIcon } from "./DishIcon";
+import { ErrorNotice } from "./ErrorNotice";
 import { FilterMenu } from "./FilterMenu";
 import { PickerChoice, pickerClass } from "./Picker";
 import { RecipeDrawer } from "./RecipeDrawer";
@@ -78,11 +79,8 @@ function WeekBody({ store, state, onRetry }: { store: SelectedStore; state: Week
 
   if (state.status === "error") {
     return (
-      <div role="alert" className={styles.error}>
-        <p>Kunde inte hämta matlådor. {state.message}</p>
-        <button type="button" className={styles.button} onClick={onRetry}>
-          Försök igen
-        </button>
+      <div className={styles.notice}>
+        <ErrorNotice surface="lunchboxes" failure={state.failure} onRetry={onRetry} />
       </div>
     );
   }
@@ -214,7 +212,8 @@ function RecipeList({ recipes, matches, listRef, onOpen }: RecipeListProps) {
   return (
     <>
       <div ref={sentinelRef} className={styles.sentinel} aria-hidden="true" />
-      <div className={styles.tools} data-stuck={stuck || undefined}>
+      {/* The tour's ring goes under it, as the cards do (data-tour-cover, Tour.tsx). */}
+      <div className={styles.tools} data-stuck={stuck || undefined} data-tour-cover="">
         <input
           type="search"
           className={styles.search}

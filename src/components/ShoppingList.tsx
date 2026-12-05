@@ -34,6 +34,7 @@ import type { SelectedStore } from "@/lib/stores/selection";
 import type { Side as Way } from "@/lib/swipe";
 import { useWeek } from "@/lib/useWeek";
 import { Bumped } from "./Bumped";
+import { ErrorNotice } from "./ErrorNotice";
 import styles from "./ShoppingList.module.css";
 import { StoreRequired } from "./StoreRequired";
 import { UndoSnackbar, type Notice } from "./UndoSnackbar";
@@ -103,12 +104,7 @@ function ShoppingList({ store }: { store: SelectedStore }) {
         </p>
       )}
       {state.status === "error" && (
-        <div role="alert" className={styles.status}>
-          <p>Kunde inte hämta veckan. {state.message}</p>
-          <button type="button" className={styles.retry} onClick={retry}>
-            Försök igen
-          </button>
-        </div>
+        <ErrorNotice surface="shopping" failure={state.failure} onRetry={retry} />
       )}
       {state.status === "ready" && (
         <List

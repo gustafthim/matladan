@@ -1,0 +1,156 @@
+/* A cream card, as the inner views' cards are, so its ink text keeps its contrast wherever it lands: on the
+   blurred table of an inner view or on the landing's sharp photo. Centred, as an empty state is. */
+.notice {
+  width: min(520px, 100%);
+  padding: 20px 22px 14px;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+  color: var(--ink);
+  background: var(--cream);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+}
+
+/* The tipped-over pot, as big as a recipe card's icon (WeeklyLunchboxes.module.css). */
+.art {
+  width: 116px;
+  height: 116px;
+  user-select: none;
+}
+
+.friendly {
+  display: grid;
+  gap: 4px;
+  font-size: 1.05rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.heading {
+  font-size: 1.35rem;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: var(--tracking-title);
+  text-wrap: balance;
+}
+
+.retry {
+  margin-top: 4px;
+  min-height: 52px;
+  padding: 0 24px;
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 600;
+  letter-spacing: inherit;
+  color: var(--ink);
+  background: var(--tomato);
+  border: none;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-row);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.retry:focus-visible,
+.summary:focus-visible,
+.technical:focus-visible {
+  outline: 3px solid var(--tomato);
+  outline-offset: 2px;
+}
+
+/* Quiet, below everything else: for whoever wants the technical message, not in the way of anyone else. */
+.details {
+  width: 100%;
+  text-align: start;
+}
+
+.summary {
+  width: fit-content;
+  /* A tap target of 44px, with the native disclosure triangle. */
+  padding: 10px 4px;
+  font-size: 1rem;
+  line-height: 1.45;
+  color: var(--ink-muted);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+/* Under the notice's centred text; in the feedback form it starts at the edge, as the form does. */
+.notice .summary {
+  margin-inline: auto;
+}
+
+/* The message as it came, to read, select and copy: monospace on the tinted cream, wrapping anywhere. */
+.technical {
+  margin-top: 4px;
+  padding: 10px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+  color: var(--ink);
+  background: var(--cream-shade);
+  border-radius: var(--radius);
+}
+
+@media (min-width: 601px) {
+  .art {
+    width: 156px;
+    height: 156px;
+  }
+}
+
+/* On the landing, which never scrolls (CLAUDE.md, Layout): the pot smaller and beside the text, and the opened
+   message laid over them, scrolling on its own, as the landing's other overlays do. */
+.compact {
+  position: relative;
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-items: start;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 14px 16px 10px;
+  text-align: start;
+}
+
+.compact .art {
+  width: 80px;
+  height: 80px;
+}
+
+.compact .friendly {
+  font-size: 1rem;
+}
+
+.compact .heading {
+  font-size: 1.2rem;
+}
+
+.compact .retry,
+.compact .details {
+  grid-column: 1 / -1;
+}
+
+.compact .retry {
+  margin-top: 0;
+  min-height: 48px;
+}
+
+.compact .summary {
+  margin-inline: 0;
+}
+
+/* Over the pot and the text only, so "Försök igen" stays in reach: up from the card's bottom past its padding,
+   the summary (its padding and one line), a gap, the button and a gap. */
+.compact .technical {
+  position: absolute;
+  z-index: 1;
+  inset: 12px 12px calc(10px + 20px + 1.45em + 8px + 48px + 8px) 12px;
+  margin: 0;
+  overflow-y: auto;
+  box-shadow: var(--shadow-card);
+}

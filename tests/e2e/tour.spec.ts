@@ -45,7 +45,13 @@ async function expectStep(page: Page, text: string | RegExp) {
   await expectOnScreen(page, bubble(page));
 }
 
+/**
+ * On screen. WebKit's iPhone emulation on Windows draws a 14px scrollbar, so its visible area is 14px narrower
+ * than the page and pans sideways when a click lands near the right edge, which shifts every fixed box by 14px
+ * (a real iPhone's scrollbar lies over the page). Pan back first, so the box is measured where the page put it.
+ */
 async function expectOnScreen(page: Page, locator: Locator) {
+  await page.evaluate(() => window.scrollTo({ left: 0, top: window.scrollY, behavior: "instant" }));
   const box = await locator.boundingBox();
   const screen = page.viewportSize();
   expect(box && screen).toBeTruthy();
@@ -90,6 +96,45 @@ async function expectRowButtonsFree(page: Page) {
   expect(free.length).toBeGreaterThan(0);
 }
 
+/** The row step's bubble shows both ways at once: Hemma to the left, I korgen to the right. */
+async function expectHints(page: Page) {
+  const hints = bubble(page).getByRole("listitem");
+  await expect(hints).toHaveCount(2);
+  await expect(hints.first()).toHaveText("← Hemma: det du redan har");
+  await expect(hints.last()).toHaveText("I korgen →: det du lagt i korgen");
+  const [left, right] = [(await hints.first().boundingBox())!, (await hints.last().boundingBox())!];
+  expect(left.x + left.width).toBeLessThanOrEqual(right.x);
+}
+
+/** Waits for a smooth scroll to end: the page holds still for a few frames. */
+async function scrollDone(page: Page) {
+  await page.evaluate(async () => {
+    let still = 0;
+    let last = scrollY;
+    while (still < 5) {
+      await new Promise(requestAnimationFrame);
+      still = scrollY === last ? still + 1 : 0;
+      last = scrollY;
+    }
+  });
+}
+
+/**
+ * The ring as drawn, its outline included, and the list's sticky toolbar: where the ring's visible top is (below
+ * any part the clip cuts away) and where the toolbar ends.
+ */
+async function ringAndToolbar(page: Page) {
+  return page.evaluate(() => {
+    const ring = document.querySelector<HTMLElement>("[data-tour-ring]")!;
+    const bar = document.querySelector<HTMLElement>("[data-tour-cover]")!;
+    const box = ring.getBoundingClientRect();
+    const cut = /inset\((-?[\d.]+)px/.exec(getComputedStyle(ring).clipPath);
+    // Uncut, the 3px outline reaches above the ring's box.
+    const visibleTop = box.top + Math.max(cut ? Number(cut[1]) : -3, -3);
+    return { visibleTop, visibleBottom: box.bottom, barBottom: bar.getBoundingClientRect().bottom, stuck: bar.hasAttribute("data-stuck") };
+  });
+}
+
 async function next(page: Page) {
   await bubble(page).getByRole("button", { name: /^(Nästa|Klar)$/ }).click();
 }
@@ -122,6 +167,8 @@ async function open(page: Page, label: string, heading: string) {
 
 /** Presses a row's button: "Hemma" or "I korgen" on the first row still on the list. */
 async function press(page: Page, choice: "hemma" | "i korgen") {
+  // Not while a row marked just before is still on its way: the first row on the list would be that one.
+  await expect(page.locator("li[data-phase=leaving]")).toHaveCount(0);
   await transitionsDone(page);
   await firstRow(page).getByRole("button", { name: new RegExp(`: ${choice}$`) }).click();
 }
@@ -179,20 +226,19 @@ test("turen går från startsidan till Laga med riktiga tryck, och varje vara ma
   await expectStep(page, "Tryck Handla när du ska handla.");
   await open(page, "Handla", "Handla");
 
-  // Handla: each way to mark a row, by its button or by a swipe, moves the tour on.
-  await expectStep(page, "Tryck Hemma, eller svep åt vänster, på det du redan har hemma.");
+  // Handla: one step shows both ways to mark a row, and either moves the tour on: here Hemma, and I korgen in
+  // the intro's test below.
+  await expectStep(page, "Tryck på en knapp, eller svep varan åt sidan.");
+  await expectHints(page);
   await expectUntinted(page);
   await press(page, "hemma");
-  await expectStep(page, "Tryck I korgen, eller svep åt höger, när varan ligger i korgen.");
-  await expectUntinted(page);
-  await swipe(page, "right");
   await expectStep(page, "Erbjudanden som 3 för 10 står på raden, men kolla priset på hyllan.");
   await next(page);
 
   // Then every row must be marked: the step stays until the list is done.
   await expectStep(page, "Markera alla varor, hemma eller i korgen, så är du klar.");
   await expect(bubble(page).getByRole("button", { name: /^(Nästa|Klar)$/ })).toHaveCount(0);
-  await expect(progress(page)).toHaveText("2 av 4 klara");
+  await expect(progress(page)).toHaveText("1 av 4 klara");
   // The rows to mark are plain and free to tap, the bubble above them. Scrolled down, with no room left above
   // the progress line, the bubble steps aside rather than over the rows, and comes back on the way up.
   await expectUntinted(page);
@@ -202,6 +248,8 @@ test("turen går från startsidan till Laga med riktiga tryck, och varje vara ma
   await expectRowButtonsFree(page);
   await page.evaluate(() => window.scrollTo(0, 0));
   await expectStep(page, "Markera alla varor");
+  await swipe(page, "right");
+  await expect(progress(page)).toHaveText("2 av 4 klara");
   await press(page, "i korgen");
   await expect(progress(page)).toHaveText("3 av 4 klara");
   await swipe(page, "left");
@@ -258,7 +306,7 @@ test("tonen lämnar sökträffarna klara medan man väljer butik", async ({ page
   await expectStep(page, "Tryck på en av veckans matlådor, gjorda av dina erbjudanden.");
 });
 
-test("en lista som blir klar redan under Hemma-steget går vidare till vad det kostade", async ({ page }) => {
+test("en lista som blir klar redan under Handlas första steg går vidare till vad det kostade", async ({ page }) => {
   await page.goto("./");
   await bubble(page).getByRole("button", { name: "Hoppa över guiden" }).click();
   await chooseStore(page);
@@ -272,7 +320,7 @@ test("en lista som blir klar redan under Hemma-steget går vidare till vad det k
   await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
   await open(page, "Handla", "Handla");
 
-  await expectStep(page, "Tryck Hemma");
+  await expectStep(page, "Tryck på en knapp, eller svep varan åt sidan.");
   for (let left = 4; left > 0; left--) await press(page, "i korgen");
   await expect(progress(page)).toHaveText("4 av 4 klara");
   await expectStep(page, "Tryck här och se vad veckan kostade.");
@@ -334,10 +382,9 @@ test("Handlas steg visas första gången Handla öppnas, också när turen hoppa
   await expect(bubble(page)).toHaveCount(0);
 
   await open(page, "Handla", "Handla");
-  await expectStep(page, "Tryck Hemma, eller svep åt vänster");
-  await next(page);
-  await expectStep(page, "Tryck I korgen, eller svep åt höger");
-  // Doing it is a way on too: the row goes in the cart.
+  await expectStep(page, "Tryck på en knapp, eller svep varan åt sidan.");
+  await expectHints(page);
+  // The basket is as good a way on as Hemma: the row goes in the cart.
   await page.getByRole("button", { name: /^Lime.*: i korgen$/ }).click();
   await expectStep(page, "kolla priset på hyllan.");
   await next(page);
@@ -357,4 +404,40 @@ test("Handlas steg visas första gången Handla öppnas, också när turen hoppa
   await expectStep(page, "Hemma hittar du recepten här.");
   await next(page);
   await expect(bubble(page)).toHaveCount(0);
+});
+
+test("ringen går under den fasta verktygsraden, och kortet hamnar med sin rea-lapp under den", async ({ page }) => {
+  // Enough cards that the list scrolls, and the toolbar sticks.
+  await page.unroute(RECIPES);
+  const many = Array.from({ length: 12 }, (_, i) => ({ ...salsa, id: `salsa${i}`, title: `Limesalsa ${i + 1}` }));
+  await page.route(RECIPES, (route: Route) => route.fulfill({ json: { recipes: many } }));
+  await page.goto("./");
+  await chooseStore(page);
+  await expectStep(page, "Tryck på en av veckans matlådor, gjorda av dina erbjudanden.");
+  await scrollDone(page);
+
+  // Scrolled into view, the whole card is below the toolbar, its "på rea" tag too, and above the tab bar.
+  const card = page.locator('[data-tour="recipe"]');
+  const toolbar = page.locator("[data-tour-cover]");
+  const floor = await page.evaluate(() => document.querySelector("[data-tab-bar]")!.getBoundingClientRect().top);
+  const tag = (await card.getByText(/på rea$/).boundingBox())!;
+  const bar = (await toolbar.boundingBox())!;
+  expect(tag.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  expect(tag.y + tag.height).toBeLessThanOrEqual(floor);
+  await expectOnScreen(page, bubble(page));
+  let drawn = await ringAndToolbar(page);
+  expect(drawn.visibleTop).toBeGreaterThanOrEqual(drawn.barBottom);
+
+  // Scrolled on until the card's top is under the stuck toolbar, the ring goes under it as the card does.
+  const top = (await card.boundingBox())!.y;
+  // The bar sticks at the top: put the card 60px up under where it ends then.
+  await page.evaluate((by) => window.scrollBy(0, by), top - bar.height + 60);
+  await scrollDone(page);
+  await expect(toolbar).toHaveAttribute("data-stuck");
+  await expect(async () => {
+    drawn = await ringAndToolbar(page);
+    expect(drawn.stuck).toBe(true);
+    expect(drawn.visibleTop).toBeGreaterThanOrEqual(drawn.barBottom - 0.5);
+    expect(drawn.visibleBottom).toBeGreaterThan(drawn.barBottom);
+  }).toPass();
 });

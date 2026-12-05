@@ -56,6 +56,8 @@ export class FeedbackError extends Error {
   constructor(
     message: string,
     readonly status?: number,
+    /** The API's error code (`feedback_too_soon`, …), when it sent one. */
+    readonly code?: string,
   ) {
     super(message);
     this.name = "FeedbackError";
@@ -73,6 +75,6 @@ export async function sendFeedback(
   });
   if (response.ok) return;
   const body: unknown = await response.json().catch(() => null);
-  const message = (body as { error?: { message?: string } } | null)?.error?.message;
-  throw new FeedbackError(message ?? "", response.status);
+  const error = (body as { error?: { code?: string; message?: string } } | null)?.error;
+  throw new FeedbackError(error?.message ?? "", response.status, error?.code);
 }

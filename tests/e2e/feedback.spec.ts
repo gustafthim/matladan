@@ -141,7 +141,13 @@ test("ett fel säger det, Försök igen behåller texten och skickar igen", asyn
   await expect(comment).toHaveAttribute("maxlength", "500");
   await card(page).getByRole("button", { name: "Skicka" }).click();
 
-  await expect(card(page).getByRole("alert")).toHaveText("Kunde inte skicka. Något gick fel.");
+  // A friendly line to read; the Worker's status, code and message only under "Visa tekniskt fel".
+  const alert = card(page).getByRole("alert");
+  await expect(alert).toHaveText("Vi har tekniska problem just nuVi kunde inte skicka ditt svar. Försök igen om en stund.");
+  const technical = card(page).getByText("FeedbackError (HTTP 500, oops): Något gick fel.");
+  await expect(technical).toBeHidden();
+  await card(page).getByText("Visa tekniskt fel").click();
+  await expect(technical).toBeVisible();
   const retry = card(page).getByRole("button", { name: "Försök igen" });
   await expect(retry).toBeVisible();
   await expect(comment).toHaveValue("a".repeat(480));

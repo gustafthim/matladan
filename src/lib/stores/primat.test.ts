@@ -34,6 +34,7 @@ describe("fetchPrimatStores", () => {
     expect(error).toBeInstanceOf(PrimatError);
     expect(error).toMatchObject({
       status: 502,
+      code: "price_source_refused",
       message: "Priskällan svarade med HTTP 502. Priskällan nekade vår API-nyckel (HTTP 401, tryout_expired).",
     });
   });

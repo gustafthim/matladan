@@ -1,5 +1,5 @@
 import { checkBuild } from "@/lib/api";
-import { describeFailure, PrimatError } from "@/lib/stores/primat";
+import { PrimatError, primatFailure } from "@/lib/stores/primat";
 import { storeKey } from "@/lib/stores/types";
 import type { SelectedStore } from "@/lib/stores/selection";
 import type { OfferRow } from "./types";
@@ -48,7 +48,7 @@ async function fetchPage(
   const response = await fetchFn(`${apiUrl}/offers?${params}`);
   checkBuild(response);
   if (!response.ok) {
-    throw new PrimatError(await describeFailure(response), response.status);
+    throw await primatFailure(response);
   }
 
   const body = (await response.json()) as Partial<PricesPage>;

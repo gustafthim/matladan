@@ -1,5 +1,6 @@
-// Renders the recipe cards' clay icons (src/components/DishIcon.tsx), one per kind of dish, with three.js in
-// headless Chromium, and writes them to public/images/dishes/ as webp in three widths:
+// Renders the recipe cards' clay icons (src/components/DishIcon.tsx), one per kind of dish, and the error notice's
+// tipped-over pot (fel, src/components/ErrorNotice.tsx), with three.js in headless Chromium, and writes them to
+// public/images/dishes/ as webp in three widths:
 //
 //   node scripts/icons/render.mjs [kind ...] [--preview <png>]
 //
@@ -37,12 +38,14 @@ const KINDS = {
   ris: "oat",
   gront: "shade",
   ovrigt: "shade",
+  // Not a kind of dish: the error notice's illustration (ErrorNotice.tsx), shown on a cream card.
+  fel: "shade",
 };
 
 const args = process.argv.slice(2);
 const previewAt = args.indexOf("--preview");
 const preview = previewAt >= 0 ? args[previewAt + 1] : null;
-const wanted = args.filter((arg, i) => !arg.startsWith("--") && i !== previewAt + 1);
+const wanted = args.filter((arg, i) => !arg.startsWith("--") && (previewAt < 0 || i !== previewAt + 1));
 const kinds = wanted.length ? wanted : Object.keys(KINDS);
 const unknown = kinds.filter((kind) => !(kind in KINDS));
 if (unknown.length) {

@@ -53,11 +53,11 @@ describe("the tour's storage", () => {
   });
 
   it("answers each event once, even when the module loads again (a hot reload)", async () => {
-    win.items.set("matladan:tour:v1", "home");
+    win.items.set("matladan:tour:v1", "mark");
     await import("./useTour");
     vi.resetModules();
     const { readProgress, tourEvent } = await import("./useTour");
     tourEvent("home");
-    expect(readProgress().main).toBe("cart");
+    expect(readProgress().main).toBe("multibuy");
   });
 });

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { loadDemoData } from "@/lib/demo/data";
 import { useDemoMode } from "@/lib/demo/mode";
+import { failureOf, type Failure } from "@/lib/errors";
 import { DEMO_STORE_HINT, STORE_HINT } from "@/lib/stores/placeholder";
 import { searchStores } from "@/lib/stores/search";
 import { getStoreSource } from "@/lib/stores/source";
@@ -12,12 +13,13 @@ import { useSelectedStore } from "@/lib/stores/useSelectedStore";
 import { staticPlaceholder } from "@/lib/typing";
 import { useSpaceBelow } from "@/lib/useSpaceBelow";
 import { useTypingPlaceholder } from "@/lib/useTypingPlaceholder";
+import { ErrorNotice } from "./ErrorNotice";
 import styles from "./StorePicker.module.css";
 
 type LoadState =
   | { status: "loading" }
   | { status: "ready"; stores: Store[] }
-  | { status: "error"; message: string };
+  | { status: "error"; failure: Failure };
 
 const source = getStoreSource();
 
@@ -63,7 +65,7 @@ function useStores() {
     let cancelled = false;
     (demo ? loadDemoData().then((data) => data.stores) : source.load())
       .then((stores) => !cancelled && setState({ status: "ready", stores }))
-      .catch((error: unknown) => !cancelled && setState({ status: "error", message: errorMessage(error) }));
+      .catch((error: unknown) => !cancelled && setState({ status: "error", failure: failureOf(error) }));
     return () => {
       cancelled = true;
     };
@@ -75,10 +77,6 @@ function useStores() {
   }, []);
 
   return { state, retry };
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Okänt fel.";
 }
 
 interface StoreSearchProps {
@@ -101,14 +99,7 @@ function StoreSearch({ state, onRetry, onSelect }: StoreSearchProps) {
   const searchRef = useSpaceBelow<HTMLDivElement>(results.length > 0, MIN_LIST_PX);
 
   if (state.status === "error") {
-    return (
-      <div role="alert" className={styles.error}>
-        <p>Kunde inte hämta butiker. {state.message}</p>
-        <button type="button" className={styles.secondary} onClick={onRetry}>
-          Försök igen
-        </button>
-      </div>
-    );
+    return <ErrorNotice surface="stores" failure={state.failure} onRetry={onRetry} compact />;
   }
 
   return (

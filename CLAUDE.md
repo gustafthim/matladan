@@ -141,8 +141,8 @@ the table).
     `maxLength` 500, a polite "480/500" only from 450) and "Skicka", enabled once a rating is chosen. It posts
     to the Worker's `POST /feedback` (`src/lib/feedback/feedback.ts`); on success "Tack!" (`role="status"`,
     focused) takes the card's place, and the ISO week goes into `matladan:feedback:v1`, so the card stays away
-    the rest of that week. A failure shows "Kunde inte skicka." and the button turns "Försök igen", keeping
-    the rating and the text. Without an API URL (a local demo-only build) there is no card.
+    the rest of that week. A failure shows a friendly line with the technical message closed under it (below,
+    Working in this repo) and the button turns "Försök igen", keeping the rating and the text. Without an API URL (a local demo-only build) there is no card.
 
   Picking a store remembers it and opens `/matlador/`. Without a remembered store, every `/matlador/` view
   sends the visitor to `/`.
@@ -318,14 +318,17 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   one sentence, and how the step moves on: "Nästa", a view opened (`until`), or something the visitor did
   (`on`), which the component sends with `tourEvent()` (a `CustomEvent("matladan:tour")`). The rules (which
   step shows where, skip, restart) are pure functions in `src/lib/tour/progress.ts`, unit tested.
-- On Handla the tour teaches "Hemma", then "I korgen" (the buttons and the swipe; doing either moves it on),
-  then the multi-buy, then waits on "Markera alla varor, hemma eller i korgen, så är du klar." by "N av M
+- On Handla the tour's first step points at the first row and shows both ways to mark it at once: "Tryck på
+  en knapp, eller svep varan åt sidan." with two labelled hints (`hints`), "← Hemma: det du redan har" and
+  "I korgen →: det du lagt i korgen". Either one, by button or swipe, moves it on (`on` takes a list of
+  events). The step was two ("home", then "cart"); a saved "home" or "cart" reads as "mark" (`RENAMED`). Then
+  the multi-buy, then waits on "Markera alla varor, hemma eller i korgen, så är du klar." by "N av M
   klara" until the list is done. That step catches up (`catchUp`): the list sends `all-done` whenever it is
   done and the tour moves on, so a list done before the step showed skips straight past it. Then "Se vad det
   kostade", the klart view's "Laga mat", and Laga's step.
 - `useTour.ts` keeps the progress in localStorage: the main tour's step, `done` or `skipped` under
   `matladan:tour:v1`, and Handla's and Laga's first-visit intros under `matladan:tour:intros:v1`. It carries
-  across views and visits. Handla's four steps (ending when the list is done) and Laga's one also show the
+  across views and visits. Handla's three steps (ending when the list is done) and Laga's one also show the
   first time those views open, even when the tour was skipped; the main tour leaves out an intro's steps the
   visitor has seen.
 - `Tour.tsx` draws it: a tomato ring around the real element, a light `--tint` over the rest (never black)
@@ -336,13 +339,20 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   is open they go inside it, opened after it, so they are above it and not inert. The bubble is placed by
   script each frame (it follows scrolls, resizes, transitions), faces the element, stays inside the screen
   and clear of the tab bar, and the element scrolls into view with room for it.
-- On Handla's four steps there is no tint (`tint: false`): the visitor marks rows there, and tinted rows look
+- A bar the page scrolls under is marked `data-tour-cover` (the list's sticky toolbar). The ring, which is in
+  the top layer, is clipped to between that bar's bottom, when stuck, and the tab bar, so it goes under them as
+  the element does; the tint's hole and the bubble keep to the same band. The scroll into view keeps the
+  element, and its card's "N på rea" tag, between the toolbar's height once stuck (measured: its sticky `top`
+  plus its height, never a fixed number) and the tab bar, and only scrolls up or down, in the element's own
+  scroller when it has one.
+- On Handla's three steps there is no tint (`tint: false`): the visitor marks rows there, and tinted rows look
   disabled. "Markera alla varor" keeps its bubble above the progress line (`sideOnly`): with no room there
   (the list scrolled down) the bubble hides rather than cover the rows, and comes back on the way up. Rows on
   their way off the list are never tour targets, or the tour would jump, and scroll, to the next one.
 - The bubble takes the focus (so a screen reader reads the step); Tab out of it goes to the element, and
   Escape or "Hoppa över guiden" ends the tour for good. No animation under reduced motion, and on Handla the
-  first row's peek (it slides left to show "Hemma", right to show "I korgen") is off there too.
+  first row's peek (it slides left to show "Hemma", then right to show "I korgen", once each) is off there
+  too.
 - "Visa guiden" in the footer starts the tour over from the landing.
 - Every e2e test starts with the tour seen (`TOUR_DONE`, seeded by `playwright.config.ts`); `tour.spec.ts`
   starts from nothing and walks the whole tour with real taps.
@@ -392,6 +402,7 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
     `node scripts/icons/render.mjs [kind ...] [--preview <png>]`. Commit the webp files; the build doesn't
     render. A new kind needs an icon in `icons.js`, a tone in `render.mjs` and a render (`DishIcon.test.ts`
     checks). An icon may use the food's own colours beyond the palette; the card's tone carries the palette.
+    The same script renders `fel`, the error notice's tipped-over pot, which is no kind of dish.
   - The tone's field at the top fades into a light tone the title sits on: one background gradient in oklab,
     eased in stops, so no edge shows. No glass layer: a backdrop blur ignores its fade mask in Chromium.
     `palette.test.ts` checks the text on every tone, from the field to the bottom.
@@ -411,6 +422,12 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
 ## Working in this repo
 
 - Before pushing: `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e`.
+- A failure never shows a status code, an error code or an API's message in its visible text: those go only
+  in the closed "Visa tekniskt fel" `<details>`. Every failure surface uses the shared notice, `ErrorNotice`
+  (the `fel` pot, a friendly heading and line as the only `role="alert"`, "Försök igen", the details; `compact`
+  on the landing, which never scrolls), or `TechnicalDetails` under a small inline line, as Feedback does. The
+  Swedish copy is one table in `src/lib/errors.ts`, by surface and cause (offline, the price source, the recipe
+  source, our server, anything else), told apart by the Worker's `price_*` and `recipe_*` codes and the status.
 - No secret key reaches the browser: the Tiny Plates and Primat keys are Worker secrets, and the app
   asks the Worker (`/recipes`, `/stores`, `/offers`). The build only learns whether Primat is configured.
 - Feedback (`POST /feedback`, `api/src/feedback.rs`) goes into its own KV namespace, binding `FEEDBACK`, as

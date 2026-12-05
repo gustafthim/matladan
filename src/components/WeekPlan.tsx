@@ -36,6 +36,7 @@ import { cookHref, recipeHref } from "@/lib/recipes/href";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { useWeek } from "@/lib/useWeek";
 import { wholeKronor } from "@/lib/recipes/price";
+import { ErrorNotice } from "./ErrorNotice";
 import { PickerChoice, pickerClass, quietChoiceClass } from "./Picker";
 import { PortionStepper } from "./PortionStepper";
 import { StoreRequired } from "./StoreRequired";
@@ -64,12 +65,7 @@ function WeekPlan({ store }: { store: SelectedStore }) {
         </p>
       )}
       {state.status === "error" && (
-        <div role="alert" className={styles.status}>
-          <p>Kunde inte hämta veckan. {state.message}</p>
-          <button type="button" className={styles.secondary} onClick={retry}>
-            Försök igen
-          </button>
-        </div>
+        <ErrorNotice surface="week" failure={state.failure} onRetry={retry} />
       )}
       {state.status === "ready" &&
         (plan.items.length === 0 ? (

@@ -454,4 +454,84 @@ function ovrigt() {
   return { group, float: 0 };
 }
 
-export const ICONS = { fisk, skaldjur, kyckling, kott, agg, baljvaxter, pasta, gryta, sallad, streetfood, ris, gront, ovrigt };
+/**
+ * Not a kind of dish: the error notice's illustration (ErrorNotice.tsx), for "something went wrong". The stew
+ * pot of `gryta` tipped over on its side, the stew spilt out of it in a puddle with a few pieces in it.
+ */
+function fel() {
+  const group = new THREE.Group();
+  const potClay = clay(C.espresso, { gloss: 0.6, rough: 0.35 });
+  const stew = clay(C.stew, { gloss: 0.8, rough: 0.3 });
+
+  // The pot, built upright as in gryta and then laid on its side, its mouth looking along +x.
+  const pot = new THREE.Group();
+  pot.add(
+    mesh(
+      lathe([
+        [0.001, -0.75],
+        [0.95, -0.75],
+        [1.05, -0.68],
+        [1.1, -0.4],
+        [1.1, 0.3],
+        [1.15, 0.38],
+        [1.09, 0.43],
+        [1.01, 0.36],
+        [1.0, -0.6],
+        [0.001, -0.62],
+      ]),
+      potClay,
+    ),
+  );
+  pot.add(lip(C.cream, 1.11, 0.4));
+  // gryta's handles, turned a quarter round the pot so they stick out to the sides once it lies down.
+  const handles = new THREE.Group();
+  for (const side of [-1, 1]) {
+    const handle = mesh(new THREE.TorusGeometry(0.17, 0.055, 16, 48, Math.PI), potClay);
+    handles.add(place(handle, [side * 1.1, 0.12, 0], [0, 0, side > 0 ? -Math.PI / 2 : Math.PI / 2]));
+  }
+  handles.rotation.y = Math.PI / 2;
+  pot.add(handles);
+  // What is left inside: a glossy layer along the wall that is now the bottom, near the mouth.
+  pot.add(place(mesh(sphere(0.62, 0.3, 0.75, 0.85), stew), [0.82, 0.05, 0]));
+  // A little past its side, so the mouth dips and the lip rests on the table as the wall does.
+  pot.rotation.z = -Math.PI / 2 - 0.05;
+  group.add(pot);
+
+  // The puddle: a wobbly round of stew flowing out of the mouth onto the table, and the tongue that feeds it.
+  const floorY = -1.16;
+  const puddle = new THREE.Shape();
+  for (let i = 0; i <= 96; i++) {
+    const a = (i / 96) * Math.PI * 2;
+    const r = 1 + 0.12 * Math.sin(a * 3 + 0.6) + 0.07 * Math.sin(a * 5 + 2) + 0.05 * Math.sin(a * 8);
+    const p = [Math.cos(a) * r * 1.15, Math.sin(a) * r * 0.85];
+    if (i === 0) puddle.moveTo(...p);
+    else puddle.lineTo(...p);
+  }
+  group.add(place(mesh(puffy(puddle, 0.01, 0.05), stew), [1.35, floorY + 0.03, 0.25], [-Math.PI / 2, 0, 0.15]));
+  const tongue = displace(sphere(0.55, 1.1, 0.28, 0.9), 0.02, 4, 2);
+  group.add(place(mesh(tongue, stew), [0.6, floorY + 0.1, 0.05], [0, 0, -0.25]));
+
+  // Pieces of the stew in the puddle: carrot coins and potato cubes, and one carrot rolled further off.
+  const carrot = clay("#E2843A", { gloss: 0.4 });
+  const potato = clay("#EAD3A0", { gloss: 0.4 });
+  const pieces = [
+    [1.05, 0.55, carrot],
+    [1.65, -0.15, potato],
+    [1.9, 0.7, carrot],
+    [1.25, 0.05, potato],
+    [2.75, 0.95, carrot],
+  ];
+  pieces.forEach(([x, z, material], i) => {
+    const coin = material === carrot;
+    const g = coin ? new THREE.CylinderGeometry(0.15, 0.15, 0.08, 32) : new RoundedBoxGeometry(0.24, 0.2, 0.24, 3, 0.06);
+    const y = floorY + 0.06 + (coin ? 0.06 : 0.1);
+    group.add(place(mesh(g, material), [x, y, z], [coin ? 0.15 : 0, i * 0.9, coin ? 0.1 : 0]));
+  });
+  const leaf = puffy(leafShape(0.35, 0.13), 0.01, 0.03);
+  group.add(place(mesh(leaf, clay(C.sageDeep)), [1.5, floorY + 0.12, 0.45], [-Math.PI / 2, 0, 2.4]));
+
+  group.rotation.set(0, -0.55, 0);
+  return { group, float: 0 };
+}
+
+export const ICONS = { fisk, skaldjur, kyckling, kott, agg, baljvaxter, pasta, gryta, sallad, streetfood, ris, gront, ovrigt, fel };

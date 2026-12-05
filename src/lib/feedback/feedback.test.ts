@@ -74,14 +74,14 @@ describe("sendFeedback", () => {
     });
   });
 
-  it("throws the Worker's own message, or none when the body has none", async () => {
+  it("throws the Worker's own message and code, or none when the body has none", async () => {
     const tooSoon = new Response(
       JSON.stringify({ error: { code: "feedback_too_soon", message: "Vänta en minut och försök igen." } }),
       { status: 429 },
     );
     await expect(
       sendFeedback(input, { baseUrl: "https://x.test", fetchFn: vi.fn<typeof fetch>().mockResolvedValue(tooSoon) }),
-    ).rejects.toMatchObject({ message: "Vänta en minut och försök igen.", status: 429 });
+    ).rejects.toMatchObject({ message: "Vänta en minut och försök igen.", status: 429, code: "feedback_too_soon" });
 
     const broken = new Response("oops", { status: 500 });
     await expect(

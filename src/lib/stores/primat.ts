@@ -5,6 +5,8 @@ export class PrimatError extends Error {
   constructor(
     message: string,
     readonly status?: number,
+    /** The API's error code (`price_source_failed`, `price_quota_reached`, …), when it sent one. */
+    readonly code?: string,
   ) {
     super(message);
     this.name = "PrimatError";
@@ -19,7 +21,7 @@ export async function fetchPrimatStores(apiUrl: string, fetchFn: typeof fetch = 
   const response = await fetchFn(`${apiUrl}/stores`);
   checkBuild(response);
   if (!response.ok) {
-    throw new PrimatError(await describeFailure(response), response.status);
+    throw await primatFailure(response);
   }
 
   const body: unknown = await response.json();
@@ -33,13 +35,10 @@ function hasStoreArray(body: unknown): body is { data: Store[] } {
   return typeof body === "object" && body !== null && Array.isArray((body as { data?: unknown }).data);
 }
 
-/** The API's own message (`{"error":{"message":…}}`) after the status, when it sent one. */
-export async function describeFailure(response: Response): Promise<string> {
+/** A failed response as an error: the status, then the API's own message and code (`{"error":{…}}`) if it sent them. */
+export async function primatFailure(response: Response): Promise<PrimatError> {
   const fallback = `Priskällan svarade med HTTP ${response.status}.`;
-  try {
-    const body = (await response.json()) as { error?: { message?: string } };
-    return body.error?.message ? `${fallback} ${body.error.message}` : fallback;
-  } catch {
-    return fallback;
-  }
+  const body = (await response.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
+  const message = body?.error?.message ? `${fallback} ${body.error.message}` : fallback;
+  return new PrimatError(message, response.status, body?.error?.code);
 }

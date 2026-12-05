@@ -34,7 +34,7 @@ describe("the steps", () => {
   });
 
   it("show Handla's intro on Handla and Laga's on Laga", () => {
-    expect(introSteps("handla").map((step) => step.id)).toEqual(["home", "cart", "multibuy", "all"]);
+    expect(introSteps("handla").map((step) => step.id)).toEqual(["mark", "multibuy", "all"]);
     expect(introSteps("laga").map((step) => step.id)).toEqual(["cook"]);
     for (const step of STEPS.filter((candidate) => candidate.intro)) expect(step.view).toBe(step.intro);
   });
@@ -71,7 +71,7 @@ describe("activeStep", () => {
   });
 
   it("shows Handla's intro on a first visit, also after the tour was skipped", () => {
-    expect(activeStep(at("skipped"), "handla")).toMatchObject({ step: { id: "home" }, track: "handla" });
+    expect(activeStep(at("skipped"), "handla")).toMatchObject({ step: { id: "mark" }, track: "handla" });
     expect(activeStep(at("skipped"), "laga")).toMatchObject({ step: { id: "cook" }, track: "laga", last: true });
     expect(activeStep(at("skipped", { handla: "done" }), "handla")).toBeNull();
   });
@@ -116,7 +116,7 @@ describe("advance", () => {
   it("closes Handla's intro once the tour has gone through its steps", () => {
     expect(advance(at("all"), "main")).toEqual(at("cost", { handla: "done" }));
     expect(advance(at("multibuy"), "main")).toEqual(at("all"));
-    expect(advance(at("home"), "main")).toEqual(at("cart"));
+    expect(advance(at("mark"), "main")).toEqual(at("multibuy"));
   });
 
   it("leaves out the steps of an intro the visitor has done", () => {
@@ -125,7 +125,7 @@ describe("advance", () => {
   });
 
   it("moves an intro on, and ends it after its last step", () => {
-    expect(advance(at("skipped"), "handla")).toEqual(at("skipped", { handla: "cart" }));
+    expect(advance(at("skipped"), "handla")).toEqual(at("skipped", { handla: "multibuy" }));
     expect(advance(at("skipped", { handla: "multibuy" }), "handla")).toEqual(at("skipped", { handla: "all" }));
     expect(advance(at("skipped", { handla: "all" }), "handla")).toEqual(at("skipped", { handla: "done" }));
     expect(advance(at("skipped"), "laga")).toEqual(at("skipped", { laga: "done" }));
@@ -139,7 +139,7 @@ describe("skip", () => {
   });
 
   it("closes the intro of the step it was skipped on, so it doesn't start over at once", () => {
-    expect(skip(at("cart"), "main")).toEqual(at("skipped", { handla: "done" }));
+    expect(skip(at("multibuy"), "main")).toEqual(at("skipped", { handla: "done" }));
   });
 
   it("ends only the intro when it is skipped there", () => {
@@ -151,7 +151,7 @@ describe("arrive", () => {
   it("completes a step that waits for the view", () => {
     expect(arrive(START, "matlador").main).toBe("lunchboxes");
     expect(arrive(at("week"), "vecka").main).toBe("fill");
-    expect(arrive(at("shop"), "handla").main).toBe("home");
+    expect(arrive(at("shop"), "handla").main).toBe("mark");
     expect(arrive(at("cost"), "klart").main).toBe("cook-link");
     expect(arrive(at("cook-link"), "laga").main).toBe("cook");
   });
@@ -167,7 +167,8 @@ describe("receive", () => {
   it("completes the step that waits for what the visitor did", () => {
     expect(receive(at("lunchboxes"), "recipe-opened").main).toBe("portions");
     expect(receive(at("add"), "added").main).toBe("week");
-    expect(receive(at("home"), "home").main).toBe("cart");
+    expect(receive(at("mark"), "home").main).toBe("multibuy");
+    expect(receive(at("mark"), "cart").main).toBe("multibuy");
   });
 
   it("goes back to the recipes when the drawer closes before the recipe is added", () => {
@@ -184,7 +185,7 @@ describe("receive", () => {
   it("goes on to what it cost once every row is marked, from any of Handla's steps", () => {
     expect(receive(at("all"), "all-done")).toEqual(at("cost", { handla: "done" }));
     // A list done before the tour got there (one row, or marked earlier) skips the steps about marking it.
-    expect(receive(at("home"), "all-done")).toEqual(at("cost", { handla: "done" }));
+    expect(receive(at("mark"), "all-done")).toEqual(at("cost", { handla: "done" }));
     expect(receive(at("multibuy"), "all-done")).toEqual(at("cost", { handla: "done" }));
     expect(receive(at("cost", { handla: "done" }), "all-done")).toEqual(at("cost", { handla: "done" }));
   });
@@ -201,8 +202,8 @@ describe("receive", () => {
   });
 
   it("moves an intro on when the main tour doesn't wait for it", () => {
-    expect(receive(at("skipped"), "home")).toEqual(at("skipped", { handla: "cart" }));
-    expect(receive(at("fill", { handla: "cart" }), "cart")).toEqual(at("fill", { handla: "multibuy" }));
+    expect(receive(at("skipped"), "home")).toEqual(at("skipped", { handla: "multibuy" }));
+    expect(receive(at("fill", { handla: "mark" }), "cart")).toEqual(at("fill", { handla: "multibuy" }));
   });
 });
 
@@ -222,10 +223,16 @@ describe("parsing what is stored", () => {
   });
 
   it("reads the intros, and drops what doesn't belong", () => {
-    expect(parseIntros('{"handla":"cart","laga":"done"}')).toEqual({ handla: "cart", laga: "done" });
+    expect(parseIntros('{"handla":"multibuy","laga":"done"}')).toEqual({ handla: "multibuy", laga: "done" });
     expect(parseIntros('{"handla":"cook","veckan":"done","laga":3}')).toEqual({});
     expect(parseIntros("not json")).toEqual({});
     expect(parseIntros("[]")).toEqual({});
     expect(parseIntros(null)).toEqual({});
+  });
+
+  it("goes on from the step that took over a merged one (Hemma and I korgen are one step now)", () => {
+    expect(parseMain("home")).toBe("mark");
+    expect(parseMain("cart")).toBe("mark");
+    expect(parseIntros('{"handla":"cart"}')).toEqual({ handla: "mark" });
   });
 });

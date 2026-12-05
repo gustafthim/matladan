@@ -79,6 +79,11 @@ describe("the palette's pairs pass WCAG AA", () => {
     ["a tomato check on the tinted cream (the chosen row under the pointer)", tomato, creamShade, LARGE],
     ["muted ink lines (button rims) on cream", inkMuted, cream, LARGE],
     ["muted ink lines (button rims) on the tinted cream", inkMuted, creamShade, LARGE],
+    // The error notice (ErrorNotice.module.css) is a cream card wherever it lands, the landing's photo included.
+    ["the error notice's heading and line: ink on its cream card", ink, cream, TEXT],
+    ["the error notice's 'Visa tekniskt fel': muted ink on its cream card", inkMuted, cream, TEXT],
+    ["the error notice's technical message: ink on the tinted cream", ink, creamShade, TEXT],
+    ["the error notice's Försök igen: the tomato button's edge on its cream card", tomato, cream, LARGE],
   ])("%s", (_name, text, background, minimum) => {
     expect(contrast(text as Rgb, background as Rgb)).toBeGreaterThanOrEqual(minimum as number);
   });

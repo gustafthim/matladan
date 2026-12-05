@@ -690,7 +690,8 @@ test("visar receptkällans fel och kan försöka igen", async ({ page }) => {
   await chooseStore(page);
 
   const lunchboxes = page.getByRole("region", { name: "Veckans matlådor" });
-  await expect(lunchboxes.getByRole("alert")).toContainText("Receptkällans kvot är slut för tillfället.");
+  await expect(lunchboxes.getByRole("alert")).toContainText("Vi når inte receptkällan just nu");
+  await expect(lunchboxes.getByText("Receptkällans kvot är slut för tillfället.")).toBeHidden();
   await page.getByRole("button", { name: "Försök igen" }).click();
   await expect(ideas(page)).toHaveCount(1);
 });

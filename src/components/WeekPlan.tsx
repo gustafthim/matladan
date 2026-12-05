@@ -129,7 +129,11 @@ function PlannedWeek({ plan, update, recipes, pantry, groups }: PlannedWeekProps
   );
 }
 
-/** What the week costs and saves: exact in demo mode, the offers alone with real data. */
+/**
+ * What the week costs and saves, on one line so the days start high on a phone: "693 kr · sparar 198 kr ·
+ * 43 kr/matlåda" in demo mode, where it is exact; "Reavarorna ≈ 104 kr · sparar ≈ 40 kr" with real data, where
+ * only the offers have a price. A screen reader hears each figure with its whole name ("Veckan kostar 693 kr").
+ */
 function Summary({
   totals,
   portions,
@@ -142,16 +146,24 @@ function Summary({
   return (
     <dl className={styles.summary} aria-label="Veckans kostnad">
       <div className={styles.figure}>
-        <dt>{totals.exact ? "Veckan kostar" : "Reavarorna kostar"}</dt>
-        <dd className={styles.big}>
+        {totals.exact ? (
+          <dt className={styles.visuallyHidden}>Veckan kostar</dt>
+        ) : (
+          <dt>
+            Reavarorna<span className={styles.visuallyHidden}> kostar</span>
+          </dt>
+        )}
+        <dd className={styles.amount}>
           {about}
           {wholeKronor(totals.cost)}
         </dd>
       </div>
       {totals.saved >= 1 && (
         <div className={styles.figure}>
-          <dt>Du sparar</dt>
-          <dd className={styles.big}>
+          <dt>
+            <span className={styles.visuallyHidden}>Du </span>sparar
+          </dt>
+          <dd className={styles.amount}>
             {about}
             {wholeKronor(totals.saved)}
           </dd>
@@ -159,8 +171,11 @@ function Summary({
       )}
       {totals.exact && (
         <div className={styles.figure}>
-          <dt>Per matlåda</dt>
-          <dd className={styles.big}>{wholeKronor(totals.cost / portions)}</dd>
+          <dt className={styles.visuallyHidden}>Per matlåda</dt>
+          <dd className={styles.amount}>
+            {wholeKronor(totals.cost / portions)}
+            <span aria-hidden="true">/matlåda</span>
+          </dd>
         </div>
       )}
     </dl>

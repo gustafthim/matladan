@@ -102,10 +102,15 @@ the table).
     shimmer that stops under reduced motion); a week the page load already has shows at once.
   - `/matlador/vecka/`: "Planera veckan" (the design lab's E5): the week's cost and savings, the planner,
     the basket's recipes with their counts, and the way on to Handla.
+    - The cost is one cream line on the table, like Handla's total, so the first days show above the stacks on
+      a phone's first screen: "693 kr · sparar 198 kr · 43 kr/matlåda" in demo mode, "Reavarorna ≈ 104 kr ·
+      sparar ≈ 40 kr" with real data. It is a `dl` whose names a screen reader hears in full ("Veckan kostar",
+      "Per matlåda") while the eye gets the short line; `plan.spec.ts` checks that a day shows on the iPhone.
     - The planner (`WeekPlanner.tsx`) lists the days as cream rows, Monday first, with this week's dates and
       today's on tomato. Lunch and dinner sit side by side; an empty slot is a lunchbox with a plus.
     - Under the days, the basket's lunchboxes lie in stacks on a sheet of thick glass that stays at the bottom
-      of the screen, above the tab bar, while the days scroll. A stack has its recipe card's tone
+      of the screen, above the tab bar, while the days scroll. On a phone the stacks are smaller, so the sheet
+      stays low. A stack has its recipe card's tone
       (`cardTone`, `src/lib/recipes/tone.ts`) and one edge per lunchbox left, two at most (`stackEdges`,
       `src/lib/plan/placing.ts`). The card shows no "N kvar" (the owner's call: the edges and the count above the
       days say enough). With none left it says "Slut" and can't be chosen.

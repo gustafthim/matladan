@@ -512,28 +512,38 @@
   pointer-events: none;
 }
 
-/* On a phone the stacks are a little smaller, so the sheet leaves the days more of the screen. */
+/* On a phone the stacks are smaller and the sheet lower, so the first days show above it on the first screen. */
 @media (max-width: 600px) {
+  .planner {
+    --covered: calc(190px + var(--tab-bar-height) + env(safe-area-inset-bottom));
+  }
+
   .stack,
   .ghost {
-    width: 96px;
-    height: 132px;
-    padding: 6px 6px 8px;
+    width: 92px;
+    height: 108px;
+    padding: 4px 4px 6px;
   }
 
   .stackIcon {
-    width: 44px;
-    height: 44px;
-    margin-top: 4px;
+    width: 36px;
+    height: 36px;
+    margin-top: 2px;
+  }
+
+  .stackTitle {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 
   .stacks {
-    padding-top: 8px;
+    padding-top: 6px;
   }
 
   .stackRow {
-    padding-top: 10px;
-    padding-bottom: 14px;
+    gap: 12px;
+    padding-top: 8px;
+    padding-bottom: 12px;
   }
 }
 

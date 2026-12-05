@@ -41,36 +41,55 @@
   letter-spacing: var(--tracking-title);
 }
 
-/* The week's cost: heavy cream figures straight on the table, each under a small oat label, the first thing
-   the eye lands on. */
+/* The week's cost on one line in cream straight on the table, like Handla's total (ShoppingList.module.css,
+   `.total`): the figures heavy, the words between them lighter, a dot between the figures. A figure never
+   breaks inside; should the line not fit, it wraps between them. */
 .summary {
-  padding: 6px 2px 10px;
+  padding: 2px 2px 4px;
   display: flex;
   flex-wrap: wrap;
-  gap: 16px 40px;
+  align-items: baseline;
+  column-gap: 0.4em;
+  font-size: 1.35rem;
+  font-weight: 500;
+  letter-spacing: var(--tracking-title);
+  color: var(--cream);
+  text-shadow: var(--text-on-wood-shadow);
 }
 
 .figure {
-  display: grid;
-  gap: 4px;
+  display: flex;
+  align-items: baseline;
+  gap: 0.3em;
+  white-space: nowrap;
 }
 
-.figure dt {
-  font-size: 0.85rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-label);
-  color: var(--oat);
+/* The dot is drawn, not read: a screen reader has each figure's name instead. */
+.figure + .figure::before {
+  content: "·";
+  content: "·" / "";
+  margin-right: 0.1em;
 }
 
-.big {
-  font-size: clamp(2.2rem, 5vw, 3rem);
-  line-height: 1;
+.amount {
   font-weight: 700;
-  letter-spacing: var(--tracking-title);
   font-variant-numeric: tabular-nums;
-  color: var(--cream);
-  text-shadow: var(--text-on-wood-shadow);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* On a phone the line is a size smaller, so the three figures fit on it. */
+@media (max-width: 600px) {
+  .summary {
+    font-size: 1.125rem;
+  }
 }
 
 .items {

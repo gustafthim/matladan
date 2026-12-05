@@ -60,6 +60,14 @@ async function ends(day: Locator, from: Locator, to: Locator) {
 }
 
 /**
+ * The points a drag moves through: a little up from where it starts, far enough to count as a move, then straight
+ * to where it ends. No point on the way lies where a drag scrolls the week, so the page holds still under it.
+ */
+function path(start: { x: number; y: number }, end: { x: number; y: number }) {
+  return [{ x: start.x, y: start.y - 12 }, end];
+}
+
+/**
  * A finger holding `from` until it lifts, then dragging it onto `to`, as pointer events: Playwright's touchscreen
  * only taps. With `hold` false the finger moves at once, which scrolls the page instead.
  */
@@ -69,9 +77,7 @@ async function touchDrag(page: Page, day: Locator, from: Locator, to: Locator, h
   await from.dispatchEvent("pointerdown", { ...touch, clientX: start.x, clientY: start.y });
   // Held past HOLD_MS (useDragToSlot.ts), the lunchbox lifts.
   if (hold) await page.waitForTimeout(450);
-  for (const share of [0.25, 0.5, 0.75, 1]) {
-    const x = start.x + (end.x - start.x) * share;
-    const y = start.y + (end.y - start.y) * share;
+  for (const { x, y } of path(start, end)) {
     await from.dispatchEvent("pointermove", { ...touch, clientX: x, clientY: y });
   }
   await from.dispatchEvent("pointerup", { ...touch, buttons: 0, clientX: end.x, clientY: end.y });
@@ -82,7 +88,7 @@ async function mouseDrag(page: Page, day: Locator, from: Locator, to: Locator) {
   const { start, end } = await ends(day, from, to);
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
-  await page.mouse.move(end.x, end.y, { steps: 8 });
+  for (const { x, y } of path(start, end)) await page.mouse.move(x, y);
   await page.mouse.up();
 }
 
@@ -184,6 +190,27 @@ test("räknar om mängderna för 14 matlådor och planerar veckan med veckans er
   await expect(page.getByRole("button", { name: "Kycklingfilé: tillbaka till listan" })).toBeVisible();
 });
 
+test("med en full varukorg syns veckans första dag ovanför högarna när Veckan öppnas, också på en telefon", async ({
+  page,
+}) => {
+  await chooseDemoStore(page);
+  for (const index of [0, 1, 2, 3]) {
+    await expect(ideas(page).nth(index)).toBeVisible();
+    await transitionsDone(page);
+    await ideas(page).nth(index).getByRole("link").click();
+    await addToBasket(page);
+  }
+  await openWeek(page);
+
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  const sheetTop = await planner(page)
+    .locator('[data-drop="stacks"]')
+    .evaluate((sheet) => sheet.getBoundingClientRect().top);
+  const monday = await slot(page, "Måndag lunch").evaluate((element) => element.getBoundingClientRect().toJSON());
+  expect(monday.top).toBeGreaterThanOrEqual(0);
+  expect(monday.bottom).toBeLessThanOrEqual(sheetTop);
+});
+
 test("demoläget räknar veckans kostnad, besparing och pris per matlåda exakt", async ({ page }) => {
   await chooseDemoStore(page);
   await openFirstRecipe(page);
@@ -196,6 +223,9 @@ test("demoläget räknar veckans kostnad, besparing och pris per matlåda exakt"
   await expect(summary).toContainText("Veckan kostar");
   await expect(summary).toContainText("Per matlåda");
   await expect(summary).not.toContainText("≈");
+  // One line, "693 kr · sparar 198 kr · 43 kr/matlåda", so the days start high: the names are for screen readers.
+  await expect(summary).toContainText(/\d+ kr\/matlåda$/);
+  expect((await summary.boundingBox())!.height).toBeLessThan(40);
   await page.getByRole("button", { name: "Fyll veckan" }).click();
   await expect(placedCount(page)).toHaveText(/^(\d+) av \1 utlagda$/);
 

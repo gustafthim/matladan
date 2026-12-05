@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useRef, useState, type Ref } from "react";
 import type { Recipe } from "@/lib/recipes/client";
-import { recipeKind, type RecipeKind } from "@/lib/recipes/emoji";
+import { recipeKind } from "@/lib/recipes/emoji";
 import {
   availableFilters,
   filterRecipes,
@@ -28,6 +28,7 @@ import {
 import type { SelectedStore } from "@/lib/stores/selection";
 import { storeKey } from "@/lib/stores/types";
 import { recipeHref } from "@/lib/recipes/href";
+import { cardTone } from "@/lib/recipes/tone";
 import { useStuck } from "@/lib/useStuck";
 import { useWeek, type WeekState } from "@/lib/useWeek";
 import { viewPart } from "@/lib/viewMoves";
@@ -324,26 +325,6 @@ function ActiveFilters({ filters, onRemove }: { filters: Filter[]; onRemove: (id
 }
 
 /**
- * The card's colours, one tone per family of dishes (WeeklyLunchboxes.module.css, `[data-tone]`): the field at
- * the top fades into a light tone the title sits on.
- */
-const TONE_BY_KIND: Record<RecipeKind, "oat" | "peach" | "tomato" | "wood" | "shade"> = {
-  fisk: "oat",
-  pasta: "oat",
-  ris: "oat",
-  skaldjur: "peach",
-  gryta: "peach",
-  streetfood: "peach",
-  kyckling: "tomato",
-  kott: "wood",
-  agg: "shade",
-  baljvaxter: "shade",
-  sallad: "shade",
-  gront: "shade",
-  ovrigt: "shade",
-};
-
-/**
  * One recipe as a tall card: a clay icon of its kind, the title, the time and the price per lunchbox side by side
  * where there is a price, "N på rea" on top, a mark when it would use the basket's leftovers, and "Välj" at the
  * bottom. "Välj" is the card's one control: its link covers the whole card, so a tap anywhere opens the recipe, and a
@@ -371,7 +352,7 @@ function RecipeCard({
   return (
     <li
       className={styles.card}
-      data-tone={TONE_BY_KIND[kind]}
+      data-tone={cardTone(kind)}
       data-tour={tour ? "recipe" : undefined}
       data-recipe-card={recipe.id}
     >

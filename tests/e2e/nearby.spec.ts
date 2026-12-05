@@ -196,7 +196,7 @@ test("Handla där också: bekräftelsen, varorna under butiken i Handla, och Ån
   await expect(away.getByRole("listitem")).toHaveCount(1);
 
   // The week counts them at Prisbilla's prices too.
-  await openTab(page, "Veckan", "Veckan");
+  await openTab(page, "Veckan", "Planera veckan");
   await expect(page.getByRole("definition").first()).toHaveText("266 kr");
 
   // Ångra in the recipe: the focus goes back to "Handla där också", and Handla has every row at Matkällan again.

@@ -12,10 +12,10 @@ export function tabMove(from: number, to: number): ViewType {
 }
 
 /**
- * The parts of a view that come in on their own steps (globals.css): its heading first, then its figures or
- * search, then the rest of the view. Veckan's middle part is its stacks (design lab E5), which it doesn't have
- * yet, and Laga has none. Each is named for its view, so the leaving view's parts never pair with the arriving
- * view's; back out, every heading takes the one name `view-heading`, so the two roll through one box.
+ * The parts of a view that come in on their own steps (globals.css): its heading first, then its figures, search
+ * or stacks, then the rest of the view. Laga has no middle part. Each is named for its view, so the leaving
+ * view's parts never pair with the arriving view's; back out, every heading takes the one name `view-heading`, so
+ * the two roll through one box.
  */
 export const VIEW_PARTS = {
   heading: ["start-heading", "matlador-heading", "vecka-heading", "handla-heading", "klart-heading", "laga-heading"],
@@ -23,6 +23,7 @@ export const VIEW_PARTS = {
     "start-search",
     "matlador-store",
     "matlador-tools",
+    "vecka-stacks",
     "handla-progress",
     "handla-total",
     "klart-costs",

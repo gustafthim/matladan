@@ -49,17 +49,6 @@ export interface PortionHint {
   suggestion: number | null;
 }
 
-/** A leftover, and the basket recipe it makes the most more lunchboxes of. */
-export interface LeftoverUse {
-  leftover: Leftover;
-  recipeId: string;
-  title: string;
-  /** More lunchboxes the leftover covers, down to halves: from ½ to LOOK_AHEAD. */
-  covers: number;
-  /** The whole lunchboxes of them the basket can take: 0 when only part of one. */
-  add: number;
-}
-
 /** A recipe outside the basket that would use the basket's leftovers. */
 export interface LeftoverMatch {
   /** The leftover it uses the most of. */
@@ -126,32 +115,6 @@ export function portionHint(
 
   const suggestion = usedUpAt(plan, all, pantry, recipe.id, chosen, found.leftover.key);
   return { ...found, suggestion };
-}
-
-/**
- * For each leftover worth a word, by row key: the basket recipe it makes the most more lunchboxes of, up to
- * LOOK_AHEAD (the first in the basket on a tie). A leftover that makes more of every recipe is a pantry's
- * kind (a bag of rice, a jar of spice), and one that makes under half a lunchbox is left out too.
- */
-export function leftoverUses(plan: Plan, recipes: readonly Recipe[], pantry: Pantry): Map<string, LeftoverUse> {
-  const basket = plan.items.flatMap((item) => {
-    const recipe = recipes.find((candidate) => candidate.id === item.recipeId);
-    return recipe ? [{ portions: item.portions, recipe, uses: usesOf(recipe, pantry) }] : [];
-  });
-
-  const found = new Map<string, LeftoverUse>();
-  for (const leftover of basketLeftovers(plan, recipes, pantry)) {
-    if (!worthAWord(leftover.kronor, leftover.share)) continue;
-    let best: LeftoverUse | null = null;
-    for (const { portions, recipe, uses } of basket) {
-      const covers = coverage(leftover, uses.get(leftover.key), recipe);
-      if (covers < 0.5 || covers > LOOK_AHEAD || (best && covers <= best.covers)) continue;
-      const add = Math.min(Math.floor(covers), MAX_PORTIONS - portions);
-      best = { leftover, recipeId: recipe.id, title: recipe.title, covers, add };
-    }
-    if (best) found.set(leftover.key, best);
-  }
-  return found;
 }
 
 /**

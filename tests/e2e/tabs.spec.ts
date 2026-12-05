@@ -32,7 +32,7 @@ const filler = (n: number) => ({ ...wok, id: `f${n}`, title: `Matlåda ${n}`, in
 
 const TABS = [
   { label: "Matlådor", heading: "Veckans matlådor", path: /\/matlador\/$/ },
-  { label: "Veckan", heading: "Veckan", path: /\/matlador\/vecka\/$/ },
+  { label: "Veckan", heading: "Planera veckan", path: /\/matlador\/vecka\/$/ },
   { label: "Handla", heading: "Handla", path: /\/matlador\/handla\/$/ },
   { label: "Laga", heading: "Laga", path: /\/matlador\/laga\/$/ },
 ];

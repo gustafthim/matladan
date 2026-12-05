@@ -100,12 +100,30 @@ the table).
   - `/matlador/`: Veckans matlådor, with search, a filter menu, a sort order and the recipe list. While the
     week loads it shows a skeleton of the list (`aria-busy`, a hidden "Laddar veckans matlådor" status, a
     shimmer that stops under reduced motion); a week the page load already has shows at once.
-  - `/matlador/vecka/`: the week, with its cost and savings, a calendar, the basket's recipes and their
-    counts, and the products several recipes share with what is left of the packs (a leftover that makes a
-    few more lunchboxes of a basket recipe says how many, and adds the whole ones with a tap). The calendar
-    is a week view: Monday to Sunday side by side with this week's dates, today marked, and lunch above
-    dinner. Each cell shows the lunchbox's emoji and name under an invisible select: a screen reader hears a
-    plain select, and a tap opens its list (Glass, above). On a phone the week scrolls sideways and opens on today.
+  - `/matlador/vecka/`: "Planera veckan" (the design lab's E5): the week's cost and savings, the planner,
+    the basket's recipes with their counts, and the way on to Handla.
+    - The cost is one cream line on the table, like Handla's total, so the first days show above the stacks on
+      a phone's first screen: "693 kr · sparar 198 kr · 43 kr/matlåda" in demo mode, "Reavarorna ≈ 104 kr ·
+      sparar ≈ 40 kr" with real data. It is a `dl` whose names a screen reader hears in full ("Veckan kostar",
+      "Per matlåda") while the eye gets the short line; `plan.spec.ts` checks that a day shows on the iPhone.
+    - The planner (`WeekPlanner.tsx`) lists the days as cream rows, Monday first, with this week's dates and
+      today's on tomato. Lunch and dinner sit side by side; an empty slot is a lunchbox with a plus.
+    - Under the days, the basket's lunchboxes lie in stacks on a sheet of thick glass that stays at the bottom
+      of the screen, above the tab bar, while the days scroll. On a phone the stacks are smaller, so the sheet
+      stays low. A stack has its recipe card's tone
+      (`cardTone`, `src/lib/recipes/tone.ts`) and one edge per lunchbox left, two at most (`stackEdges`,
+      `src/lib/plan/placing.ts`). The card shows no "N kvar" (the owner's call: the edges and the count above the
+      days say enough). With none left it says "Slut" and can't be chosen.
+    - A tap on a stack chooses it: the line above the stacks says "Laxsoppa vald · tryck en tom ruta" and the
+      empty slots turn tomato. A tap on a slot puts a lunchbox there. The stack stays chosen while it has
+      lunchboxes left; a second tap on it, or Escape, lets go.
+    - A held stack drags onto a slot (`useDragToSlot.ts`): on touch after 350ms, so a swipe still scrolls the
+      page; with a mouse at once. Near the top of the screen or the sheet, the week scrolls under the drag.
+    - A filled slot takes the new lunchbox, and the old one goes back to its stack. A placed lunchbox comes off
+      with its ✕ (the focus stays on the slot), or dragged back onto the stacks.
+    - "Dra" marks the first stack until a lunchbox is on a day.
+    - A screen reader hears the stacks as toggle buttons ("Laxsoppa 4 kvar") and the slots as buttons
+      ("Måndag lunch, tom"). A focused slot stops above the sheet and the tab bar (`scroll-margin-bottom`).
   - `/matlador/handla/`: the shopping list, a row per pack count and product, grouped by store category.
     Above it, the basket's recipes folded into one card, "3 recept · 12 matlådor" (`BasketRecipes`): open,
     each recipe with its lunchboxes and a quiet "Ta bort" ("Ta bort Linssoppa" to a screen reader), for a

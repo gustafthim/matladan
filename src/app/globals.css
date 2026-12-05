@@ -270,6 +270,10 @@ html:has(dialog:modal) {
   view-transition-name: matlador-tools;
 }
 
+:root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="vecka-stacks"] {
+  view-transition-name: vecka-stacks;
+}
+
 :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="handla-progress"] {
   view-transition-name: handla-progress;
 }
@@ -331,6 +335,7 @@ html:has(dialog:modal) {
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(start-search),
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(matlador-store),
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(matlador-tools),
+  :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(vecka-stacks),
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(handla-progress),
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(handla-total),
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(klart-costs),

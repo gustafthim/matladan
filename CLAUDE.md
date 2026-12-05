@@ -153,12 +153,20 @@ the table).
     week reaches it, or where the whole bundle costs less than the packs needed (`src/lib/offers/multibuy.ts`,
     `purchase` in `src/lib/plan/shopping.ts`); the row says which. When every row is in the cart or at home,
     "Allt klart!" (a check that draws itself) links on to the next view.
-  - `/matlador/laga/`: Laga, the basket's recipes to cook at home (emoji, title, "8 matlådor"), or "Inga
-    recept än" with a way to the lunchboxes. A recipe opens in the drawer to cook from (`CookingRecipe` in
-    `RecipeView.tsx`): no stepper and no basket, the amounts for the basket's lunchboxes, the steps in large
-    type that a tap ticks off (not saved), and the screen kept on while it is open (`src/lib/useWakeLock.ts`).
-    It reads only the plan's recipe snapshots, never the week, so it works offline and after the week has
-    moved on.
+  - `/matlador/laga/`: Laga, the basket's recipes still to cook as recipe cards (K1's `RecipeCard`, without
+    "N på rea"), or "Inga recept än" with a way to the lunchboxes.
+    - A card says what a lunchbox cost without what was at home ("40 min · 35 kr/matlåda", "≈" with real
+      data) and how many to cook ("8 matlådor"). The price is the one saved on the basket when the shopping
+      list was all done (`Plan.prices`, `lunchboxPrices` in `src/lib/plan/cost.ts`, saved again each time
+      Handla is done); "Pris saknas" when none was, as in a basket from before.
+    - "Recept" opens the recipe in the drawer to cook from (`CookingRecipe` in `RecipeView.tsx`): no stepper
+      and no basket, the amounts for the basket's lunchboxes, the steps in large type that a tap ticks off
+      (not saved), and the screen kept on while it is open (`src/lib/useWakeLock.ts`).
+    - The ✕ in a card's corner asks "Ta bort?" over the card, the focus on Avbryt. Ja takes the card off Laga
+      for good, as cooked (`Plan.cooked`, `markCooked`): the basket, Veckan, Handla and Klart keep it. The
+      focus goes on to the next card, or to "Välj matlådor". Avbryt or Escape puts it back on the ✕.
+    - It reads only the plan (snapshots, prices, what was cooked), never the week, so it works offline and
+      after the week has moved on.
   - `/matlador/klart/`: what the week cost without what was at home, what the offers saved, the price per
     lunchbox and each recipe's part of the cost (`src/lib/plan/cost.ts`). An estimate from the list, not a
     receipt: exact in demo mode, the offers' alone and marked "≈" with real data. Under it one calm card asks
@@ -243,8 +251,8 @@ the table).
   (`tabs.spec.ts` checks that it never covers content).
 - The plan (basket, calendar, ticks) lives in `localStorage` per store and per mode (`src/lib/plan/`). It
   keeps a snapshot of each basket recipe (`Plan.recipes`), saved when it goes into the basket and dropped
-  with it, for Laga. A recipe leaves the basket with `removeRecipe` (`src/lib/plan/removal.ts`; the drawer,
-  Handla and Veckan's "Ta bort"): its days, its snapshot and the "I korgen" and "Hemma" ticks of the rows only
+  with it, for Laga, as are its saved price (`Plan.prices`) and whether it was cooked (`Plan.cooked`). A recipe leaves the basket with `removeRecipe` (`src/lib/plan/removal.ts`; the drawer,
+  Handla and Veckan's "Ta bort"): its days, its snapshot, price and cooked mark, and the "I korgen" and "Hemma" ticks of the rows only
   it needed go too, so a row it shared just shrinks; `restoreRecipe` is the "Ångra", putting it back in its
   place with what it had, on top of whatever changed since. In demo
   mode every product has a price, so the week's cost is exact. With real data only the offers have one, so
@@ -298,9 +306,8 @@ Every tap answers at once, subtly, so the visitor sees it took and feels in cont
     reduced motion nothing moves; the control darkens a touch (`brightness(0.94)`).
   - A module with its own `transition` lists `scale` in it.
   - Where something else sinks than the element that is pressed, the module says so and handles reduced motion
-    itself. That covers a recipe card's "Välj" (its face sinks, not the link that covers the card), a Laga card
-    through its title's link, a week cell through its invisible select, the tab's
-    icon capsule and a rating's digit.
+    itself. That covers a recipe card's "Välj" or "Recept" (its face sinks, not the link that covers the card),
+    a week cell through its invisible select, the tab's icon capsule and a rating's digit.
 - **What a tap changes moves a little** (`src/lib/motion/feedback.ts`):
   - A count that changes lifts and settles (`bump`, `useBumpOnChange`, `Bumped` for a number in running text).
     That covers the stepper, the Handla badge, "N av M klara", the total, the filter count and a week cell.

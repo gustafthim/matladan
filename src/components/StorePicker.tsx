@@ -21,16 +21,25 @@ type LoadState =
 
 const source = getStoreSource();
 
+/** Where picking a store leads. */
+const LIST = "/matlador/";
+
 /** Picking a store remembers it and moves on to that store's lunchbox view. */
 export function StorePicker() {
   const { select } = useSelectedStore();
   const { state, retry } = useStores();
   const router = useRouter();
 
+  // The landing has no link to the list, so nothing would fetch the list's code before the tap, and the navigation
+  // would wait for it after the tap (matlador/page.tsx).
+  useEffect(() => {
+    router.prefetch(LIST);
+  }, [router]);
+
   const choose = useCallback(
     (store: Store) => {
       select(store);
-      router.push("/matlador/", { transitionTypes: ["nav-forward"] });
+      router.push(LIST, { transitionTypes: ["nav-forward"] });
     },
     [select, router],
   );

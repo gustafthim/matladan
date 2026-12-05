@@ -49,15 +49,22 @@ export interface DemoRecipe {
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 let loading: Promise<DemoData> | null = null;
+let loaded: DemoData | null = null;
 
 /** The demo data, fetched once per page load and only when demo mode is on. */
 export function loadDemoData(fetchFn: typeof fetch = fetch): Promise<DemoData> {
   loading ??= fetchFn(`${BASE_PATH}/demo-data.json`).then(async (response) => {
     if (!response.ok) throw new Error(`Demodatan svarade med HTTP ${response.status}.`);
-    return (await response.json()) as DemoData;
+    loaded = (await response.json()) as DemoData;
+    return loaded;
   });
   loading.catch(() => {
     loading = null;
   });
   return loading;
+}
+
+/** The demo data if this page load has it already (the store picker loads it), so a view can use it at once. */
+export function loadedDemoData(): DemoData | null {
+  return loaded;
 }

@@ -110,3 +110,29 @@ describe("the recipe cards' text reads on every tone, from the field to the bott
     }
   });
 });
+
+/**
+ * "Välj", the card's primary action (`--action-*` in WeeklyLunchboxes.module.css), at the bottom of the card: from
+ * the gradient's 80% stop, where its top edge sits on a short card, to the light tone at the bottom. Its label must
+ * read, and its edge (the rim, or the pill itself) must stand out from the card as a control's edge does.
+ */
+describe("the recipe cards' Välj reads on every tone", () => {
+  const solid = (field: Rgb) => mix(cream, 0.72, field);
+  const peach = mix(tomato, 0.45, cream);
+  /** The darker tomato rim that keeps the pill's edge on the light oat and peach bottoms. */
+  const rim = mix(ink, 0.3, tomato);
+  const tones: Array<[tone: string, label: Rgb, pill: Rgb, edge: Rgb, field: Rgb, bottom: Rgb]> = [
+    ["shade", ink, tomato, rim, creamShade, solid(creamShade)],
+    ["oat", ink, tomato, rim, oat, solid(oat)],
+    ["peach", ink, tomato, rim, peach, solid(peach)],
+    ["tomato", cream, ink, ink, tomato, solid(tomato)],
+    ["wood", ink, tomato, tomato, wood, mix(ink, 0.45, wood)],
+  ];
+
+  it.each(tones)("%s", (_tone, label, pill, edge, field, bottom) => {
+    expect(contrast(label, pill)).toBeGreaterThanOrEqual(TEXT);
+    for (const background of [mix(bottom, 0.74, field), bottom]) {
+      expect(contrast(edge, background)).toBeGreaterThanOrEqual(LARGE);
+    }
+  });
+});

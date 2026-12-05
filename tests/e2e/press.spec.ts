@@ -146,3 +146,41 @@ test("vid minskad rörelse lyfter inget antal", async ({ page }) => {
   await expect(stepper).toContainText("5 matlådor");
   expect(await animated(page)).not.toContain("5 matlådor");
 });
+
+// "Välj" covers the whole card with its link, so a press anywhere on the card sinks its face, never the link: a
+// transform on the link would shrink the overlay to it mid-tap, and a tap on the icon would miss.
+test("ett tryck var som helst på kortet trycker ner Välj, och öppnar receptet", async ({ page }) => {
+  await chooseStore(page);
+  const card = ideas(page).first();
+  const choose = card.getByRole("link", { name: "Välj Kycklingwok", exact: true });
+  const face = choose.getByText("Välj", { exact: true });
+  const box = (await card.boundingBox())!;
+  // On the icon, far above the button.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.3);
+  await page.mouse.down();
+  try {
+    await expect.poll(() => face.evaluate((element) => getComputedStyle(element).scale)).toBe("0.96");
+    expect(await choose.evaluate((element) => getComputedStyle(element).scale)).toBe("none");
+  } finally {
+    await page.mouse.up();
+  }
+  await expect(page.getByRole("dialog")).toHaveAccessibleName("Kycklingwok");
+});
+
+test("vid minskad rörelse mörknar Välj i stället för att sjunka", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await chooseStore(page);
+  const choose = ideas(page).first().getByRole("link", { name: "Välj Kycklingwok", exact: true });
+  const face = choose.getByText("Välj", { exact: true });
+  await expect(face).toBeVisible();
+  const box = (await face.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  try {
+    await expect
+      .poll(() => face.evaluate((element) => `${getComputedStyle(element).scale} ${getComputedStyle(element).filter}`))
+      .toBe("none brightness(0.94)");
+  } finally {
+    await page.mouse.up();
+  }
+});

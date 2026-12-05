@@ -98,10 +98,14 @@ test("skickar butikens erbjudanden och listar recept", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
   await expect(ideas(page)).toHaveCount(2);
   const first = ideas(page).first();
-  await expect(first.getByRole("link", { name: "Kycklingwok" })).toHaveAttribute("href", /\/matlador\/\?recept=r1$/);
+  await expect(first.getByRole("link", { name: "Välj Kycklingwok", exact: true })).toHaveAttribute(
+    "href",
+    /\/matlador\/\?recept=r1$/,
+  );
   // Off the landing the header's wordmark is back, as the way home.
   await expect(page.getByRole("link", { name: "matlådan" })).toBeVisible();
-  await expect(first.getByRole("paragraph")).toHaveText("26 min");
+  // The title, then the time alone: the live data has no price.
+  await expect(first.getByRole("paragraph")).toHaveText(["Kycklingwok", "26 min"]);
   await expect(first).toContainText("2 på rea");
   await expect(first).not.toContainText("soja");
   await expect(page.getByRole("button", { name: "Visa fler" })).toHaveCount(0);
@@ -300,14 +304,41 @@ test("sorterar veckans matlådor efter det som skiljer dem åt", async ({ page }
   await expect(sort).toHaveValue("match");
 
   await sort.selectOption({ label: "Snabbast först" });
-  await expect(ideas(page).getByRole("link")).toHaveText(["Laxsallad", "Kycklingwok", "Linssoppa"]);
+  await expect(ideas(page).getByRole("link")).toHaveText(["Välj Laxsallad", "Välj Kycklingwok", "Välj Linssoppa"]);
 
   await sort.selectOption({ label: "Bäst matchning" });
-  await expect(ideas(page).getByRole("link")).toHaveText(["Kycklingwok", "Linssoppa", "Laxsallad"]);
+  await expect(ideas(page).getByRole("link")).toHaveText(["Välj Kycklingwok", "Välj Linssoppa", "Välj Laxsallad"]);
 });
 
 const drawer = (page: Page) => page.getByRole("dialog");
-const wokLink = (page: Page) => ideas(page).getByRole("link", { name: "Kycklingwok" });
+const wokLink = (page: Page) => ideas(page).getByRole("link", { name: "Välj Kycklingwok", exact: true });
+
+// "Välj" is the card's one control: the button that says what a tap does, and the link that covers the card. It opens
+// the recipe, out of the card, without putting it in the basket: the drawer is where the visitor chooses how many.
+test("Välj på kortet öppnar receptet, och är kortets enda kontroll", async ({ page }) => {
+  await serve(page, { recipes: [wok, soup] });
+  await chooseStore(page);
+  await transitionsDone(page);
+  const card = ideas(page).first();
+  await expect(card.getByRole("link")).toHaveCount(1);
+  await expect(card.getByRole("button")).toHaveCount(0);
+  await expect(card.getByText("Välj", { exact: true })).toBeVisible();
+  const choose = wokLink(page);
+  expect((await choose.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+  await choose.click();
+
+  await expect(page).toHaveURL(/\/matlador\/\?recept=r1$/);
+  await expect(drawer(page)).toHaveAccessibleName("Kycklingwok");
+  // It grew out of the card it was opened from.
+  await expect(drawer(page)).toHaveAttribute("data-grow", "");
+  await expect(drawer(page).getByRole("button", { name: "Lägg i varukorgen" })).toBeVisible();
+  await expect(tab(page, "Handla")).toHaveAccessibleName("Handla");
+
+  await drawer(page).getByRole("button", { name: "Stäng" }).click();
+  await expect(drawer(page)).toBeHidden();
+  await expect(choose).toBeFocused();
+});
 
 test("öppnar ett recept i en låda bredvid listan, med steg, detaljer och beviset på erbjudandet", async ({ page }) => {
   await serve(page, { recipes: [wok, soup] });
@@ -428,7 +459,7 @@ test("lådan öppnas där man är i listan, stängs med Stäng och lämnar fokus
   await chooseStore(page);
   await expect(ideas(page)).toHaveCount(10);
   await transitionsDone(page);
-  const row = ideas(page).getByRole("link", { name: "Matlåda 9" });
+  const row = ideas(page).getByRole("link", { name: "Välj Matlåda 9", exact: true });
   await row.scrollIntoViewIfNeeded();
   const scrolled = await page.evaluate(() => window.scrollY);
   expect(scrolled).toBeGreaterThan(0);

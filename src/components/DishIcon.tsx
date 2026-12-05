@@ -7,9 +7,11 @@ export const DISH_ICON_WIDTHS = [160, 320, 480] as const;
 
 /**
  * A clay icon of the dish's kind, made by scripts/icons/render.mjs: ours, not a publisher's photo. Decoration:
- * hidden from screen readers, which read the title. Lazy, since a long list has many below the fold.
+ * hidden from screen readers, which read the title. Lazy, since a long list has many below the fold, unless
+ * `eager`: React holds a view transition for the eager images on screen (up to half a second), so the cards above
+ * the fold come in with their icons instead of the icons popping in mid-slide.
  */
-export function DishIcon({ kind, className }: { kind: RecipeKind; className?: string }) {
+export function DishIcon({ kind, className, eager = false }: { kind: RecipeKind; className?: string; eager?: boolean }) {
   const srcSet = DISH_ICON_WIDTHS.map((width) => `${DISHES}/${kind}-${width}.webp ${width}w`).join(", ");
   return (
     // A static export has no image optimiser: the files are already sized, in webp.
@@ -22,7 +24,7 @@ export function DishIcon({ kind, className }: { kind: RecipeKind; className?: st
       width={160}
       height={160}
       alt=""
-      loading="lazy"
+      loading={eager ? "eager" : "lazy"}
       decoding="async"
       draggable={false}
     />

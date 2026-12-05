@@ -26,6 +26,19 @@ describe("view transitions", () => {
   });
 });
 
+describe("views that come in whole", () => {
+  const pages = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith("page.tsx"));
+  // The old recipe address renders nothing: it only sends the visitor on, and reads the query string on the server.
+  const blank = ["app/matlador/recept/page.tsx"];
+
+  // A Suspense boundary inside a ViewSlide is new on every navigation, so React shows its fallback while the view's
+  // code or the cards' icons load: Veckans matlådor slid in empty, and the cards popped in once the slide was over.
+  it.each(pages.filter((file) => !blank.includes(file.replaceAll("\\", "/"))))("has no Suspense in its view in %s", (file) => {
+    const page = readFileSync(join(src, file), "utf8");
+    if (page.includes("<ViewSlide>")) expect(page).not.toContain("<Suspense");
+  });
+});
+
 describe("motion a phone can keep up with", () => {
   const sheets = [...modules.map((file) => [file, readFileSync(join(src, file), "utf8")]), ["globals.css", globals]];
 

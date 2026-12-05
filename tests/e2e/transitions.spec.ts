@@ -145,14 +145,14 @@ test("flikbyte åt båda hållen: en flik går helt innan nästa syns", async ({
   const next = await viaTab(page, "Laga", "Laga");
   expect(next.types).toEqual(["nav-tab-next"]);
   expectOneViewAtATime(next);
-  const prev = await viaTab(page, "Veckan", "Veckan");
+  const prev = await viaTab(page, "Veckan", "Planera veckan");
   expect(prev.types).toEqual(["nav-tab-prev"]);
   expectOneViewAtATime(prev);
 });
 
 test("tillbaka: Veckan går helt innan Veckans matlådor syns", async ({ page }) => {
   await chooseStore(page);
-  await viaTab(page, "Veckan", "Veckan");
+  await viaTab(page, "Veckan", "Planera veckan");
   // Veckan's empty basket leads back out to the lunchboxes.
   await armSweep(page);
   await page.getByRole("link", { name: "Välj matlådor" }).click();

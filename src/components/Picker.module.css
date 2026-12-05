@@ -104,21 +104,6 @@
     background: transparent;
   }
 
-  .quiet {
-    color: var(--ink-muted);
-  }
-
-  /* An empty tile, so "Ingen matlåda" lines up with the lunchboxes under it. */
-  .quiet::before {
-    content: "";
-    flex: none;
-    width: 36px;
-    height: 36px;
-    box-sizing: border-box;
-    border: 1.5px dashed var(--ink-muted);
-    border-radius: var(--radius);
-  }
-
   .tile {
     flex: none;
     display: grid;

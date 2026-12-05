@@ -1,0 +1,560 @@
+/*
+ * Planning the week (WeekPlanner.tsx, design lab E5): the count and "Fyll veckan" on the table, the days as cream
+ * rows with lunch and dinner side by side, and the stacks on a sheet of thick glass that stays at the bottom of
+ * the screen, above the tab bar, while the days scroll past it.
+ */
+.planner {
+  /* What the stacks' sheet and the tab bar cover at the bottom of the screen: a slot that gets the focus, or is
+     scrolled to, stops above them, never under them (WCAG 2.4.11). */
+  --covered: calc(250px + var(--tab-bar-height) + env(safe-area-inset-bottom));
+  display: grid;
+  gap: 8px;
+}
+
+@media (min-width: 601px) {
+  .planner {
+    --covered: calc(250px + var(--tab-bar-height) + 14px + var(--dock-gap) + env(safe-area-inset-bottom));
+  }
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.count {
+  font-size: 1rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--cream);
+  text-shadow: var(--text-on-wood-shadow);
+}
+
+.fill {
+  min-height: 48px;
+  padding: 0 22px;
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: inherit;
+  color: var(--ink);
+  background: var(--tomato);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-row);
+  cursor: pointer;
+}
+
+.fill:focus-visible {
+  outline: 3px solid var(--tomato);
+  outline-offset: 2px;
+}
+
+.week {
+  display: grid;
+  gap: 8px;
+}
+
+.days {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.day {
+  min-height: 64px;
+  padding: 8px;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 8px;
+  color: var(--ink);
+  background: var(--cream);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-row);
+}
+
+.dayHead {
+  padding: 4px 0 0 4px;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  font-size: 1rem;
+  line-height: 1.25;
+}
+
+.dayName {
+  font-weight: 600;
+}
+
+.date {
+  min-width: 1.6em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+}
+
+/* Today, as a calendar marks it: the date on tomato. */
+.day[data-today] .date {
+  padding: 0 4px;
+  color: var(--ink);
+  text-align: center;
+  background: var(--tomato);
+  border-radius: 999px;
+}
+
+/* A meal: an empty lunchbox with a plus, or the lunchbox on it and its ✕. The border is always there, clear, so
+   the slot doesn't move when it turns tomato. The board's round 12px corner tells a slot from the row it lies in. */
+.slot {
+  position: relative;
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  background: var(--cream-shade);
+  border: 2px solid transparent;
+  border-radius: 12px;
+  transition:
+    border-color 160ms ease-out,
+    background-color 160ms ease-out;
+}
+
+/* With a stack chosen, every empty slot says it takes a lunchbox. */
+.planner[data-choosing] .slot:not([data-filled]) {
+  border-color: var(--tomato);
+}
+
+/* A dragged lunchbox is over it. */
+.slot[data-aimed] {
+  border-color: var(--tomato);
+  background: color-mix(in srgb, var(--tomato) 16%, var(--cream));
+}
+
+.face,
+.clear {
+  scroll-margin-bottom: var(--covered);
+}
+
+.face {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  color: var(--ink-muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+  /* A held lunchbox lifts instead of opening the phone's menu or selecting its name. */
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.face[aria-disabled="true"] {
+  cursor: default;
+}
+
+.slot[data-filled] .face {
+  color: var(--ink);
+  cursor: grab;
+}
+
+.face:focus-visible {
+  outline: 3px solid var(--tomato);
+  outline-offset: -3px;
+}
+
+.clear:focus-visible {
+  outline: 3px solid var(--tomato);
+  outline-offset: 1px;
+}
+
+.faceInner {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* Room for the ✕ in the corner. */
+.slot[data-filled] .faceInner {
+  padding-right: 12px;
+  justify-content: start;
+}
+
+.plus {
+  width: 28px;
+  height: 24px;
+  flex: none;
+}
+
+.slotIcon {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+
+.slotTitle {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* The ✕ that takes the lunchbox off its day: a small round mark on the slot's corner, so the name keeps the width.
+   Its tap area is the mark, 26px, over WCAG's 24px. */
+.clear {
+  --press-to: var(--press-small);
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  z-index: 1;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1;
+  color: var(--ink);
+  background: var(--cream);
+  border: 1.5px solid var(--ink-muted);
+  border-radius: 50%;
+  box-shadow: var(--shadow-row);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .clear:hover {
+    border-color: var(--ink);
+  }
+}
+
+/* The stacks' sheet: thick glass, like the tab bar under it, held at the bottom while the days scroll. */
+.stacks {
+  position: sticky;
+  bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
+  z-index: 2;
+  padding: 10px 16px 6px;
+  display: grid;
+  gap: 4px;
+  color: var(--ink);
+  background: var(--glass-thick);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  border-radius: var(--radius);
+  box-shadow:
+    inset 0 1px 0 var(--sheen),
+    0 -12px 32px color-mix(in srgb, var(--ink) 35%, transparent);
+  transition: background-color 160ms ease-out;
+}
+
+/* Above the floating dock on a wider screen (TabBar.module.css): its tabs, their padding and the gap under it. */
+@media (min-width: 601px) {
+  .stacks {
+    bottom: calc(var(--tab-bar-height) + 14px + var(--dock-gap) + env(safe-area-inset-bottom));
+  }
+}
+
+/* A lunchbox dragged off a day can go back here. */
+.stacks[data-takes-back] {
+  outline: 2px dashed var(--tomato);
+  outline-offset: -6px;
+}
+
+.stacks[data-takes-back][data-aimed] {
+  background: color-mix(in srgb, var(--tomato) 18%, var(--cream));
+}
+
+.hint {
+  min-height: 1.3em;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.strong {
+  font-weight: 600;
+}
+
+/* The stacks side by side; on a phone more than three scroll sideways. The padding leaves room for the tilt,
+   the edges and the chosen stack's ring, which the scrolling row would cut off. */
+.stackRow {
+  margin: 0 -16px;
+  padding: 12px 22px 18px 16px;
+  list-style: none;
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 16px;
+  scrollbar-width: none;
+}
+
+.stackRow::-webkit-scrollbar {
+  display: none;
+}
+
+.stackItem {
+  flex: none;
+  scroll-snap-align: start;
+}
+
+/* The stacks lie a little askew, each its own way, as cards put down by hand. */
+.stackItem:nth-child(4n + 1) .stack {
+  rotate: -3deg;
+}
+
+.stackItem:nth-child(4n + 2) .stack {
+  rotate: 2deg;
+}
+
+.stackItem:nth-child(4n + 3) .stack {
+  rotate: -2deg;
+}
+
+.stackItem:nth-child(4n) .stack {
+  rotate: 3deg;
+}
+
+/* A stack, in the colours of its recipe card (WeeklyLunchboxes.module.css, `.card[data-tone]`, palette.test.ts):
+   a field at the top that fades into a light tone the name sits on. */
+.stack,
+.ghost {
+  --field: var(--cream-shade);
+  --solid: color-mix(in srgb, var(--cream) 72%, var(--field));
+  --fg: var(--ink);
+  --fg-soft: var(--ink);
+  --edge-line: color-mix(in srgb, var(--ink) 25%, transparent);
+  width: 108px;
+  height: 150px;
+  padding: 8px 8px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: var(--fg);
+  text-align: center;
+  background: linear-gradient(
+    in oklab to bottom,
+    var(--field) 0%,
+    var(--field) 30%,
+    color-mix(in oklab, var(--solid) 4%, var(--field)) 40%,
+    color-mix(in oklab, var(--solid) 13%, var(--field)) 50%,
+    color-mix(in oklab, var(--solid) 30%, var(--field)) 60%,
+    color-mix(in oklab, var(--solid) 52%, var(--field)) 70%,
+    color-mix(in oklab, var(--solid) 74%, var(--field)) 80%,
+    color-mix(in oklab, var(--solid) 91%, var(--field)) 90%,
+    var(--solid) 100%
+  );
+  border-radius: 22px;
+}
+
+.stack[data-tone="oat"],
+.ghost[data-tone="oat"] {
+  --field: var(--oat);
+}
+
+.stack[data-tone="peach"],
+.ghost[data-tone="peach"] {
+  --field: color-mix(in srgb, var(--tomato) 45%, var(--cream));
+}
+
+.stack[data-tone="tomato"],
+.ghost[data-tone="tomato"] {
+  --field: var(--tomato);
+}
+
+.stack[data-tone="wood"],
+.ghost[data-tone="wood"] {
+  --field: var(--wood);
+  --solid: color-mix(in srgb, var(--ink) 45%, var(--wood));
+  --fg: var(--cream);
+  --fg-soft: var(--oat);
+}
+
+.stack {
+  --press-to: var(--press-large);
+  position: relative;
+  font: inherit;
+  letter-spacing: inherit;
+  border: none;
+  box-shadow: var(--shadow-card);
+  cursor: grab;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+/* One card edge per lunchbox under the top one, up to two (stackEdges). */
+.stack[data-edges="1"] {
+  box-shadow:
+    5px 5px 0 -1px var(--solid),
+    5px 5px 0 0 var(--edge-line),
+    var(--shadow-card);
+}
+
+.stack[data-edges="2"] {
+  box-shadow:
+    5px 5px 0 -1px var(--solid),
+    5px 5px 0 0 var(--edge-line),
+    10px 10px 0 -2px var(--field),
+    10px 10px 0 -1px var(--edge-line),
+    var(--shadow-card);
+}
+
+.stack[aria-pressed="true"],
+.stack:focus-visible {
+  outline: 3px solid var(--tomato);
+  outline-offset: 3px;
+}
+
+.stack:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.stackIcon {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  margin-top: 8px;
+}
+
+.stackTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-title);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+/* An empty stack says "Slut" under its name, so the name has two lines. */
+.stack:disabled .stackTitle {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.left {
+  margin-top: auto;
+  font-size: 1rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-soft);
+}
+
+/* "Dra" on the first stack, until a lunchbox is on a day: the stacks can be held and dragged. */
+.dragTag {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  z-index: 1;
+  min-height: 28px;
+  padding: 0 9px 0 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--cream);
+  border: 2px solid var(--tomato);
+  border-radius: 999px;
+}
+
+.hand {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+/* The lunchbox under the finger: lifted off the stack, a little bigger and askew, its shadow long. useDragToSlot
+   moves it with `translate`. */
+.ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  box-shadow: var(--shadow-card-lifted);
+  scale: 1.08;
+  rotate: -5deg;
+  pointer-events: none;
+}
+
+/* On a phone the stacks are smaller and the sheet lower, so the first days show above it on the first screen. */
+@media (max-width: 600px) {
+  .planner {
+    --covered: calc(190px + var(--tab-bar-height) + env(safe-area-inset-bottom));
+  }
+
+  .stack,
+  .ghost {
+    width: 92px;
+    height: 108px;
+    padding: 4px 4px 6px;
+  }
+
+  .stackIcon {
+    width: 36px;
+    height: 36px;
+    margin-top: 2px;
+  }
+
+  .stackTitle {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .stacks {
+    padding-top: 6px;
+  }
+
+  .stackRow {
+    gap: 12px;
+    padding-top: 8px;
+    padding-bottom: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot,
+  .stacks {
+    transition: none;
+  }
+
+  .ghost {
+    scale: none;
+    rotate: none;
+  }
+}

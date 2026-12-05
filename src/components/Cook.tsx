@@ -9,6 +9,7 @@ import { useStorePlan } from "@/lib/plan/usePlan";
 import { cookHref } from "@/lib/recipes/href";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { useWakeLock } from "@/lib/useWakeLock";
+import { viewPart } from "@/lib/viewMoves";
 import { loadedWeek } from "@/lib/week";
 import styles from "./Cook.module.css";
 import { Drawer, DrawerMessage } from "./Drawer";
@@ -63,7 +64,7 @@ function Cook({ store }: { store: SelectedStore }) {
 
   return (
     <section className={styles.view} aria-labelledby="cook-title">
-      <h1 id="cook-title" className={styles.title}>
+      <h1 id="cook-title" className={styles.title} {...viewPart("laga-heading")}>
         Laga
       </h1>
       {items.length === 0 ? (

@@ -40,7 +40,7 @@ async function addToBasket(page: Page) {
 async function openWeek(page: Page) {
   await transitionsDone(page);
   await tab(page, "Veckan").click();
-  await expect(page.getByRole("heading", { name: "Veckan", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Planera veckan" })).toBeVisible();
 }
 
 test("receptlådan visar vad som blir över och ändrar till antalet som tar slut på förpackningen", async ({ page }) => {
@@ -70,24 +70,6 @@ test("receptlådan räknar med varukorgen när två recept delar på en vara", a
   await expect(hint(page)).toHaveText("250 g nötfärs blir över, räcker till 2½ matlådor till");
   // A sixth chili would need a fourth can of krossade tomater: no count to suggest.
   await expect(page.getByRole("button", { name: /^Ändra till/ })).toHaveCount(0);
-});
-
-test("veckan föreslår matlådor av resten och lägger dem i varukorgen", async ({ page }) => {
-  await chooseDemoStore(page);
-  await openRecipe(page, CHILI);
-  await step(page, "En matlåda färre", 2);
-  await addToBasket(page);
-  await openWeek(page);
-
-  await page.getByText("Delade varor och rester").click();
-  const mince = page.getByRole("listitem").filter({ hasText: /nötfärs blir över/ });
-  await expect(mince).toContainText("200 g nötfärs blir över, räcker till 2 matlådor till av Chili con carne med ris");
-  await mince.getByRole("button", { name: "Lägg till 2 matlådor av Chili con carne med ris för resten av nötfärs" }).click();
-
-  await expect(page.getByRole("group", { name: "Antal matlådor av Chili con carne med ris" })).toContainText("5 matlådor");
-  await expect(page.getByText(/nötfärs blir över/)).toHaveCount(0);
-  // The calendar counts them too: the plan holds whole lunchboxes only.
-  await expect(page.getByRole("region", { name: "Kalender" }).getByRole("status")).toHaveText("0 av 5 utlagda");
 });
 
 test("listan märker recepten som använder en rest och kan sortera dem först", async ({ page }) => {

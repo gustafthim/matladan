@@ -35,6 +35,7 @@ import { wholeKronor } from "@/lib/recipes/price";
 import type { SelectedStore } from "@/lib/stores/selection";
 import type { Side as Way } from "@/lib/swipe";
 import { useBasketWeek } from "@/lib/useWeek";
+import { viewPart } from "@/lib/viewMoves";
 import { Bumped } from "./Bumped";
 import { ErrorNotice } from "./ErrorNotice";
 import styles from "./ShoppingList.module.css";
@@ -97,6 +98,7 @@ function ShoppingList({ store }: { store: SelectedStore }) {
         className={styles.title}
         ref={titleRef}
         tabIndex={-1}
+        {...viewPart("handla-heading")}
       >
         Handla
       </h1>
@@ -441,7 +443,7 @@ function List({
   return (
     <div className={styles.list} ref={listRef}>
       {basket}
-      <p className={styles.progress} role="status" data-tour="progress">
+      <p className={styles.progress} role="status" data-tour="progress" {...viewPart("handla-progress")}>
         <Bumped value={done}>{done}</Bumped> av {total} klara
       </p>
       {open.length === 0 && <AllDone />}
@@ -469,7 +471,7 @@ function List({
         </section>
       ))}
       {totals.cost > 0 && (
-        <div className={styles.totals} data-tour="prices">
+        <div className={styles.totals} data-tour="prices" {...viewPart("handla-total")}>
           <p className={styles.total}>
             {totals.exact ? "Totalt" : "Reavarorna"} {totals.exact ? "" : "≈ "}
             <Bumped value={totals.cost}>{wholeKronor(totals.cost)}</Bumped>

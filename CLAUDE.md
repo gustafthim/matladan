@@ -428,6 +428,14 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   to an agent carries the owner's answers in its brief, and the agent stops and asks rather than deciding
   an open question itself.
 - Before pushing: `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e`.
+- Linux WebKit (CI, the Playwright Docker image) paints on the CPU in e2e (`WEBKIT_SKIA_ENABLE_CPU_RENDERING` in
+  `playwright.config.ts`). On its default GPU path, without a GPU, the page drew no frame for 5-6 s at a time
+  while its scripts ran on, and the store pick in `build.spec.ts` failed 10 of 12 runs.
+  - When a WebKit trace shows a tap that waited seconds for "stable", check the screencast for missing frames
+    before blaming the app.
+  - In a trace, a `HEAD` of a page followed by its `__next._tree.txt` and `__PAGE__.txt` is the router's prefetch
+    in export mode (a `Link` coming into view, or `router.prefetch`), not a reload: a reload is a `document`
+    request.
 - A failure never shows a status code, an error code or an API's message in its visible text: those go only
   in the closed "Visa tekniskt fel" `<details>`. Every failure surface uses the shared notice, `ErrorNotice`
   (the `fel` pot, a friendly heading and line as the only `role="alert"`, "Försök igen", the details; `compact`

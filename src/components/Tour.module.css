@@ -89,6 +89,45 @@
   text-wrap: pretty;
 }
 
+/* A step's two choices side by side, each under its way: Hemma to the left, I korgen to the right. */
+.hints {
+  margin-top: 10px;
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.hint {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+
+.hint[data-way="right"] {
+  text-align: end;
+}
+
+.hintLabel {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.hintText {
+  font-size: 1rem;
+  line-height: 1.35;
+  color: var(--ink-muted);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 /* A small tip of the same glass, pointing at the element's middle (--arrow-x). */
 .arrow {
   position: absolute;

@@ -118,7 +118,7 @@ function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
 
   useEffect(() => {
     if (!target || !step.peek) return;
-    target.setAttribute("data-tour-peek", step.peek);
+    target.setAttribute("data-tour-peek", "");
     return () => target.removeAttribute("data-tour-peek");
   }, [target, step.peek]);
 
@@ -185,9 +185,25 @@ function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
         onKeyDown={keyDown}
       >
         <span className={styles.arrow} aria-hidden="true" />
-        <p id={textId} className={styles.text}>
-          {step.text}
-        </p>
+        <div id={textId}>
+          <p className={styles.text}>{step.text}</p>
+          {step.hints && (
+            <ul className={styles.hints}>
+              {step.hints.map((hint) => (
+                <li key={hint.way} className={styles.hint} data-way={hint.way}>
+                  <span className={styles.hintLabel}>
+                    {hint.way === "left" && <span aria-hidden="true">← </span>}
+                    {hint.label}
+                    {hint.way === "right" && <span aria-hidden="true"> →</span>}
+                  </span>
+                  {/* A screen reader hears "Hemma: det du redan har". */}
+                  <span className={styles.visuallyHidden}>: </span>
+                  <span className={styles.hintText}>{hint.text}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
         <div className={styles.actions}>
           <button type="button" className={styles.skip} onClick={end}>
             Hoppa över guiden
@@ -246,15 +262,56 @@ function clear(target: HTMLElement, tint: HTMLElement) {
     .map((element) => element.getBoundingClientRect())
     .filter((box) => box.width > 0 && box.height > 0);
   const left = Math.min(...boxes.map((box) => box.left));
-  const top = Math.min(...boxes.map((box) => box.top));
+  // Only what shows between the bars: a part under the toolbar or the tab bar is hidden, and so stays tinted.
+  const top = Math.max(Math.min(...boxes.map((box) => box.top)) - RING, coverBottom(target));
   const right = Math.max(...boxes.map((box) => box.right));
-  const bottom = Math.max(...boxes.map((box) => box.bottom));
+  const bottom = Math.min(Math.max(...boxes.map((box) => box.bottom)) + RING, bottomOf(target));
   Object.assign(tint.style, {
     left: `${left - RING}px`,
-    top: `${top - RING}px`,
+    top: `${top}px`,
     width: `${right - left + RING * 2}px`,
-    height: `${bottom - top + RING * 2}px`,
+    height: `${Math.max(0, bottom - top)}px`,
   });
+}
+
+/** Room for the ring's 3px outline, which is drawn outside its box. */
+const OUTLINE = 4;
+
+/**
+ * The ring is in the top layer, above everything, so the part of it over a bar the element scrolls under (the
+ * stuck toolbar above, the tab bar below) is cut away: it goes under the bar, as the element does.
+ */
+function clipBetween(top: number, bottom: number, ceiling: number, floor: number): string {
+  const cutTop = ceiling - top;
+  const cutBottom = bottom - floor;
+  if (cutTop <= 0 && cutBottom <= 0) return "";
+  return `inset(${cutTop > 0 ? cutTop : -OUTLINE}px ${-OUTLINE}px ${cutBottom > 0 ? cutBottom : -OUTLINE}px ${-OUTLINE}px)`;
+}
+
+/**
+ * The bars at the top of the page that the element scrolls under (`data-tour-cover`: the list's sticky toolbar):
+ * each one's bottom now if it is stuck, and its bottom once stuck, from its sticky `top` and its measured height.
+ * None while the drawer is open, which is above them.
+ */
+function covers(target: HTMLElement): Array<{ now: number; stuck: number }> {
+  if (openDrawer()) return [];
+  return [...document.querySelectorAll<HTMLElement>("[data-tour-cover]")]
+    .filter((cover) => !cover.contains(target))
+    .map((cover) => {
+      const stickyTop = parseFloat(getComputedStyle(cover).top) || 0;
+      const box = cover.getBoundingClientRect();
+      return { now: box.top <= stickyTop + 0.5 ? box.bottom : 0, stuck: stickyTop + cover.offsetHeight };
+    });
+}
+
+/** Where the bars over the page end now: 0 when none is stuck. */
+function coverBottom(target: HTMLElement): number {
+  return Math.max(0, ...covers(target).map((cover) => cover.now));
+}
+
+/** Where they will end once stuck, as a scroll down to the element leaves them. */
+function stuckCoverBottom(target: HTMLElement): number {
+  return Math.max(0, ...covers(target).map((cover) => cover.stuck));
 }
 
 /**
@@ -264,22 +321,28 @@ function clear(target: HTMLElement, tint: HTMLElement) {
  */
 function place(target: HTMLElement, ring: HTMLElement, bubble: HTMLElement, step: Step) {
   const box = target.getBoundingClientRect();
+  const ceiling = coverBottom(target);
   const screen = { width: document.documentElement.clientWidth, height: bottomOf(target) };
   Object.assign(ring.style, {
     left: `${box.left - RING}px`,
     top: `${box.top - RING}px`,
     width: `${box.width + RING * 2}px`,
     height: `${box.height + RING * 2}px`,
+    clipPath: clipBetween(box.top - RING, box.bottom + RING, ceiling, screen.height),
   });
 
   const { offsetWidth: width, offsetHeight: height } = bubble;
-  const room = { below: screen.height - box.bottom - GAP - EDGE, above: box.top - GAP - EDGE };
+  const room = { below: screen.height - box.bottom - GAP - EDGE, above: box.top - GAP - EDGE - ceiling };
   const prefer = step.side ?? "below";
   const other = prefer === "below" ? "above" : "below";
   bubble.toggleAttribute("data-away", Boolean(step.sideOnly) && room[prefer] < height);
   const side =
     room[prefer] >= height ? prefer : room[other] >= height ? other : room.below >= room.above ? "below" : "above";
-  const top = clamp(side === "below" ? box.bottom + GAP : box.top - GAP - height, EDGE, screen.height - height - EDGE);
+  const top = clamp(
+    side === "below" ? box.bottom + GAP : box.top - GAP - height,
+    ceiling + EDGE,
+    screen.height - height - EDGE,
+  );
   const middle = box.left + box.width / 2;
   const left = clamp(middle - width / 2, EDGE, screen.width - width - EDGE);
   bubble.style.left = `${left}px`;
@@ -300,24 +363,38 @@ function bottomOf(target: HTMLElement): number {
 
 /**
  * Scrolls the element into the middle of the screen when it, or the bubble beside it, doesn't fit where it is.
- * The bubble's room counts as part of the element (a scroll margin), so both end up on screen.
+ * The bubble's room and the bars the element would go under (the toolbar once stuck, the tab bar) count as part
+ * of it, so all of it ends up on screen between them. When that is more than the screen, its top comes first: a
+ * card's "på rea" tag stays in sight below the toolbar. Only up or down, never sideways (scrollIntoView would
+ * also scroll the page by the scrollbar's gutter in WebKit).
  */
 function reveal(target: HTMLElement, bubble: HTMLElement, step: Step) {
   if (target.closest("[data-tab-bar]")) return;
   const box = target.getBoundingClientRect();
+  const top = coverBottom(target);
   const bottom = bottomOf(target);
   const room = GAP + bubble.offsetHeight + EDGE;
-  const fitsAbove = box.top - room >= 0;
+  const fitsAbove = box.top - room >= top;
   const fitsBelow = box.bottom + room <= bottom;
   const fits = step.sideOnly ? (step.side === "above" ? fitsAbove : fitsBelow) : fitsAbove || fitsBelow;
-  if (box.top >= 0 && box.bottom <= bottom && fits) return;
+  if (box.top >= top && box.bottom <= bottom && fits) return;
   const above = step.side === "above";
-  const tabBar = window.innerHeight - bottom;
-  target.style.setProperty("scroll-margin-top", `${above ? room : EDGE}px`);
-  target.style.setProperty("scroll-margin-bottom", `${tabBar + (above ? EDGE : room)}px`);
-  target.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
-  target.style.removeProperty("scroll-margin-top");
-  target.style.removeProperty("scroll-margin-bottom");
+  const scroller = scrollerOf(target);
+  const view = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+  const marginTop = stuckCoverBottom(target) + (above ? room : EDGE);
+  const marginBottom = Math.max(0, view.bottom - bottom) + (above ? EDGE : room);
+  const spare = view.bottom - view.top - marginTop - box.height - marginBottom;
+  const want = view.top + marginTop + Math.max(0, spare / 2);
+  (scroller ?? window).scrollBy({ top: box.top - want, behavior: reducedMotion() ? "auto" : "smooth" });
+}
+
+/** The box the element scrolls in, such as the open drawer; null for the page. */
+function scrollerOf(target: HTMLElement): HTMLElement | null {
+  for (let at = target.parentElement; at && at !== document.body; at = at.parentElement) {
+    const { overflowY } = getComputedStyle(at);
+    if ((overflowY === "auto" || overflowY === "scroll") && at.scrollHeight > at.clientHeight) return at;
+  }
+  return null;
 }
 
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]';

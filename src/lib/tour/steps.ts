@@ -15,13 +15,21 @@ export type StepId =
   | "week"
   | "fill"
   | "shop"
-  | "home"
-  | "cart"
+  | "mark"
   | "multibuy"
   | "all"
   | "cost"
   | "cook-link"
   | "cook";
+
+/** One of a step's two ways to go on, shown side by side: what the visitor does to the left, and to the right. */
+export interface Hint {
+  way: "left" | "right";
+  /** The button's own name, such as "Hemma". */
+  label: string;
+  /** What goes there, a few words. */
+  text: string;
+}
 
 export interface Step {
   id: StepId;
@@ -31,13 +39,15 @@ export interface Step {
   targets: readonly string[];
   /** One short sentence. */
   text: string;
+  /** Two choices under the sentence, left and right, when either is right. */
+  hints?: readonly [Hint, Hint];
   /** Shows "Nästa" (or "Klar" on a track's last step). */
   next?: boolean;
-  /** Doing this completes the step. */
-  on?: TourEvent;
+  /** Doing this, or any of these, completes the step. */
+  on?: TourEvent | readonly TourEvent[];
   /**
    * Doing this on an earlier step of the same view completes those steps too: a list marked done while the tour
-   * still teaches "Hemma" needs no more about it.
+   * still teaches marking a row needs no more about it.
    */
   catchUp?: boolean;
   /** Opening this view completes the step. */
@@ -53,8 +63,8 @@ export interface Step {
   sideOnly?: boolean;
   /** No tint over the rest of the screen: where the visitor marks rows, tinted rows would look disabled. */
   tint?: false;
-  /** The target row slides this way once and back, to show the swipe (not under reduced motion). */
-  peek?: "left" | "right";
+  /** The target row slides left and back, then right and back, once, to show the swipe (not under reduced motion). */
+  peek?: true;
   /** The step is also part of a view's first-visit intro. */
   intro?: Intro;
 }
@@ -116,24 +126,18 @@ export const STEPS: readonly Step[] = [
     until: "handla",
   },
   {
-    id: "home",
+    // Both ways at once: a first-time visitor may not have the first row at home, and either is right.
+    id: "mark",
     view: "handla",
     targets: ["row"],
-    text: "Tryck Hemma, eller svep åt vänster, på det du redan har hemma.",
+    text: "Tryck på en knapp, eller svep varan åt sidan.",
+    hints: [
+      { way: "left", label: "Hemma", text: "det du redan har" },
+      { way: "right", label: "I korgen", text: "det du lagt i korgen" },
+    ],
     next: true,
-    on: "home",
-    peek: "left",
-    tint: false,
-    intro: "handla",
-  },
-  {
-    id: "cart",
-    view: "handla",
-    targets: ["row"],
-    text: "Tryck I korgen, eller svep åt höger, när varan ligger i korgen.",
-    next: true,
-    on: "cart",
-    peek: "right",
+    on: ["home", "cart"],
+    peek: true,
     tint: false,
     intro: "handla",
   },
@@ -187,8 +191,17 @@ export const STEPS: readonly Step[] = [
 
 export const FIRST_STEP: StepId = STEPS[0].id;
 
+/** Steps that were merged into another, so a visitor who stopped at one goes on from its successor. */
+const RENAMED: Readonly<Record<string, StepId>> = { home: "mark", cart: "mark" };
+
 export function stepById(id: string): Step | undefined {
-  return STEPS.find((step) => step.id === id);
+  const known = RENAMED[id] ?? id;
+  return STEPS.find((step) => step.id === known);
+}
+
+/** Whether doing this completes the step. */
+export function waitsFor(step: Step, event: TourEvent): boolean {
+  return Array.isArray(step.on) ? step.on.includes(event) : step.on === event;
 }
 
 /** The steps of a view's first-visit intro, in order. */

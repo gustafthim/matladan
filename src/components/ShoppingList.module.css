@@ -228,22 +228,37 @@
   cursor: grabbing;
 }
 
-/* The tour shows the swipe (Tour.tsx sets data-tour-peek): the row slides a little the way to swipe, showing
-   its field, holds, and slides back, once. Only with motion: under reduced motion the sentence alone says it. */
+/* The tour shows the swipe (Tour.tsx sets data-tour-peek): the row slides a little to the left, showing "Hemma",
+   holds and slides back, then the same to the right for "I korgen", once. Each field shows only while its way
+   plays, since both fill the row. Only with motion: under reduced motion the bubble's two hints alone say it. */
 @media (prefers-reduced-motion: no-preference) {
-  .row[data-tour-peek="left"] .action[data-for="left"],
-  .row[data-tour-peek="right"] .action[data-for="right"] {
-    visibility: visible;
+  .row[data-tour-peek] .surface {
+    animation:
+      peek-left 1.6s var(--ease-calm) 0.6s,
+      peek-right 1.6s var(--ease-calm) 2.4s;
   }
 
-  .row[data-tour-peek="left"] .surface,
-  .row[data-tour-peek="left"] .action[data-for="left"] .actionContent {
+  .row[data-tour-peek] .action[data-for="left"] {
+    animation: peek-shown 1.6s 0.6s;
+  }
+
+  .row[data-tour-peek] .action[data-for="right"] {
+    animation: peek-shown 1.6s 2.4s;
+  }
+
+  .row[data-tour-peek] .action[data-for="left"] .actionContent {
     animation: peek-left 1.6s var(--ease-calm) 0.6s;
   }
 
-  .row[data-tour-peek="right"] .surface,
-  .row[data-tour-peek="right"] .action[data-for="right"] .actionContent {
-    animation: peek-right 1.6s var(--ease-calm) 0.6s;
+  .row[data-tour-peek] .action[data-for="right"] .actionContent {
+    animation: peek-right 1.6s var(--ease-calm) 2.4s;
+  }
+}
+
+@keyframes peek-shown {
+  0%,
+  100% {
+    visibility: visible;
   }
 }
 

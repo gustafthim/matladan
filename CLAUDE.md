@@ -318,14 +318,17 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   one sentence, and how the step moves on: "Nästa", a view opened (`until`), or something the visitor did
   (`on`), which the component sends with `tourEvent()` (a `CustomEvent("matladan:tour")`). The rules (which
   step shows where, skip, restart) are pure functions in `src/lib/tour/progress.ts`, unit tested.
-- On Handla the tour teaches "Hemma", then "I korgen" (the buttons and the swipe; doing either moves it on),
-  then the multi-buy, then waits on "Markera alla varor, hemma eller i korgen, så är du klar." by "N av M
+- On Handla the tour's first step points at the first row and shows both ways to mark it at once: "Tryck på
+  en knapp, eller svep varan åt sidan." with two labelled hints (`hints`), "← Hemma: det du redan har" and
+  "I korgen →: det du lagt i korgen". Either one, by button or swipe, moves it on (`on` takes a list of
+  events). The step was two ("home", then "cart"); a saved "home" or "cart" reads as "mark" (`RENAMED`). Then
+  the multi-buy, then waits on "Markera alla varor, hemma eller i korgen, så är du klar." by "N av M
   klara" until the list is done. That step catches up (`catchUp`): the list sends `all-done` whenever it is
   done and the tour moves on, so a list done before the step showed skips straight past it. Then "Se vad det
   kostade", the klart view's "Laga mat", and Laga's step.
 - `useTour.ts` keeps the progress in localStorage: the main tour's step, `done` or `skipped` under
   `matladan:tour:v1`, and Handla's and Laga's first-visit intros under `matladan:tour:intros:v1`. It carries
-  across views and visits. Handla's four steps (ending when the list is done) and Laga's one also show the
+  across views and visits. Handla's three steps (ending when the list is done) and Laga's one also show the
   first time those views open, even when the tour was skipped; the main tour leaves out an intro's steps the
   visitor has seen.
 - `Tour.tsx` draws it: a tomato ring around the real element, a light `--tint` over the rest (never black)
@@ -336,13 +339,20 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   is open they go inside it, opened after it, so they are above it and not inert. The bubble is placed by
   script each frame (it follows scrolls, resizes, transitions), faces the element, stays inside the screen
   and clear of the tab bar, and the element scrolls into view with room for it.
-- On Handla's four steps there is no tint (`tint: false`): the visitor marks rows there, and tinted rows look
+- A bar the page scrolls under is marked `data-tour-cover` (the list's sticky toolbar). The ring, which is in
+  the top layer, is clipped to between that bar's bottom, when stuck, and the tab bar, so it goes under them as
+  the element does; the tint's hole and the bubble keep to the same band. The scroll into view keeps the
+  element, and its card's "N på rea" tag, between the toolbar's height once stuck (measured: its sticky `top`
+  plus its height, never a fixed number) and the tab bar, and only scrolls up or down, in the element's own
+  scroller when it has one.
+- On Handla's three steps there is no tint (`tint: false`): the visitor marks rows there, and tinted rows look
   disabled. "Markera alla varor" keeps its bubble above the progress line (`sideOnly`): with no room there
   (the list scrolled down) the bubble hides rather than cover the rows, and comes back on the way up. Rows on
   their way off the list are never tour targets, or the tour would jump, and scroll, to the next one.
 - The bubble takes the focus (so a screen reader reads the step); Tab out of it goes to the element, and
   Escape or "Hoppa över guiden" ends the tour for good. No animation under reduced motion, and on Handla the
-  first row's peek (it slides left to show "Hemma", right to show "I korgen") is off there too.
+  first row's peek (it slides left to show "Hemma", then right to show "I korgen", once each) is off there
+  too.
 - "Visa guiden" in the footer starts the tour over from the landing.
 - Every e2e test starts with the tour seen (`TOUR_DONE`, seeded by `playwright.config.ts`); `tour.spec.ts`
   starts from nothing and walks the whole tour with real taps.

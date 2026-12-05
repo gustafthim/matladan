@@ -212,7 +212,8 @@ function RecipeList({ recipes, matches, listRef, onOpen }: RecipeListProps) {
   return (
     <>
       <div ref={sentinelRef} className={styles.sentinel} aria-hidden="true" />
-      <div className={styles.tools} data-stuck={stuck || undefined}>
+      {/* The tour's ring goes under it, as the cards do (data-tour-cover, Tour.tsx). */}
+      <div className={styles.tools} data-stuck={stuck || undefined} data-tour-cover="">
         <input
           type="search"
           className={styles.search}

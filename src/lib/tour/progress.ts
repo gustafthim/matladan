@@ -4,6 +4,7 @@ import {
   introSteps,
   STEPS,
   stepById,
+  waitsFor,
   type Intro,
   type Step,
   type StepId,
@@ -144,11 +145,11 @@ export function receive(progress: Progress, event: TourEvent): Progress {
  * step of the same view that catches up ("Markera alla varor" done while the tour still shows "Hemma").
  */
 function completedBy(step: Step, event: TourEvent, track: readonly Step[]): Step | null {
-  if (step.on === event) return step;
+  if (waitsFor(step, event)) return step;
   const later = track.slice(track.findIndex((candidate) => candidate.id === step.id) + 1);
   for (const candidate of later) {
     if (candidate.view !== step.view) return null;
-    if (candidate.on === event && candidate.catchUp) return candidate;
+    if (candidate.catchUp && waitsFor(candidate, event)) return candidate;
   }
   return null;
 }
@@ -176,8 +177,9 @@ export function parseIntros(raw: string | null): Intros {
   const intros: Intros = {};
   for (const [intro, at] of Object.entries(value)) {
     if (!INTROS.includes(intro as Intro) || typeof at !== "string") continue;
+    if (at === "done") intros[intro as Intro] = "done";
     const step = stepById(at);
-    if (at === "done" || step?.intro === intro) intros[intro as Intro] = at as StepId | "done";
+    if (step?.intro === intro) intros[intro as Intro] = step.id;
   }
   return intros;
 }

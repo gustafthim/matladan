@@ -37,6 +37,7 @@ describe("fetchPrimatOffers", () => {
 
     await expect(fetchPrimatOffers(apiUrl, store, fetchFn)).rejects.toMatchObject({
       status: 429,
+      code: "price_quota_reached",
       message: "Priskällan svarade med HTTP 429. Priskällans kvot är slut.",
     });
   });

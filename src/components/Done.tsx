@@ -14,6 +14,7 @@ import { wholeKronor } from "@/lib/recipes/price";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { useWeek } from "@/lib/useWeek";
 import styles from "./Done.module.css";
+import { ErrorNotice } from "./ErrorNotice";
 import { Feedback } from "./Feedback";
 import { StoreRequired } from "./StoreRequired";
 
@@ -38,12 +39,7 @@ function Done({ store }: { store: SelectedStore }) {
         </p>
       )}
       {state.status === "error" && (
-        <div role="alert" className={styles.status}>
-          <p>Kunde inte hämta veckan. {state.message}</p>
-          <button type="button" className={styles.secondary} onClick={retry}>
-            Försök igen
-          </button>
-        </div>
+        <ErrorNotice surface="done" failure={state.failure} onRetry={retry} />
       )}
       {state.status === "ready" &&
         (plan.items.length === 0 ? (

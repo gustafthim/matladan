@@ -141,8 +141,8 @@ the table).
     `maxLength` 500, a polite "480/500" only from 450) and "Skicka", enabled once a rating is chosen. It posts
     to the Worker's `POST /feedback` (`src/lib/feedback/feedback.ts`); on success "Tack!" (`role="status"`,
     focused) takes the card's place, and the ISO week goes into `matladan:feedback:v1`, so the card stays away
-    the rest of that week. A failure shows "Kunde inte skicka." and the button turns "Försök igen", keeping
-    the rating and the text. Without an API URL (a local demo-only build) there is no card.
+    the rest of that week. A failure shows a friendly line with the technical message closed under it (below,
+    Working in this repo) and the button turns "Försök igen", keeping the rating and the text. Without an API URL (a local demo-only build) there is no card.
 
   Picking a store remembers it and opens `/matlador/`. Without a remembered store, every `/matlador/` view
   sends the visitor to `/`.
@@ -392,6 +392,7 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
     `node scripts/icons/render.mjs [kind ...] [--preview <png>]`. Commit the webp files; the build doesn't
     render. A new kind needs an icon in `icons.js`, a tone in `render.mjs` and a render (`DishIcon.test.ts`
     checks). An icon may use the food's own colours beyond the palette; the card's tone carries the palette.
+    The same script renders `fel`, the error notice's tipped-over pot, which is no kind of dish.
   - The tone's field at the top fades into a light tone the title sits on: one background gradient in oklab,
     eased in stops, so no edge shows. No glass layer: a backdrop blur ignores its fade mask in Chromium.
     `palette.test.ts` checks the text on every tone, from the field to the bottom.
@@ -411,6 +412,12 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
 ## Working in this repo
 
 - Before pushing: `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e`.
+- A failure never shows a status code, an error code or an API's message in its visible text: those go only
+  in the closed "Visa tekniskt fel" `<details>`. Every failure surface uses the shared notice, `ErrorNotice`
+  (the `fel` pot, a friendly heading and line as the only `role="alert"`, "Försök igen", the details; `compact`
+  on the landing, which never scrolls), or `TechnicalDetails` under a small inline line, as Feedback does. The
+  Swedish copy is one table in `src/lib/errors.ts`, by surface and cause (offline, the price source, the recipe
+  source, our server, anything else), told apart by the Worker's `price_*` and `recipe_*` codes and the status.
 - No secret key reaches the browser: the Tiny Plates and Primat keys are Worker secrets, and the app
   asks the Worker (`/recipes`, `/stores`, `/offers`). The build only learns whether Primat is configured.
 - Feedback (`POST /feedback`, `api/src/feedback.rs`) goes into its own KV namespace, binding `FEEDBACK`, as

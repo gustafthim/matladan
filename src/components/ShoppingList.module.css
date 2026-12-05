@@ -26,24 +26,6 @@
   font-size: 1.1rem;
 }
 
-.retry {
-  min-height: 48px;
-  padding: 0 20px;
-  font: inherit;
-  font-weight: 600;
-  letter-spacing: inherit;
-  color: var(--ink);
-  background: var(--tomato);
-  border: none;
-  border-radius: var(--radius);
-  cursor: pointer;
-}
-
-.retry:focus-visible {
-  outline: 3px solid var(--tomato);
-  outline-offset: 3px;
-}
-
 /* Margins rather than a gap between the parts, so a group closing with its last row takes its space along. */
 .list {
   display: grid;

@@ -32,6 +32,7 @@ import { useStuck } from "@/lib/useStuck";
 import { useWeek, type WeekState } from "@/lib/useWeek";
 import type { Week } from "@/lib/week";
 import { DishIcon } from "./DishIcon";
+import { ErrorNotice } from "./ErrorNotice";
 import { FilterMenu } from "./FilterMenu";
 import { PickerChoice, pickerClass } from "./Picker";
 import { RecipeDrawer } from "./RecipeDrawer";
@@ -78,11 +79,8 @@ function WeekBody({ store, state, onRetry }: { store: SelectedStore; state: Week
 
   if (state.status === "error") {
     return (
-      <div role="alert" className={styles.error}>
-        <p>Kunde inte hämta matlådor. {state.message}</p>
-        <button type="button" className={styles.button} onClick={onRetry}>
-          Försök igen
-        </button>
+      <div className={styles.notice}>
+        <ErrorNotice surface="lunchboxes" failure={state.failure} onRetry={onRetry} />
       </div>
     );
   }

@@ -440,11 +440,8 @@
   cursor: progress;
 }
 
-.error {
+.notice {
   margin-top: 24px;
-  display: grid;
-  gap: 4px;
-  justify-items: start;
 }
 
 .visuallyHidden {

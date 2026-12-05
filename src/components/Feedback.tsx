@@ -3,13 +3,15 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { API_URL } from "@/lib/api";
 import { useDemoMode } from "@/lib/demo/mode";
+import { failureOf, friendlyCopy, type Failure } from "@/lib/errors";
 import { pop } from "@/lib/motion/feedback";
-import { counterText, FeedbackError, MAX_COMMENT, RATINGS, sendFeedback } from "@/lib/feedback/feedback";
+import { counterText, MAX_COMMENT, RATINGS, sendFeedback } from "@/lib/feedback/feedback";
 import { useFeedbackSent } from "@/lib/feedback/useFeedbackSent";
 import done from "./Done.module.css";
+import { TechnicalDetails } from "./ErrorNotice";
 import styles from "./Feedback.module.css";
 
-type Status = { kind: "idle" | "sending" | "sent" } | { kind: "error"; message: string };
+type Status = { kind: "idle" | "sending" | "sent" } | { kind: "error"; failure: Failure };
 
 /**
  * The klart view's one question: how the shopping went, 1 to 5, and an optional comment, once a week. Gone
@@ -71,7 +73,7 @@ function FeedbackCard({
       await sendFeedback({ rating, comment, chain, demo });
       onSent();
     } catch (error) {
-      onStatus({ kind: "error", message: error instanceof FeedbackError ? error.message : "" });
+      onStatus({ kind: "error", failure: failureOf(error) });
     }
   }
 
@@ -83,11 +85,7 @@ function FeedbackCard({
       <form className={styles.form} onSubmit={submit}>
         <Rating labelledBy={titleId} value={rating} onChange={setRating} />
         <Comment value={comment} onChange={setComment} />
-        {status.kind === "error" && (
-          <p role="alert" className={styles.error}>
-            Kunde inte skicka. {status.message}
-          </p>
-        )}
+        {status.kind === "error" && <SendFailure failure={status.failure} />}
         {/* One button throughout, so the focus stays on it from "Skicka" to "Försök igen". */}
         <button
           type="submit"
@@ -99,6 +97,20 @@ function FeedbackCard({
         </button>
       </form>
     </section>
+  );
+}
+
+/** The form's own small notice: a friendly line as the alert, the technical message closed under it. */
+function SendFailure({ failure }: { failure: Failure }) {
+  const { heading, text } = friendlyCopy("feedback", failure.cause);
+  return (
+    <div className={styles.error}>
+      <div role="alert">
+        <p className={styles.errorHeading}>{heading}</p>
+        <p>{text}</p>
+      </div>
+      <TechnicalDetails technical={failure.technical} />
+    </div>
   );
 }
 

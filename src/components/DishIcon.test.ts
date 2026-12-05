@@ -21,15 +21,18 @@ const EVERY_KIND: Record<RecipeKind, true> = {
   ovrigt: true,
 };
 
+/** Rendered by the same script but not a kind of dish: the error notice's illustration (ErrorNotice.tsx). */
+const ILLUSTRATIONS = ["fel"];
+
 const DISHES = join(process.cwd(), "public", "images", "dishes");
 
 describe("the clay icons", () => {
   const files = new Set(readdirSync(DISHES));
-  const expected = Object.keys(EVERY_KIND).flatMap((kind) =>
+  const expected = [...Object.keys(EVERY_KIND), ...ILLUSTRATIONS].flatMap((kind) =>
     DISH_ICON_WIDTHS.map((width) => `${kind}-${width}.webp`),
   );
 
-  it("are rendered for every kind in every width (node scripts/icons/render.mjs)", () => {
+  it("are rendered for every kind and illustration in every width (node scripts/icons/render.mjs)", () => {
     expect(expected.filter((file) => !files.has(file))).toEqual([]);
   });
 

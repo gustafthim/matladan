@@ -109,7 +109,13 @@
 }
 
 .error {
+  width: 100%;
   font-size: 1.05rem;
+  line-height: 1.45;
+}
+
+.errorHeading {
+  font-weight: 600;
 }
 
 /* Until a rating is chosen "Skicka" is quiet, not tomato. */

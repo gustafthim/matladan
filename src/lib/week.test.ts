@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadDemoData, type DemoData } from "@/lib/demo/data";
-import { loadedWeek, loadWeek } from "./week";
+import { loadedWeek, loadPantry, loadWeek } from "./week";
 
 const data = JSON.parse(readFileSync(new URL("../../public/demo-data.json", import.meta.url), "utf8")) as DemoData;
 const store = data.stores[0];
@@ -21,5 +21,26 @@ describe("loadedWeek", () => {
 
   it("never makes a week from the demo data outside demo mode", () => {
     expect(loadedWeek(store, false)).toBeUndefined();
+  });
+});
+
+describe("loadPantry", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  // Mina fynd needs the offers only: searching the whole week's recipes would cost Tiny Plates calls.
+  it("loads only the offers when the page load has no week, and asks for no recipes", async () => {
+    const fetchFn = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchFn);
+
+    const pantry = await loadPantry({ chain: "willys", store_id: "egna-1" });
+
+    expect([...pantry.keys()]).toContain("kycklingfilé");
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it("is the week's own pantry when the page load has the week", async () => {
+    await loadDemoData(() => Promise.resolve(Response.json(data)));
+
+    expect(await loadPantry(store, true)).toBe(loadedWeek(store, true)?.pantry);
   });
 });

@@ -64,7 +64,7 @@ export function byOfferShare(recipes: readonly Recipe[]): Recipe[] {
 }
 
 /** Every word of `phrase` is a whole word of `text`. */
-function hasWords(text: string, phrase: string): boolean {
+export function hasWords(text: string, phrase: string): boolean {
   const textWords = new Set(words(text));
   const phraseWords = words(phrase);
   return phraseWords.length > 0 && phraseWords.every((word) => textWords.has(word));

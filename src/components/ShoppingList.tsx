@@ -32,7 +32,7 @@ import { recipeEmoji } from "@/lib/recipes/emoji";
 import { wholeKronor } from "@/lib/recipes/price";
 import type { SelectedStore } from "@/lib/stores/selection";
 import type { Side as Way } from "@/lib/swipe";
-import { useWeek } from "@/lib/useWeek";
+import { useBasketWeek } from "@/lib/useWeek";
 import { Bumped } from "./Bumped";
 import { ErrorNotice } from "./ErrorNotice";
 import styles from "./ShoppingList.module.css";
@@ -83,8 +83,8 @@ export function ShoppingListView() {
 }
 
 function ShoppingList({ store }: { store: SelectedStore }) {
-  const { state, retry } = useWeek(store);
   const { plan, update } = useStorePlan(store);
+  const { state, retry } = useBasketWeek(store, plan);
   const { extra } = useDetours(store);
   const titleRef = useRef<HTMLHeadingElement>(null);
 

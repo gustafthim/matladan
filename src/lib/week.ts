@@ -19,6 +19,7 @@ type StoreRef = Pick<SelectedStore, "chain" | "store_id">;
 
 const loadOffers = getOfferLoader();
 const weeks = pageCache<Week>();
+const pantries = pageCache<Pantry>();
 const neighbours = pageCache<Neighbour[]>();
 
 /**
@@ -45,6 +46,17 @@ export function loadedWeek(store: StoreRef, demo = false): Week | undefined {
 }
 
 /**
+ * Only the store's offers as a pantry, for Mina fynd: the week's own when this page load has it, else
+ * the offers alone, so the view costs no search of the whole week's recipes.
+ */
+export function loadPantry(store: StoreRef, demo = false): Promise<Pantry> {
+  const week = loadedWeek(store, demo);
+  if (week) return Promise.resolve(week.pantry);
+  if (demo) return loadWeek(store, true).then(({ pantry }) => pantry);
+  return pantries.load(weekKey(store, demo), async () => offersToPantry(await loadOffers(store)));
+}
+
+/**
  * The stores near the chosen one with their recipes priced there, for the recipe's "billigare hos …". Only
  * in demo mode, from the demo data the week already loaded. Outside it there is none and no request: real
  * data costs a Primat call per store, and the key's quota can't take two more stores a visit (README.md).
@@ -67,7 +79,7 @@ function demoNeighbours(data: DemoData, store: StoreRef): Neighbour[] {
 }
 
 /** Loads by key once per page load, keeps what loaded for a first render, and forgets a failure. */
-function pageCache<T>() {
+export function pageCache<T>() {
   const pending = new Map<string, Promise<T>>();
   const done = new Map<string, T>();
   return {

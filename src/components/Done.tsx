@@ -12,7 +12,7 @@ import type { Recipe } from "@/lib/recipes/client";
 import { recipeEmoji } from "@/lib/recipes/emoji";
 import { wholeKronor } from "@/lib/recipes/price";
 import type { SelectedStore } from "@/lib/stores/selection";
-import { useWeek } from "@/lib/useWeek";
+import { useBasketWeek } from "@/lib/useWeek";
 import styles from "./Done.module.css";
 import { ErrorNotice } from "./ErrorNotice";
 import { Feedback } from "./Feedback";
@@ -24,8 +24,8 @@ export function DoneView() {
 }
 
 function Done({ store }: { store: SelectedStore }) {
-  const { state, retry } = useWeek(store);
   const { plan } = useStorePlan(store);
+  const { state, retry } = useBasketWeek(store, plan);
   const { extra } = useDetours(store);
 
   return (

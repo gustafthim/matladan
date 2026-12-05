@@ -3,6 +3,7 @@ import {
   assignSlot,
   EMPTY_PLAN,
   fillWeek,
+  markCooked,
   markRated,
   MAX_PORTIONS,
   parsePlan,
@@ -10,6 +11,7 @@ import {
   placeRows,
   remaining,
   removeItem,
+  savePrices,
   setPortions,
   SLOTS,
   setChecked,
@@ -187,6 +189,8 @@ describe("parsePlan", () => {
       checked: ["a"],
       home: [],
       recipes: {},
+      cooked: [],
+      prices: {},
       rated: false,
     });
     expect(parsePlan(JSON.stringify({ checked: ["a"], home: ["a", "b", null] })).home).toEqual(["b"]);
@@ -212,6 +216,74 @@ describe("parsePlan", () => {
     });
 
     expect(parsePlan(stored).recipes).toEqual({ soppa: soup });
+  });
+
+  it("reads a plan stored before cooked recipes and saved prices with neither", () => {
+    const stored = JSON.stringify({ items: [{ recipeId: "soppa", portions: 2 }], slots: {}, checked: [] });
+
+    expect(parsePlan(stored)).toMatchObject({ cooked: [], prices: {} });
+  });
+
+  it("keeps what was cooked and the prices of the basket's recipes, and drops the rest and what isn't a price", () => {
+    const stored = JSON.stringify({
+      items: [
+        { recipeId: "soppa", portions: 2 },
+        { recipeId: "wok", portions: 1 },
+        { recipeId: "pasta", portions: 1 },
+      ],
+      slots: {},
+      checked: [],
+      cooked: ["soppa", "gone", 3],
+      prices: {
+        soppa: { kronor: 27.5, exact: false },
+        wok: { kronor: "27", exact: true },
+        pasta: { kronor: -1, exact: true },
+        gone: { kronor: 12, exact: true },
+      },
+    });
+
+    expect(parsePlan(stored)).toMatchObject({ cooked: ["soppa"], prices: { soppa: { kronor: 27.5, exact: false } } });
+  });
+});
+
+describe("markCooked", () => {
+  it("hides the recipe from Laga and leaves the basket, the week and the list as they were", () => {
+    const plan = setChecked(fillWeek(withSoupAndWok), "notfars", true);
+    const cooked = markCooked(plan, "soppa");
+
+    expect(cooked.cooked).toEqual(["soppa"]);
+    expect({ ...cooked, cooked: [] }).toEqual(plan);
+    expect(markCooked(cooked, "soppa")).toBe(cooked);
+    expect(parsePlan(JSON.stringify(cooked))).toEqual(cooked);
+  });
+
+  it("is forgotten with the recipe out of the basket, so it comes back to Laga if put in again", () => {
+    const cooked = markCooked(withSoupAndWok, "soppa");
+
+    expect(removeItem(cooked, "soppa").cooked).toEqual([]);
+    expect(setPortions(cooked, "soppa", 0).cooked).toEqual([]);
+  });
+});
+
+describe("savePrices", () => {
+  it("saves the prices of the basket's recipes over those saved before, and none for a recipe out of it", () => {
+    const first = savePrices(withSoupAndWok, { soppa: { kronor: 20, exact: true }, wok: { kronor: 30, exact: true } });
+    const second = savePrices(first, { soppa: { kronor: 22, exact: true }, gone: { kronor: 5, exact: true } });
+
+    expect(second.prices).toEqual({ soppa: { kronor: 22, exact: true }, wok: { kronor: 30, exact: true } });
+    expect(parsePlan(JSON.stringify(second))).toEqual(second);
+  });
+
+  it("is the same plan when nothing changes, so nothing is stored again", () => {
+    const plan = savePrices(withSoupAndWok, { soppa: { kronor: 20, exact: true } });
+
+    expect(savePrices(plan, { soppa: { kronor: 20, exact: true } })).toBe(plan);
+  });
+
+  it("go with the recipe out of the basket", () => {
+    const plan = savePrices(withSoupAndWok, { soppa: { kronor: 20, exact: true }, wok: { kronor: 30, exact: true } });
+
+    expect(removeItem(plan, "soppa").prices).toEqual({ wok: { kronor: 30, exact: true } });
   });
 });
 

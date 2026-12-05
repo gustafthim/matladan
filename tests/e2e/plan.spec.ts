@@ -33,6 +33,65 @@ const progress = (page: Page) => page.getByRole("status").filter({ hasText: /kla
 const inCart = (page: Page) => page.getByText(/^I korgen \(\d+\)$/);
 const atHome = (page: Page) => page.getByText(/^Hemma \(\d+\)$/);
 
+// Veckan's planner (WeekPlanner.tsx): the days with their slots, and the basket's lunchboxes in stacks.
+const planner = (page: Page) => page.getByRole("region", { name: "Kalender" });
+const placedCount = (page: Page) => planner(page).getByRole("status");
+/** A stack, by its recipe: "Kycklingwok 4 kvar". */
+const stack = (page: Page, title: string) =>
+  planner(page)
+    .getByRole("list", { name: "Matlådor att lägga ut" })
+    .getByRole("button", { name: new RegExp(`^${title} `) });
+/** A slot, by its day and meal: "Måndag lunch, tom" or "Måndag lunch, Kycklingwok". */
+const slot = (page: Page, label: string) => planner(page).getByRole("button", { name: new RegExp(`^${label}, `) });
+
+/** The middle of an element on the screen, where a finger or the mouse holds it. */
+async function middle(locator: Locator) {
+  const box = (await locator.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/**
+ * Where a drag starts and ends, with `day` (the slot) scrolled into the clear: below the top of the screen and above
+ * the stacks' sheet, where a drag scrolls the week (useDragToSlot.ts) and the slot would move under the pointer.
+ */
+async function ends(day: Locator, from: Locator, to: Locator) {
+  await day.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top - 120));
+  return { start: await middle(from), end: await middle(to) };
+}
+
+/**
+ * The points a drag moves through: a little up from where it starts, far enough to count as a move, then straight
+ * to where it ends. No point on the way lies where a drag scrolls the week, so the page holds still under it.
+ */
+function path(start: { x: number; y: number }, end: { x: number; y: number }) {
+  return [{ x: start.x, y: start.y - 12 }, end];
+}
+
+/**
+ * A finger holding `from` until it lifts, then dragging it onto `to`, as pointer events: Playwright's touchscreen
+ * only taps. With `hold` false the finger moves at once, which scrolls the page instead.
+ */
+async function touchDrag(page: Page, day: Locator, from: Locator, to: Locator, hold = true) {
+  const { start, end } = await ends(day, from, to);
+  const touch = { pointerId: 7, pointerType: "touch", isPrimary: true, button: 0, buttons: 1 };
+  await from.dispatchEvent("pointerdown", { ...touch, clientX: start.x, clientY: start.y });
+  // Held past HOLD_MS (useDragToSlot.ts), the lunchbox lifts.
+  if (hold) await page.waitForTimeout(450);
+  for (const { x, y } of path(start, end)) {
+    await from.dispatchEvent("pointermove", { ...touch, clientX: x, clientY: y });
+  }
+  await from.dispatchEvent("pointerup", { ...touch, buttons: 0, clientX: end.x, clientY: end.y });
+}
+
+/** The mouse pressing `from` and dragging it onto `to`: a mouse drags as soon as it moves. */
+async function mouseDrag(page: Page, day: Locator, from: Locator, to: Locator) {
+  const { start, end } = await ends(day, from, to);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  for (const { x, y } of path(start, end)) await page.mouse.move(x, y);
+  await page.mouse.up();
+}
+
 async function chooseLiveStore(page: Page, recipes: unknown[]) {
   await page.route(RECIPES, (route: Route) => route.fulfill({ json: { recipes } }));
   await page.goto("./");
@@ -65,7 +124,8 @@ async function addToBasket(page: Page) {
 async function openWeek(page: Page) {
   await transitionsDone(page);
   await tab(page, "Veckan").click();
-  await expect(page.getByRole("heading", { name: "Veckan", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Planera veckan" })).toBeVisible();
+  await transitionsDone(page);
 }
 
 async function openShopping(page: Page) {
@@ -102,16 +162,19 @@ test("räknar om mängderna för 14 matlådor och planerar veckan med veckans er
   await expect(summary).toContainText("≈ 40 kr");
   await expect(summary).not.toContainText("Per matlåda");
 
-  const calendar = page.getByRole("region", { name: "Kalender" });
-  await expect(calendar.getByRole("status")).toHaveText("0 av 14 utlagda");
-  await calendar.getByLabel("Måndag lunch").selectOption({ index: 1 });
-  await expect(calendar.getByRole("status")).toHaveText("1 av 14 utlagda");
-  await calendar.getByRole("button", { name: "Fyll veckan" }).click();
-  await expect(calendar.getByRole("status")).toHaveText("14 av 14 utlagda");
-  await expect(calendar.getByRole("button", { name: "Fyll veckan" })).toHaveCount(0);
-  await expect(calendar.getByLabel("Söndag middag")).toHaveValue("r1");
-  // A slot shows the lunchbox it eats, like an event in a calendar.
-  await expect(calendar.getByLabel("Söndag middag").locator("..")).toContainText("Kycklingwok");
+  await expect(placedCount(page)).toHaveText("0 av 14 utlagda");
+  await stack(page, "Kycklingwok").click();
+  await slot(page, "Måndag lunch").click();
+  await expect(placedCount(page)).toHaveText("1 av 14 utlagda");
+  await planner(page).getByRole("button", { name: "Fyll veckan" }).click();
+  await expect(placedCount(page)).toHaveText("14 av 14 utlagda");
+  await expect(planner(page).getByRole("button", { name: "Fyll veckan" })).toHaveCount(0);
+  // A slot shows the lunchbox it eats, and the empty stack says so.
+  await expect(slot(page, "Söndag middag")).toHaveAccessibleName("Söndag middag, Kycklingwok");
+  await expect(slot(page, "Söndag middag")).toContainText("Kycklingwok");
+  await expect(stack(page, "Kycklingwok")).toHaveAccessibleName("Kycklingwok Slut");
+  await expect(stack(page, "Kycklingwok")).toHaveText("KycklingwokSlut");
+  await expect(stack(page, "Kycklingwok")).toBeDisabled();
 
   await openShopping(page);
   await expect(progress(page)).toHaveText("0 av 3 klara");
@@ -127,6 +190,27 @@ test("räknar om mängderna för 14 matlådor och planerar veckan med veckans er
   await expect(page.getByRole("button", { name: "Kycklingfilé: tillbaka till listan" })).toBeVisible();
 });
 
+test("med en full varukorg syns veckans första dag ovanför högarna när Veckan öppnas, också på en telefon", async ({
+  page,
+}) => {
+  await chooseDemoStore(page);
+  for (const index of [0, 1, 2, 3]) {
+    await expect(ideas(page).nth(index)).toBeVisible();
+    await transitionsDone(page);
+    await ideas(page).nth(index).getByRole("link").click();
+    await addToBasket(page);
+  }
+  await openWeek(page);
+
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  const sheetTop = await planner(page)
+    .locator('[data-drop="stacks"]')
+    .evaluate((sheet) => sheet.getBoundingClientRect().top);
+  const monday = await slot(page, "Måndag lunch").evaluate((element) => element.getBoundingClientRect().toJSON());
+  expect(monday.top).toBeGreaterThanOrEqual(0);
+  expect(monday.bottom).toBeLessThanOrEqual(sheetTop);
+});
+
 test("demoläget räknar veckans kostnad, besparing och pris per matlåda exakt", async ({ page }) => {
   await chooseDemoStore(page);
   await openFirstRecipe(page);
@@ -139,8 +223,11 @@ test("demoläget räknar veckans kostnad, besparing och pris per matlåda exakt"
   await expect(summary).toContainText("Veckan kostar");
   await expect(summary).toContainText("Per matlåda");
   await expect(summary).not.toContainText("≈");
+  // One line, "693 kr · sparar 198 kr · 43 kr/matlåda", so the days start high: the names are for screen readers.
+  await expect(summary).toContainText(/\d+ kr\/matlåda$/);
+  expect((await summary.boundingBox())!.height).toBeLessThan(40);
   await page.getByRole("button", { name: "Fyll veckan" }).click();
-  await expect(page.getByRole("region", { name: "Kalender" }).getByRole("status")).toHaveText(/^(\d+) av \1 utlagda$/);
+  await expect(placedCount(page)).toHaveText(/^(\d+) av \1 utlagda$/);
 
   await openShopping(page);
   await page.getByRole("button", { name: /: i korgen$/ }).first().click();
@@ -167,74 +254,149 @@ test("varukorgen är tom tills man lägger något i den, och man kan tömma den 
   await expect(page.getByText("Varukorgen är tom.")).toBeVisible();
 });
 
-test("kalendern har veckodagarna bredvid varandra, med veckans datum, och öppnar på i dag", async ({ page }) => {
-  // Thursday 3 December 2026: the week runs from Monday 30 November to Sunday 6 December.
-  await page.clock.setFixedTime(new Date(2026, 11, 3, 12));
+/** A store with the wok in the basket, on Veckan. */
+async function weekWithWok(page: Page) {
   await chooseLiveStore(page, [wok]);
   await openFirstRecipe(page);
   await addToBasket(page);
   await openWeek(page);
+}
 
-  const calendar = page.getByRole("region", { name: "Kalender" });
-  const days = calendar.getByRole("list").getByRole("listitem");
+test("veckan har dagarna under varandra, lunch och middag bredvid, med veckans datum och i dag markerad", async ({
+  page,
+}) => {
+  // Thursday 3 December 2026: the week runs from Monday 30 November to Sunday 6 December.
+  await page.clock.setFixedTime(new Date(2026, 11, 3, 12));
+  await weekWithWok(page);
+
+  const days = planner(page).getByRole("list").first().getByRole("listitem");
   await expect(days).toHaveCount(7);
   await expect(days.first()).toContainText("Mån30");
   await expect(days.last()).toContainText("Sön6");
-
-  // The week scrolls smoothly to today: let it arrive, then measure every slot in one go, so no box is read
-  // mid-scroll while another was read before it.
-  await expect(calendar.getByLabel("Torsdag lunch")).toBeInViewport();
-  await page.waitForFunction(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  // Side by side: Monday to Sunday along one row, lunch above dinner in each.
-  const [monday, tuesday, sunday, mondayDinner] = await calendar.evaluate((element) =>
-    ["Måndag lunch", "Tisdag lunch", "Söndag lunch", "Måndag middag"].map((label) => {
-      const slot = element.querySelector(`[aria-label="${label}"]`)!.getBoundingClientRect();
-      return { x: slot.x, y: slot.y };
-    }),
-  );
-  expect(Math.round(tuesday.y)).toBe(Math.round(monday.y));
-  expect(tuesday.x).toBeGreaterThan(monday.x);
-  expect(sunday.x).toBeGreaterThan(tuesday.x);
-  expect(mondayDinner.y).toBeGreaterThan(monday.y);
-
-  // Today is marked, and in view where the week scrolls sideways.
   await expect(days.nth(3)).toHaveAttribute("data-today", "");
-  await expect(calendar.getByLabel("Torsdag lunch")).toBeInViewport();
+
+  const [mondayLunch, mondayDinner, tuesdayLunch] = await Promise.all(
+    ["Måndag lunch", "Måndag middag", "Tisdag lunch"].map((label) => middle(slot(page, label))),
+  );
+  expect(Math.round(mondayDinner.y)).toBe(Math.round(mondayLunch.y));
+  expect(mondayDinner.x).toBeGreaterThan(mondayLunch.x);
+  expect(tuesdayLunch.y).toBeGreaterThan(mondayLunch.y);
+  await expect(slot(page, "Måndag lunch")).toHaveAccessibleName("Måndag lunch, tom");
 });
 
-test("kalenderns väljare visar matlådorna i appens lista, inom skärmen, och går att använda med tangentbordet", async ({
+test("en tryckning på högen och en på en ruta lägger matlådan där, och högen räknar ner", async ({ page }) => {
+  await weekWithWok(page);
+
+  const hint = planner(page).getByText(/^(Ta en matlåda från högen|.* vald · tryck en tom ruta)/);
+  await expect(hint).toHaveText("Ta en matlåda från högen och lägg den på en dag");
+  // "Dra" on the first stack, until a lunchbox is on a day.
+  await expect(planner(page).getByText("Dra", { exact: true })).toBeVisible();
+  // Nothing chosen: an empty slot takes nothing.
+  await expect(slot(page, "Måndag lunch")).toHaveAttribute("aria-disabled", "true");
+
+  await stack(page, "Kycklingwok").click();
+  await expect(stack(page, "Kycklingwok")).toHaveAttribute("aria-pressed", "true");
+  await expect(hint).toHaveText("Kycklingwok vald · tryck en tom ruta");
+  await slot(page, "Måndag lunch").click();
+  await expect(slot(page, "Måndag lunch")).toHaveAccessibleName("Måndag lunch, Kycklingwok");
+  await expect(placedCount(page)).toHaveText("1 av 4 utlagda");
+  await expect(stack(page, "Kycklingwok")).toHaveAccessibleName("Kycklingwok 3 kvar");
+  // Only a screen reader hears what is left: the card shows it in its edges, not in words.
+  await expect(stack(page, "Kycklingwok")).toHaveText("Kycklingwok");
+  await expect(planner(page).getByText("Dra", { exact: true })).toHaveCount(0);
+
+  // The stack stays chosen while it has lunchboxes left: a tap a day.
+  await slot(page, "Tisdag middag").click();
+  await expect(placedCount(page)).toHaveText("2 av 4 utlagda");
+
+  // A second tap on the stack lets go of it.
+  await stack(page, "Kycklingwok").click();
+  await expect(stack(page, "Kycklingwok")).toHaveAttribute("aria-pressed", "false");
+  await expect(hint).toHaveText("Ta en matlåda från högen och lägg den på en dag");
+  await expect(slot(page, "Onsdag lunch")).toHaveAttribute("aria-disabled", "true");
+});
+
+test("krysset tar matlådan från dagen, och fokus stannar på rutan", async ({ page }) => {
+  await weekWithWok(page);
+  await stack(page, "Kycklingwok").click();
+  await slot(page, "Måndag lunch").click();
+  await expect(placedCount(page)).toHaveText("1 av 4 utlagda");
+
+  await planner(page).getByRole("button", { name: "Ta bort Kycklingwok från måndag lunch" }).click();
+  await expect(slot(page, "Måndag lunch")).toHaveAccessibleName("Måndag lunch, tom");
+  await expect(slot(page, "Måndag lunch")).toBeFocused();
+  await expect(placedCount(page)).toHaveText("0 av 4 utlagda");
+  await expect(stack(page, "Kycklingwok")).toHaveAccessibleName("Kycklingwok 4 kvar");
+});
+
+test("med tangentbordet: Enter väljer högen, Enter på en ruta lägger matlådan där och Escape släpper högen", async ({
   page,
 }) => {
-  await chooseLiveStore(page, [wok]);
-  await openFirstRecipe(page);
-  await addToBasket(page);
-  await openWeek(page);
-  const calendar = page.getByRole("region", { name: "Kalender" });
+  await weekWithWok(page);
 
-  // A tap opens the list (Picker.module.css): each lunchbox with how many are left, inside the screen.
-  const monday = calendar.getByLabel("Måndag lunch");
-  await monday.click();
-  const wokChoice = monday.getByRole("option", { name: /Kycklingwok/ });
-  await expect(wokChoice).toBeVisible();
-  await expect(wokChoice).toContainText("4 kvar");
-  const box = (await wokChoice.boundingBox())!;
-  const screen = page.viewportSize()!;
-  expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.x + box.width).toBeLessThanOrEqual(screen.width);
-  expect(box.y + box.height).toBeLessThanOrEqual(screen.height);
-  await wokChoice.click();
-  await expect(monday).toHaveValue("r1");
-  await expect(calendar.getByRole("status")).toHaveText("1 av 4 utlagda");
-
-  // The keyboard alone: Space opens it, the arrows move, Enter picks.
-  const tuesday = calendar.getByLabel("Tisdag lunch");
-  await tuesday.focus();
-  await page.keyboard.press("Space");
-  await expect(tuesday.getByRole("option", { name: /Kycklingwok/ })).toBeVisible();
-  await page.keyboard.press("ArrowDown");
+  await stack(page, "Kycklingwok").focus();
   await page.keyboard.press("Enter");
-  await expect(tuesday).toHaveValue("r1");
-  await expect(calendar.getByRole("status")).toHaveText("2 av 4 utlagda");
+  await expect(stack(page, "Kycklingwok")).toHaveAttribute("aria-pressed", "true");
+  await slot(page, "Fredag middag").focus();
+  await page.keyboard.press("Enter");
+  await expect(slot(page, "Fredag middag")).toHaveAccessibleName("Fredag middag, Kycklingwok");
+  await page.keyboard.press("Escape");
+  await expect(stack(page, "Kycklingwok")).toHaveAttribute("aria-pressed", "false");
+});
+
+test("en full ruta tar den nya matlådan, och den gamla går tillbaka till sin hög", async ({ page }) => {
+  const soup = { ...wok, id: "r2", title: "Linssoppa", url: "https://example.test/recept/2" };
+  await chooseLiveStore(page, [wok, soup]);
+  for (const title of ["Kycklingwok", "Linssoppa"]) {
+    const card = ideas(page).filter({ hasText: title });
+    await expect(card).toBeVisible();
+    await transitionsDone(page);
+    await card.getByRole("link").click();
+    await addToBasket(page);
+  }
+  await openWeek(page);
+
+  await stack(page, "Kycklingwok").click();
+  await slot(page, "Måndag lunch").click();
+  await stack(page, "Linssoppa").click();
+  await slot(page, "Måndag lunch").click();
+  await expect(slot(page, "Måndag lunch")).toHaveAccessibleName("Måndag lunch, Linssoppa");
+  await expect(stack(page, "Kycklingwok")).toHaveAccessibleName("Kycklingwok 4 kvar");
+  await expect(stack(page, "Linssoppa")).toHaveAccessibleName("Linssoppa 3 kvar");
+  await expect(placedCount(page)).toHaveText("1 av 8 utlagda");
+});
+
+test("med musen dras en matlåda från högen till en dag, och tillbaka till högarna", async ({ page }) => {
+  await weekWithWok(page);
+
+  const monday = slot(page, "Måndag lunch");
+  await mouseDrag(page, monday, stack(page, "Kycklingwok"), monday);
+  await expect(slot(page, "Måndag lunch")).toHaveAccessibleName("Måndag lunch, Kycklingwok");
+  await expect(placedCount(page)).toHaveText("1 av 4 utlagda");
+  // A drag is not a tap: the stack isn't chosen after it.
+  await expect(stack(page, "Kycklingwok")).toHaveAttribute("aria-pressed", "false");
+
+  await mouseDrag(page, monday, monday, stack(page, "Kycklingwok"));
+  await expect(slot(page, "Måndag lunch")).toHaveAccessibleName("Måndag lunch, tom");
+  await expect(placedCount(page)).toHaveText("0 av 4 utlagda");
+});
+
+test("ett finger som håller högen drar matlådan, men ett finger som rör sig direkt skrollar", async ({ page }) => {
+  await weekWithWok(page);
+
+  // Moving at once is a swipe: nothing lifts.
+  const tuesday = slot(page, "Tisdag lunch");
+  await touchDrag(page, tuesday, stack(page, "Kycklingwok"), tuesday, false);
+  await expect(slot(page, "Tisdag lunch")).toHaveAccessibleName("Tisdag lunch, tom");
+
+  await touchDrag(page, tuesday, stack(page, "Kycklingwok"), tuesday);
+  await expect(slot(page, "Tisdag lunch")).toHaveAccessibleName("Tisdag lunch, Kycklingwok");
+  await expect(placedCount(page)).toHaveText("1 av 4 utlagda");
+
+  // Held on its day, it goes back onto the stacks.
+  await touchDrag(page, tuesday, tuesday, stack(page, "Kycklingwok"));
+  await expect(slot(page, "Tisdag lunch")).toHaveAccessibleName("Tisdag lunch, tom");
+  await expect(placedCount(page)).toHaveText("0 av 4 utlagda");
 });
 
 test.describe("inköpslistan", () => {

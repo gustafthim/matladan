@@ -666,7 +666,7 @@ test("visar veckan direkt utan skelett när sidan redan har den", async ({ page 
 
   await transitionsDone(page);
   await tab(page, "Veckan").click();
-  await expect(page.getByRole("heading", { name: "Veckan", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Planera veckan" })).toBeVisible();
   await transitionsDone(page);
   await page.getByRole("link", { name: "Välj matlådor" }).click();
 

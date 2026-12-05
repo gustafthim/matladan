@@ -13,7 +13,7 @@ import type { Recipe } from "@/lib/recipes/client";
 import { recipeEmoji } from "@/lib/recipes/emoji";
 import { wholeKronor } from "@/lib/recipes/price";
 import type { SelectedStore } from "@/lib/stores/selection";
-import { useWeek } from "@/lib/useWeek";
+import { useBasketWeek } from "@/lib/useWeek";
 import { viewPart } from "@/lib/viewMoves";
 import styles from "./Done.module.css";
 import { ErrorNotice } from "./ErrorNotice";
@@ -26,8 +26,8 @@ export function DoneView() {
 }
 
 function Done({ store }: { store: SelectedStore }) {
-  const { state, retry } = useWeek(store);
   const { plan, update } = useStorePlan(store);
+  const { state, retry } = useBasketWeek(store, plan);
   const { extra } = useDetours(store);
   const heading = useRef<HTMLHeadingElement>(null);
   // The price waits for the visitor's answer to "Hur gick handlingen?", or for "Hoppa över".

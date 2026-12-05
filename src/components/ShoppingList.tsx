@@ -11,8 +11,10 @@ import {
 } from "react";
 import { formatPrice, offerUntil } from "@/lib/offers/format";
 import type { Pantry } from "@/lib/offers/ingredients";
+import type { Neighbour } from "@/lib/offers/nearby";
+import { lunchboxPrices } from "@/lib/plan/cost";
 import { boxesText } from "@/lib/plan/leftovers";
-import { placeRows, totalPortions, type Plan } from "@/lib/plan/plan";
+import { placeRows, savePrices, totalPortions, type Plan } from "@/lib/plan/plan";
 import { removeRecipe, restoreRecipe } from "@/lib/plan/removal";
 import {
   arrangeList,
@@ -32,7 +34,7 @@ import { recipeEmoji } from "@/lib/recipes/emoji";
 import { wholeKronor } from "@/lib/recipes/price";
 import type { SelectedStore } from "@/lib/stores/selection";
 import type { Side as Way } from "@/lib/swipe";
-import { useWeek } from "@/lib/useWeek";
+import { useBasketWeek } from "@/lib/useWeek";
 import { viewPart } from "@/lib/viewMoves";
 import { Bumped } from "./Bumped";
 import { ErrorNotice } from "./ErrorNotice";
@@ -84,8 +86,8 @@ export function ShoppingListView() {
 }
 
 function ShoppingList({ store }: { store: SelectedStore }) {
-  const { state, retry } = useWeek(store);
   const { plan, update } = useStorePlan(store);
+  const { state, retry } = useBasketWeek(store, plan);
   const { extra } = useDetours(store);
   const titleRef = useRef<HTMLHeadingElement>(null);
 
@@ -115,6 +117,7 @@ function ShoppingList({ store }: { store: SelectedStore }) {
           groups={shoppingList(plan, state.week.recipes, state.week.pantry, extra)}
           recipes={state.week.recipes}
           pantry={state.week.pantry}
+          extra={extra}
           fallbackFocus={titleRef}
         />
       )}
@@ -154,6 +157,7 @@ function List({
   groups,
   recipes,
   pantry,
+  extra,
   fallbackFocus,
 }: {
   plan: Plan;
@@ -162,6 +166,8 @@ function List({
   /** The week's recipes and offers: a recipe taken out of the basket takes its rows along. */
   recipes: readonly Recipe[];
   pantry: Pantry;
+  /** The extra stores near whose rows are bought there, at their prices. */
+  extra: readonly Neighbour[];
   fallbackFocus: RefObject<HTMLElement | null>;
 }) {
   const [moving, setMoving] = useState<ReadonlyMap<string, Move>>(new Map());
@@ -205,6 +211,12 @@ function List({
   useEffect(() => {
     if (complete) tourEvent("all-done");
   }, [complete, tourProgress]);
+
+  // Done with the list: what a lunchbox cost is saved on the basket, for Laga to show without the week. Again
+  // each time the list is done, so a count changed since counts.
+  useEffect(() => {
+    if (complete) update((next) => savePrices(next, lunchboxPrices(next, recipes, pantry, extra)));
+  }, [complete, update, recipes, pantry, extra]);
 
   const totals = weekTotals(groups, plan.home);
   const tour = tourTargets(open, leaving);

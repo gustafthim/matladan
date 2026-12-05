@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { IngredientLine, LineProduct } from "@/lib/recipes/client";
 import { recipe } from "@/lib/recipes/fixtures";
-import { recipeCosts } from "./cost";
+import { lunchboxPrices, recipeCosts } from "./cost";
 import { EMPTY_PLAN, setHome, setPortions } from "./plan";
 import { shoppingList, weekTotals } from "./shopping";
 
@@ -97,6 +97,23 @@ describe("recipeCosts", () => {
       "gryta",
       "burgare",
     ]);
+  });
+});
+
+describe("lunchboxPrices", () => {
+  it("is each recipe's part of the week's cost over its lunchboxes, without what is at home, by recipe id", () => {
+    const prices = lunchboxPrices(setHome(plan, "product:lok", true), recipes, new Map());
+
+    expect(Object.keys(prices)).toEqual(["gryta", "burgare"]);
+    expect(prices.gryta.kronor).toBeCloseTo((178 * 800) / 1050 / 8);
+    expect(prices.burgare.kronor).toBeCloseTo((178 * 250) / 1050 / 2);
+    expect(prices.gryta.exact).toBe(true);
+  });
+
+  it("is not exact when a row has no price, as with real data", () => {
+    const withLemon = recipe({ ...burger, ingredients: [...burger.ingredients, line("1 citron")] });
+
+    expect(lunchboxPrices(plan, [stew, withLemon], new Map()).gryta.exact).toBe(false);
   });
 });
 

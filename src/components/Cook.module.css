@@ -63,98 +63,129 @@
   outline-offset: 2px;
 }
 
+/* The recipe cards' grid, as on Veckans matlådor (WeeklyLunchboxes.module.css, `.list`). */
 .list {
   list-style: none;
   display: grid;
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 
-/* A row you tap anywhere on, like a recipe card: the title's link covers it, and it gives under the finger. */
-.card {
+@media (min-width: 601px) {
+  .list {
+    grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+    gap: 20px;
+  }
+}
+
+/* A basket recipe with nothing to cook from: a plain card in the grid, with its ✕. */
+.gone {
   position: relative;
-  padding: 12px 16px 12px 12px;
+  min-height: 160px;
+  padding: 16px;
   display: grid;
-  grid-template-columns: 56px 1fr;
-  align-items: center;
-  gap: 14px;
-  color: var(--ink);
+  align-content: center;
+  gap: 4px;
+  text-align: center;
   background: var(--cream);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+/* The ✕ in a card's corner, above the link that covers the card: a cream badge on every tone, with a target of
+   44px around it. */
+.remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  font: inherit;
+  color: var(--ink);
+  background: none;
+  border: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.remove svg {
+  width: 32px;
+  height: 32px;
+  padding: 8px;
+  background: var(--cream);
+  border: 1.5px solid var(--ink-muted);
+  border-radius: 50%;
   box-shadow: var(--shadow-row);
-  transition: scale var(--press-time) var(--ease-calm);
-  -webkit-tap-highlight-color: transparent;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
-/* The whole card sinks, not its title. */
-.cardTitle {
-  --press-to: none;
+.remove:focus-visible {
+  outline: none;
 }
 
-.card:has(.cardTitle:active) {
-  scale: var(--press-large);
-}
-
-.card:has(.cardTitle:focus-visible) {
+.remove:focus-visible svg {
   outline: 3px solid var(--tomato);
   outline-offset: 2px;
 }
 
-.thumb {
-  width: 56px;
-  height: 56px;
-  display: grid;
-  place-items: center;
-  font-size: 1.9rem;
-  line-height: 1;
-  background: var(--cream-shade);
-  border-radius: var(--radius);
-}
-
-.cardBody {
-  min-width: 0;
-  display: grid;
-  gap: 4px;
-}
-
-.cardTitle {
-  font-size: 1.2rem;
-  line-height: 1.25;
-  font-weight: 600;
-  letter-spacing: var(--tracking-title);
-  text-decoration: none;
-  outline: none;
-}
-
-.cardTitle::after {
-  content: "";
+/* "Ta bort?" over the whole card, which clips it to its own shape. */
+.confirm {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
+  z-index: 3;
+  padding: 16px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 16px;
+  color: var(--ink);
+  background: var(--cream);
 }
 
-@media (hover: hover) {
-  .card:has(.cardTitle:hover) .cardTitle {
-    text-decoration: underline;
-  }
+.ask {
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: var(--tracking-title);
 }
 
-.facts {
-  font-size: 1rem;
-  color: var(--ink-muted);
+.answers {
+  width: 100%;
+  display: grid;
+  gap: 8px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .card {
-    transition: none;
-  }
+.yes,
+.no {
+  min-height: 44px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--ink);
+  border: none;
+  border-radius: 22px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
 
-  .card:has(.cardTitle:active) {
-    scale: none;
-    filter: brightness(0.94);
-  }
+.yes {
+  background: var(--tomato);
+}
 
-  /* The card darkens, not its title: a filter on the title, like a transform, would shrink the overlay to it. */
-  .cardTitle:active {
-    filter: none;
-  }
+.no {
+  background: var(--cream-shade);
+  box-shadow: inset 0 0 0 1.5px var(--ink-muted);
+}
+
+.yes:focus-visible,
+.no:focus-visible {
+  outline: 3px solid var(--tomato);
+  outline-offset: 2px;
 }

@@ -17,7 +17,7 @@ export type FailureCause =
   | "generic";
 
 /** What failed: the view or form that shows the notice. */
-export type FailureSurface = "stores" | "lunchboxes" | "week" | "shopping" | "done" | "feedback";
+export type FailureSurface = "stores" | "lunchboxes" | "own" | "week" | "shopping" | "done" | "feedback";
 
 /** A failure as a view keeps it: why, for the friendly text, and the whole technical message for the details. */
 export interface Failure {
@@ -49,6 +49,7 @@ const HEADING_FOR: Partial<Record<FailureSurface, Partial<Record<FailureCause, s
 const WHAT: Record<FailureSurface, string> = {
   stores: "hämta butikerna",
   lunchboxes: "hämta veckans matlådor",
+  own: "hämta recept till dina varor",
   week: "hämta veckan",
   shopping: "hämta inköpslistan",
   done: "räkna ut vad veckan kostade",

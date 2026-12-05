@@ -97,15 +97,59 @@ the table).
     button is gone. They are for the eye only (`aria-hidden`, no pointer events), lie under the search's
     results, never on the wordmark, the search, the header or the footer at any size (`dish-notes.spec.ts`),
     two on a short phone and none on a landscape one.
-  - `/matlador/`: Veckans matlådor, with search, a filter menu, a sort order and the recipe list. While the
-    week loads it shows a skeleton of the list (`aria-busy`, a hidden "Laddar veckans matlådor" status, a
-    shimmer that stops under reduced motion); a week the page load already has shows at once.
-  - `/matlador/vecka/`: the week, with its cost and savings, a calendar, the basket's recipes and their
-    counts, and the products several recipes share with what is left of the packs (a leftover that makes a
-    few more lunchboxes of a basket recipe says how many, and adds the whole ones with a tap). The calendar
-    is a week view: Monday to Sunday side by side with this week's dates, today marked, and lunch above
-    dinner. Each cell shows the lunchbox's emoji and name under an invisible select: a screen reader hears a
-    plain select, and a tap opens its list (Glass, above). On a phone the week scrolls sideways and opens on today.
+  - `/matlador/`: Matlådor. Under the heading the store is a pane of glass with a chevron ("Willys …, byt
+    butik"), which goes back to the store picker, and a segmented control, "Recept från": "Veckans erbjudanden |
+    Mina fynd" (`Segmented.tsx`, native radios, the chosen one tomato; `data-tour="own"`). The mode is in the
+    address (`?lage=fynd`, `useLunchboxMode.ts`): a change replaces it, so Back leaves Matlådor, and what is under
+    the control slides like a tab switch (a `ViewSlide` keyed by the mode). The heading and the page's title
+    follow: "Veckans matlådor" or "Mina fynd".
+    - Veckans erbjudanden: search, a filter menu, a sort order and the recipe list. While the week loads it shows
+      a skeleton of the list (`aria-busy`, a hidden "Laddar veckans matlådor" status, a shimmer that stops under
+      reduced motion); a week the page load already has shows at once.
+    - Mina fynd (`OwnItems.tsx`, `src/lib/own/`): recipes for items the visitor found, such as the store's
+      clearance shelf. Top to bottom: a field with "Lägg till" where the search was (one item at a time, at most
+      10, then "Högst 10 varor"; no suggestions), the items as chips ("Ta bort X"), "Någon av varorna | Alla
+      varor", the switch "Ta med veckans erbjudanden", "Visa recept", then the same filter, sort and cards.
+      - Nothing is fetched until "Visa recept": one request of at most 20 names, the items first, then the
+        week's offers in the pantry's order when the switch is on (`ownQuery`). What shows stays until the next
+        press; the button is gone with no items, quiet cream (`aria-disabled`) while the results are for the
+        items and switch as they are, and tomato once they change. A reload or a shared link shows the items and
+        the button only. "Någon av varorna | Alla varor" narrows the results at once, with no request.
+      - The answer is told apart in the browser (`ownRecipe`, no Worker change): `ownItems` names the items a
+        recipe uses ("Använder: lax, grädde" on the card), `onSale` keeps only the offers, and a line on offer
+        is marked word for word even when the search didn't send it, so "Rea" and "N på rea" mean what they mean
+        in Veckans erbjudanden. What only the visitor's items cover is at home: neither on offer nor to buy, so
+        "Varor att köpa" leaves it out. Recipes that use none of the items are left out; "Bäst matchning" puts
+        the most items first, then Veckans erbjudanden's order (`byOwnItems`).
+      - Opened directly it loads the store's offers only (`loadPantry`), never a search of the week's recipes.
+      - The items, the toggle and the switch are one list for every store, in localStorage
+        (`matladan:fynd:v1`); the first time "Någon av varorna" and the switch on.
+      - A recipe from Mina fynd in the basket counts in Veckan, Handla and Klart (`useBasketWeek`,
+        `withOwnRecipes`), and Veckan opens it in Mina fynd's drawer (`?lage=fynd&recept=…`).
+  - `/matlador/vecka/`: "Planera veckan" (the design lab's E5): the week's cost and savings, the planner,
+    the basket's recipes with their counts, and the way on to Handla.
+    - The cost is one cream line on the table, like Handla's total, so the first days show above the stacks on
+      a phone's first screen: "693 kr · sparar 198 kr · 43 kr/matlåda" in demo mode, "Reavarorna ≈ 104 kr ·
+      sparar ≈ 40 kr" with real data. It is a `dl` whose names a screen reader hears in full ("Veckan kostar",
+      "Per matlåda") while the eye gets the short line; `plan.spec.ts` checks that a day shows on the iPhone.
+    - The planner (`WeekPlanner.tsx`) lists the days as cream rows, Monday first, with this week's dates and
+      today's on tomato. Lunch and dinner sit side by side; an empty slot is a lunchbox with a plus.
+    - Under the days, the basket's lunchboxes lie in stacks on a sheet of thick glass that stays at the bottom
+      of the screen, above the tab bar, while the days scroll. On a phone the stacks are smaller, so the sheet
+      stays low. A stack has its recipe card's tone
+      (`cardTone`, `src/lib/recipes/tone.ts`) and one edge per lunchbox left, two at most (`stackEdges`,
+      `src/lib/plan/placing.ts`). The card shows no "N kvar" (the owner's call: the edges and the count above the
+      days say enough). With none left it says "Slut" and can't be chosen.
+    - A tap on a stack chooses it: the line above the stacks says "Laxsoppa vald · tryck en tom ruta" and the
+      empty slots turn tomato. A tap on a slot puts a lunchbox there. The stack stays chosen while it has
+      lunchboxes left; a second tap on it, or Escape, lets go.
+    - A held stack drags onto a slot (`useDragToSlot.ts`): on touch after 350ms, so a swipe still scrolls the
+      page; with a mouse at once. Near the top of the screen or the sheet, the week scrolls under the drag.
+    - A filled slot takes the new lunchbox, and the old one goes back to its stack. A placed lunchbox comes off
+      with its ✕ (the focus stays on the slot), or dragged back onto the stacks.
+    - "Dra" marks the first stack until a lunchbox is on a day.
+    - A screen reader hears the stacks as toggle buttons ("Laxsoppa 4 kvar") and the slots as buttons
+      ("Måndag lunch, tom"). A focused slot stops above the sheet and the tab bar (`scroll-margin-bottom`).
   - `/matlador/handla/`: the shopping list, a row per pack count and product, grouped by store category.
     Above it, the basket's recipes folded into one card, "3 recept · 12 matlådor" (`BasketRecipes`): open,
     each recipe with its lunchboxes and a quiet "Ta bort" ("Ta bort Linssoppa" to a screen reader), for a
@@ -127,12 +171,20 @@ the table).
     week reaches it, or where the whole bundle costs less than the packs needed (`src/lib/offers/multibuy.ts`,
     `purchase` in `src/lib/plan/shopping.ts`); the row says which. When every row is in the cart or at home,
     "Allt klart!" (a check that draws itself) links on to the next view.
-  - `/matlador/laga/`: Laga, the basket's recipes to cook at home (emoji, title, "8 matlådor"), or "Inga
-    recept än" with a way to the lunchboxes. A recipe opens in the drawer to cook from (`CookingRecipe` in
-    `RecipeView.tsx`): no stepper and no basket, the amounts for the basket's lunchboxes, the steps in large
-    type that a tap ticks off (not saved), and the screen kept on while it is open (`src/lib/useWakeLock.ts`).
-    It reads only the plan's recipe snapshots, never the week, so it works offline and after the week has
-    moved on.
+  - `/matlador/laga/`: Laga, the basket's recipes still to cook as recipe cards (K1's `RecipeCard`, without
+    "N på rea"), or "Inga recept än" with a way to the lunchboxes.
+    - A card says what a lunchbox cost without what was at home ("40 min · 35 kr/matlåda", "≈" with real
+      data) and how many to cook ("8 matlådor"). The price is the one saved on the basket when the shopping
+      list was all done (`Plan.prices`, `lunchboxPrices` in `src/lib/plan/cost.ts`, saved again each time
+      Handla is done); "Pris saknas" when none was, as in a basket from before.
+    - "Recept" opens the recipe in the drawer to cook from (`CookingRecipe` in `RecipeView.tsx`): no stepper
+      and no basket, the amounts for the basket's lunchboxes, the steps in large type that a tap ticks off
+      (not saved), and the screen kept on while it is open (`src/lib/useWakeLock.ts`).
+    - The ✕ in a card's corner asks "Ta bort?" over the card, the focus on Avbryt. Ja takes the card off Laga
+      for good, as cooked (`Plan.cooked`, `markCooked`): the basket, Veckan, Handla and Klart keep it. The
+      focus goes on to the next card, or to "Välj matlådor". Avbryt or Escape puts it back on the ✕.
+    - It reads only the plan (snapshots, prices, what was cooked), never the week, so it works offline and
+      after the week has moved on.
   - `/matlador/klart/`: what the week cost without what was at home, what the offers saved, the price per
     lunchbox and each recipe's part of the cost (`src/lib/plan/cost.ts`). An estimate from the list, not a
     receipt: exact in demo mode, the offers' alone and marked "≈" with real data. Above the figures a speech
@@ -164,7 +216,7 @@ the table).
   "Ta bort ur varukorgen" beside it: the drawer stays open, now with "Lägg i varukorgen" (focused, if the
   removal had the focus) and "Ångra" in an undo bar inside the drawer (`UndoSnackbar` `contained`, on a sticky box at the end of the recipe, since a fixed bar in
   the drawer would scroll with it, and outside the modal it would be inert). The address is
-  `/matlador/?recept=…` (`recipeHref`), so reload, shared links and
+  `/matlador/?recept=…` (`recipeHref`; `?lage=fynd&recept=…` in Mina fynd), so reload, shared links and
   Back/Forward work; Escape, ✕ or a tap outside close it, and focus goes back to the recipe's row. "Lägg i varukorgen" closes
   it too: the job is done, so the drawer shrinks down into the basket on the Handla tab (`basketIcon`), which
   lifts a little as it takes it in (`receiveInBasket`) and counts the lunchboxes, and a status
@@ -225,8 +277,8 @@ the table).
   (`tabs.spec.ts` checks that it never covers content).
 - The plan (basket, calendar, ticks) lives in `localStorage` per store and per mode (`src/lib/plan/`). It
   keeps a snapshot of each basket recipe (`Plan.recipes`), saved when it goes into the basket and dropped
-  with it, for Laga. A recipe leaves the basket with `removeRecipe` (`src/lib/plan/removal.ts`; the drawer,
-  Handla and Veckan's "Ta bort"): its days, its snapshot and the "I korgen" and "Hemma" ticks of the rows only
+  with it, for Laga, as are its saved price (`Plan.prices`) and whether it was cooked (`Plan.cooked`). A recipe leaves the basket with `removeRecipe` (`src/lib/plan/removal.ts`; the drawer,
+  Handla and Veckan's "Ta bort"): its days, its snapshot, price and cooked mark, and the "I korgen" and "Hemma" ticks of the rows only
   it needed go too, so a row it shared just shrinks; `restoreRecipe` is the "Ångra", putting it back in its
   place with what it had, on top of whatever changed since. In demo
   mode every product has a price, so the week's cost is exact. With real data only the offers have one, so
@@ -294,9 +346,8 @@ Every tap answers at once, subtly, so the visitor sees it took and feels in cont
     reduced motion nothing moves; the control darkens a touch (`brightness(0.94)`).
   - A module with its own `transition` lists `scale` in it.
   - Where something else sinks than the element that is pressed, the module says so and handles reduced motion
-    itself. That covers a recipe card's "Välj" (its face sinks, not the link that covers the card), a Laga card
-    through its title's link, a week cell through its invisible select, the tab's
-    icon capsule and a rating's face.
+    itself. That covers a recipe card's "Välj" or "Recept" (its face sinks, not the link that covers the card),
+    a week cell through its invisible select, the tab's icon capsule and a rating's face.
 - **What a tap changes moves a little** (`src/lib/motion/feedback.ts`):
   - A count that changes lifts and settles (`bump`, `useBumpOnChange`, `Bumped` for a number in running text).
     That covers the stepper, the Handla badge, "N av M klara", the total, the filter count and a week cell.
@@ -443,6 +494,21 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
 
 ## Working in this repo
 
+- No big assumptions: plan first, then build. Before any change that isn't a mechanical fix, write the plan:
+  what changes, where in the code, and how it will be verified.
+  - Settle the details with what the repo already has: the rules in this file, the existing components,
+    tokens and patterns, and how a similar case is already handled. Accessibility, focus, tap sizes,
+    reduced motion, error copy, timings and test layout all have a pattern to follow.
+  - Ask the owner about the bigger decisions those don't answer, before building:
+    - what the visitor sees or reads that is new: wording, placement, a new kind of control or view;
+    - what the app does differently: behaviour, what happens to saved data;
+    - anything that changes scope, cost or calls to an outside service.
+
+    An edge case follows an existing pattern where one fits. Ask about it only when none does and the
+    choice is visible to the visitor.
+  - List the details settled from existing patterns in the PR, so the owner can check them afterwards.
+  - Work handed to an agent carries the owner's answers in its brief. The agent follows the same line and
+    stops to ask only about a bigger decision.
 - Before pushing: `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e`.
 - Linux WebKit (CI, the Playwright Docker image) paints on the CPU in e2e (`WEBKIT_SKIA_ENABLE_CPU_RENDERING` in
   `playwright.config.ts`). On its default GPU path, without a GPU, the page drew no frame for 5-6 s at a time

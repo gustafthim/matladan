@@ -218,7 +218,7 @@ test("turen går från startsidan till Laga med riktiga tryck, och varje vara ma
   // The drawer closes once the lunchboxes are in the basket, and the step points at the tab.
   await expect(page.getByRole("dialog", { name: "Limesalsa" })).toBeHidden();
   await expectStep(page, "Tryck här och se veckan.");
-  await open(page, "Veckan", "Veckan");
+  await open(page, "Veckan", "Planera veckan");
 
   await expectStep(page, "Lägg matlådorna på dagar, eller tryck Fyll veckan.");
   await next(page);
@@ -276,7 +276,7 @@ test("turen går från startsidan till Laga med riktiga tryck, och varje vara ma
   await expect(page.getByRole("heading", { name: "Laga", exact: true })).toBeVisible();
   for (const [label, heading] of [
     ["Matlådor", "Veckans matlådor"],
-    ["Veckan", "Veckan"],
+    ["Veckan", "Planera veckan"],
     ["Handla", "Handla"],
   ]) {
     await open(page, label, heading);
@@ -378,7 +378,7 @@ test("Handlas steg visas första gången Handla öppnas, också när turen hoppa
   await bubble(page).getByRole("button", { name: "Hoppa över guiden" }).click();
   await chooseStore(page);
   await addSalsa(page);
-  await open(page, "Veckan", "Veckan");
+  await open(page, "Veckan", "Planera veckan");
   await expect(bubble(page)).toHaveCount(0);
 
   await open(page, "Handla", "Handla");

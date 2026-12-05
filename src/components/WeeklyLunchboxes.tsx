@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState, type Ref } from "react";
+import { useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import type { Recipe } from "@/lib/recipes/client";
-import { recipeKind, type RecipeKind } from "@/lib/recipes/emoji";
+import { recipeKind } from "@/lib/recipes/emoji";
 import {
   availableFilters,
   filterRecipes,
@@ -13,8 +13,9 @@ import {
   offersItemLimit,
   type Filter,
 } from "@/lib/recipes/filter";
-import { kronor } from "@/lib/recipes/price";
+import { kronor, wholeKronor } from "@/lib/recipes/price";
 import { leftoverMatches, type LeftoverMatch } from "@/lib/plan/leftovers";
+import type { LunchboxPrice } from "@/lib/plan/plan";
 import { useStorePlan } from "@/lib/plan/usePlan";
 import {
   availableSorts,
@@ -27,7 +28,8 @@ import {
 } from "@/lib/recipes/sort";
 import type { SelectedStore } from "@/lib/stores/selection";
 import { storeKey } from "@/lib/stores/types";
-import { recipeHref } from "@/lib/recipes/href";
+import { lunchboxesHref, recipeHref, type LunchboxMode } from "@/lib/recipes/href";
+import { cardTone } from "@/lib/recipes/tone";
 import { useStuck } from "@/lib/useStuck";
 import { useWeek, type WeekState } from "@/lib/useWeek";
 import { viewPart } from "@/lib/viewMoves";
@@ -35,10 +37,17 @@ import type { Week } from "@/lib/week";
 import { DishIcon } from "./DishIcon";
 import { ErrorNotice } from "./ErrorNotice";
 import { FilterMenu } from "./FilterMenu";
+import { OwnFinds } from "./OwnItems";
 import { PickerChoice, pickerClass } from "./Picker";
 import { RecipeDrawer } from "./RecipeDrawer";
+import { Segmented, type Segment } from "./Segmented";
 import { useDrawerAddress } from "./useDrawerAddress";
+import { useLunchboxMode } from "./useLunchboxMode";
+import { ViewSlide } from "./ViewSlide";
 import styles from "./WeeklyLunchboxes.module.css";
+
+/** The name of Mina fynd's list of recipes. */
+export const FINDS_LABEL = "Recept till dina varor";
 
 /** Recipes shown at first, and added by each "Visa fler". */
 const PAGE_SIZE = 10;
@@ -51,32 +60,61 @@ interface WeeklyLunchboxesProps {
   onChangeStore: () => void;
 }
 
-/** Lunchbox recipes from the store's offers; a new store starts over. */
+/** The heading, and the page's title, of each mode. */
+export const MODE_TITLES: Readonly<Record<LunchboxMode, string>> = {
+  offers: "Veckans matlådor",
+  fynd: "Mina fynd",
+};
+
+const MODES: readonly Segment<LunchboxMode>[] = [
+  { value: "offers", label: "Veckans erbjudanden" },
+  { value: "fynd", label: "Mina fynd" },
+];
+
+/** Lunchbox recipes from the store's offers, or from the visitor's own items (Mina fynd); a new store starts over. */
 export function WeeklyLunchboxes({ store, onChangeStore }: WeeklyLunchboxesProps) {
   return <LunchboxIdeas key={storeKey(store)} store={store} onChangeStore={onChangeStore} />;
 }
 
+/**
+ * The heading, the store and the mode stay; what is under them slides like a tab switch when the mode changes
+ * (ViewSlide, keyed by the mode). Only the mode on show loads anything: Mina fynd opened directly costs no search
+ * of the week's recipes.
+ */
 function LunchboxIdeas({ store, onChangeStore }: WeeklyLunchboxesProps) {
-  const { state, retry } = useWeek(store);
-
+  const { mode, change } = useLunchboxMode(MODE_TITLES);
   return (
     <section className={styles.section} aria-labelledby="lunchboxes-title">
       <h1 id="lunchboxes-title" className={styles.title} {...viewPart("matlador-heading")}>
-        Veckans matlådor
+        {MODE_TITLES[mode]}
       </h1>
-      <div className={styles.store} data-testid="chosen-store" {...viewPart("matlador-store")}>
-        <span className={styles.storeName}>{store.name}</span>
-        <button type="button" className={styles.change} onClick={onChangeStore}>
-          Byt butik
-        </button>
+      <button
+        type="button"
+        className={styles.store}
+        data-testid="chosen-store"
+        {...viewPart("matlador-store")}
+        aria-label={`${store.name}, byt butik`}
+        onClick={onChangeStore}
+      >
+        {store.name}
+      </button>
+      <div className={styles.mode} {...viewPart("matlador-mode")}>
+        <Segmented label="Recept från" segments={MODES} value={mode} onChange={change} tour="own" />
       </div>
-      <WeekBody store={store} state={state} onRetry={retry} />
+      <ViewSlide key={mode}>
+        <div>{mode === "fynd" ? <OwnFinds store={store} /> : <WeekMode store={store} />}</div>
+      </ViewSlide>
     </section>
   );
 }
 
+function WeekMode({ store }: { store: SelectedStore }) {
+  const { state, retry } = useWeek(store);
+  return <WeekBody store={store} state={state} onRetry={retry} />;
+}
+
 function WeekBody({ store, state, onRetry }: { store: SelectedStore; state: WeekState; onRetry: () => void }) {
-  if (state.status === "loading") return <WeekSkeleton />;
+  if (state.status === "loading") return <RecipeSkeleton status="Laddar veckans matlådor" label="Matlådeidéer" tools />;
 
   if (state.status === "error") {
     return (
@@ -101,23 +139,26 @@ function WeekBody({ store, state, onRetry }: { store: SelectedStore; state: Week
 const SKELETON_TITLES = ["72%", "58%", "80%", "64%", "52%", "76%"];
 
 /**
- * The list's shape while the week loads: the toolbar and rows like the real cards, with a shimmer that stops
- * under reduced motion. A week this page load already has shows at once, without it.
+ * The list's shape while its recipes load: with `tools`, the toolbar, and rows like the real cards, with a shimmer
+ * that stops under reduced motion. A week this page load already has shows at once, without it. `status` is what a
+ * screen reader hears meanwhile, and `label` the list's name.
  */
-function WeekSkeleton() {
+export function RecipeSkeleton({ status, label, tools = false }: { status: string; label: string; tools?: boolean }) {
   return (
     <>
       <p className={styles.visuallyHidden} role="status">
-        Laddar veckans matlådor
+        {status}
       </p>
-      <div className={styles.skeletonTools} aria-hidden="true">
-        <span className={styles.skeletonControl} />
-        <span className={styles.skeletonControls}>
+      {tools && (
+        <div className={styles.skeletonTools} aria-hidden="true">
           <span className={styles.skeletonControl} />
-          <span className={styles.skeletonControl} />
-        </span>
-      </div>
-      <ol className={styles.list} aria-label="Matlådeidéer" aria-busy="true">
+          <span className={styles.skeletonControls}>
+            <span className={styles.skeletonControl} />
+            <span className={styles.skeletonControl} />
+          </span>
+        </div>
+      )}
+      <ol className={styles.list} aria-label={label} aria-busy="true">
         {SKELETON_TITLES.map((width) => (
           <li key={width} className={styles.card} aria-hidden="true" data-skeleton="">
             <span className={`${styles.dish} ${styles.bone}`} />
@@ -135,14 +176,14 @@ function WeekSkeleton() {
 
 /** The week's recipes and the drawer that opens one, for the recipe in the address (useDrawerAddress). */
 function RecipeBrowser({ store, week }: { store: SelectedStore; week: Week }) {
-  const { open, opened, closed: closeAddress } = useDrawerAddress("/matlador/");
+  const { open, opened, closed: closeAddress } = useDrawerAddress(lunchboxesHref("offers"));
   const listRef = useRef<HTMLOListElement>(null);
   const { plan } = useStorePlan(store);
   const matches = useMemo(() => leftoverMatches(plan, week.recipes, week.pantry), [plan, week]);
 
   const closed = (id: string, byVisitor: boolean) => {
     closeAddress(byVisitor);
-    listRef.current?.querySelector<HTMLElement>(`[data-recipe-id="${CSS.escape(id)}"]`)?.focus();
+    focusCard(listRef.current, id);
   };
 
   return (
@@ -153,17 +194,27 @@ function RecipeBrowser({ store, week }: { store: SelectedStore; week: Week }) {
   );
 }
 
+/** Back on the card whose recipe the drawer showed, once it closed. */
+export function focusCard(list: HTMLElement | null, id: string) {
+  list?.querySelector<HTMLElement>(`[data-recipe-id="${CSS.escape(id)}"]`)?.focus();
+}
+
 interface RecipeListProps {
-  recipes: Recipe[];
+  recipes: readonly Recipe[];
   /** The recipes outside the basket that would use its leftovers, by id. */
   matches: Map<string, LeftoverMatch>;
   listRef: Ref<HTMLOListElement>;
   /** A card opened its recipe, in this page. */
   onOpen: () => void;
+  /**
+   * Mina fynd: no search field (its own field for items stands above), the list named for the visitor's items, and
+   * each card opens its recipe in Mina fynd's drawer. The tour points at Veckans erbjudanden's first card only.
+   */
+  finds?: boolean;
 }
 
-/** Search, a filter menu and a sort order over the week's recipes, shown PAGE_SIZE at a time. */
-function RecipeList({ recipes, matches, listRef, onOpen }: RecipeListProps) {
+/** Search, a filter menu and a sort order over the recipes, shown PAGE_SIZE at a time. */
+export function RecipeList({ recipes, matches, listRef, onOpen, finds = false }: RecipeListProps) {
   const [search, setSearch] = useState("");
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [itemLimit, setItemLimit] = useState(MAX_ITEMS);
@@ -215,18 +266,20 @@ function RecipeList({ recipes, matches, listRef, onOpen }: RecipeListProps) {
       <div ref={sentinelRef} className={styles.sentinel} aria-hidden="true" />
       {/* The tour's ring goes under it, as the cards do (data-tour-cover, Tour.tsx). */}
       <div className={styles.tools} data-stuck={stuck || undefined} data-tour-cover="" {...viewPart("matlador-tools")}>
-        <input
-          type="search"
-          className={styles.search}
-          aria-label="Sök bland matlådorna"
-          placeholder="Sök recept eller ingrediens"
-          enterKeyHint="search"
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            setShown(PAGE_SIZE);
-          }}
-        />
+        {!finds && (
+          <input
+            type="search"
+            className={styles.search}
+            aria-label="Sök bland matlådorna"
+            placeholder="Sök recept eller ingrediens"
+            enterKeyHint="search"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setShown(PAGE_SIZE);
+            }}
+          />
+        )}
         {(filters.length > 0 || limitable || sorts.length > 1) && (
           <div className={styles.controls}>
             {(filters.length > 0 || limitable) && (
@@ -260,15 +313,16 @@ function RecipeList({ recipes, matches, listRef, onOpen }: RecipeListProps) {
       {visible.length === 0 ? (
         <p className={styles.status}>Inga matlådor matchar.</p>
       ) : (
-        <ol ref={listRef} className={styles.list} aria-label="Matlådeidéer">
+        <ol ref={listRef} className={styles.list} aria-label={finds ? FINDS_LABEL : "Matlådeidéer"}>
           {visible.slice(0, shown).map((recipe, index) => (
             <RecipeCard
               key={recipe.id}
               recipe={recipe}
               match={matches.get(recipe.id)}
               onOpen={onOpen}
-              tour={index === 0}
+              tour={!finds && index === 0}
               eager={index < ABOVE_THE_FOLD}
+              href={recipeHref(recipe.id, finds ? "fynd" : "offers")}
             />
           ))}
         </ol>
@@ -324,38 +378,24 @@ function ActiveFilters({ filters, onRemove }: { filters: Filter[]; onRemove: (id
 }
 
 /**
- * The card's colours, one tone per family of dishes (WeeklyLunchboxes.module.css, `[data-tone]`): the field at
- * the top fades into a light tone the title sits on.
- */
-const TONE_BY_KIND: Record<RecipeKind, "oat" | "peach" | "tomato" | "wood" | "shade"> = {
-  fisk: "oat",
-  pasta: "oat",
-  ris: "oat",
-  skaldjur: "peach",
-  gryta: "peach",
-  streetfood: "peach",
-  kyckling: "tomato",
-  kott: "wood",
-  agg: "shade",
-  baljvaxter: "shade",
-  sallad: "shade",
-  gront: "shade",
-  ovrigt: "shade",
-};
-
-/**
  * One recipe as a tall card: a clay icon of its kind, the title, the time and the price per lunchbox side by side
- * where there is a price, "N på rea" on top, a mark when it would use the basket's leftovers, and "Välj" at the
- * bottom. "Välj" is the card's one control: its link covers the whole card, so a tap anywhere opens the recipe, and a
+ * where there is a price, "N på rea" on top, a mark when it would use the basket's leftovers or (Mina fynd) which
+ * of the visitor's items it uses, and "Välj" at the bottom. "Välj" is the card's one control: its link covers the whole card, so a tap anywhere opens the recipe, and a
  * screen reader hears one link, "Välj Linssoppa". The rest is one tap away, in the drawer, which opens over the list
  * where it stands: no slide, no scroll to the top.
  */
-function RecipeCard({
+export function RecipeCard({
   recipe,
   match,
   onOpen,
   tour,
   eager,
+  href = recipeHref(recipe.id),
+  action = "Välj",
+  price,
+  note,
+  saleTag = true,
+  children,
 }: {
   recipe: Recipe;
   match?: LeftoverMatch;
@@ -364,6 +404,21 @@ function RecipeCard({
   tour: boolean;
   /** Its icon loads at once (DishIcon). */
   eager: boolean;
+  /** The address of its drawer, in the view the card is in. */
+  href?: string;
+  /** What its button says. */
+  action?: string;
+  /**
+   * The price per lunchbox to show instead of the recipe's own (demo mode): one saved for the basket, or null
+   * for "Pris saknas" when none was.
+   */
+  price?: LunchboxPrice | null;
+  /** A line under the time and price: "8 matlådor". */
+  note?: string;
+  /** "3 på rea" at the top, for choosing: Laga, where the shopping is done, leaves it out. */
+  saleTag?: boolean;
+  /** Controls of its own above the link that covers the card, such as Laga's ✕. */
+  children?: ReactNode;
 }) {
   const kind = recipeKind(recipe);
   const onSale = recipe.matchedIngredients.length;
@@ -371,48 +426,54 @@ function RecipeCard({
   return (
     <li
       className={styles.card}
-      data-tone={TONE_BY_KIND[kind]}
+      data-tone={cardTone(kind)}
       data-tour={tour ? "recipe" : undefined}
       data-recipe-card={recipe.id}
     >
       <DishIcon kind={kind} className={styles.dish} eager={eager} />
       <div className={styles.cardBody}>
         <p className={styles.cardTitle}>{recipe.title}</p>
-        <RecipeFacts recipe={recipe} />
+        <RecipeFacts recipe={recipe} price={price} />
+        {note && <p className={styles.facts}>{note}</p>}
         {match && <p className={styles.rest}>{restText(match)}</p>}
+        {recipe.ownItems && recipe.ownItems.length > 0 && <p className={styles.rest}>{usesText(recipe.ownItems)}</p>}
       </div>
       <Link
         className={styles.choose}
-        href={recipeHref(recipe.id)}
+        href={href}
         scroll={false}
         onNavigate={onOpen}
         data-recipe-id={recipe.id}
       >
-        <span className={styles.chooseFace}>Välj</span>
+        <span className={styles.chooseFace}>{action}</span>
         <span className={styles.visuallyHidden}> {recipe.title}</span>
       </Link>
-      {onSale > 0 && <span className={styles.tag}>{onSale} på rea</span>}
+      {saleTag && onSale > 0 && <span className={styles.tag}>{onSale} på rea</span>}
+      {children}
     </li>
   );
 }
 
 /** "40 min · ≈ 27 kr/matlåda": the time and, where there is one (demo mode), the price per lunchbox, on one row.
- * On a phone's narrow card "/matlåda" is hidden to the eye only: "40 min · ≈ 27 kr". */
-function RecipeFacts({ recipe }: { recipe: Recipe }) {
+ * On a phone's narrow card "/matlåda" is hidden to the eye only: "40 min · ≈ 27 kr". A price given (Laga's)
+ * takes the recipe's place, and a null one says "Pris saknas". */
+function RecipeFacts({ recipe, price: given }: { recipe: Recipe; price?: LunchboxPrice | null }) {
   const minutes = recipe.minutes.total;
-  const price = recipe.cost && (
+  const amount = given === undefined ? recipe.cost && kronor(recipe.cost.perServing) : given && priceText(given);
+  const price = amount && (
     <>
-      {kronor(recipe.cost.perServing)}
+      {amount}
       <span className={styles.unit}>/matlåda</span>
     </>
   );
-  if (!minutes && !price) return null;
+  const missing = given === null;
+  if (!minutes && !price && !missing) return null;
 
   return (
     <p className={styles.facts}>
       {Boolean(minutes) && <span>{minutes} min</span>}
       {/* The spaces are for the text a screen reader reads: a flex row draws none of them. */}
-      {Boolean(minutes) && price && (
+      {Boolean(minutes) && (price || missing) && (
         <>
           {" "}
           <span aria-hidden="true">
@@ -421,8 +482,14 @@ function RecipeFacts({ recipe }: { recipe: Recipe }) {
         </>
       )}
       {price && <span className={styles.price}>{price}</span>}
+      {missing && <span>Pris saknas</span>}
     </p>
   );
+}
+
+/** A saved price as Klart shows it: exact in demo mode, "≈" with real data, where only the offers have one. */
+function priceText({ kronor: amount, exact }: LunchboxPrice): string {
+  return exact ? wholeKronor(amount) : kronor(amount);
 }
 
 /**
@@ -431,4 +498,9 @@ function RecipeFacts({ recipe }: { recipe: Recipe }) {
  */
 function restText({ leftover, perServing }: LeftoverMatch): string {
   return perServing === null ? `använder din rest av ${leftover.name}` : `${kronor(perServing)}/matlåda med din rest`;
+}
+
+/** "Använder: kycklingfilé, paprika": the visitor's own items the recipe uses, in the order they were added. */
+function usesText(items: readonly string[]): string {
+  return `Använder: ${items.map((item) => item.toLocaleLowerCase("sv-SE")).join(", ")}`;
 }

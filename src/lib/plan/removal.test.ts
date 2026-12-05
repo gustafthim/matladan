@@ -5,8 +5,10 @@ import {
   assignSlot,
   EMPTY_PLAN,
   fillWeek,
+  markCooked,
   markRated,
   parsePlan,
+  savePrices,
   setChecked,
   setHome,
   setPortions,
@@ -115,6 +117,14 @@ describe("restoreRecipe", () => {
     const backOnList = setHome(removed, "food:broccoli", false);
 
     expect(restoreRecipe(backOnList, full, "wok", week, pantry).home).toEqual([]);
+  });
+
+  it("puts back its saved price and that it was cooked", () => {
+    const cooked = markCooked(savePrices(full, { wok: { kronor: 31, exact: false } }), "wok");
+    const removed = removeRecipe(cooked, "wok", week, pantry);
+
+    expect(JSON.stringify(removed)).not.toMatch(/wok/);
+    expect(restoreRecipe(removed, cooked, "wok", week, pantry)).toEqual(cooked);
   });
 
   it("changes nothing when the recipe is in the basket again, or never was", () => {

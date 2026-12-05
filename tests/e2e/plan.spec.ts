@@ -167,6 +167,7 @@ test("räknar om mängderna för 14 matlådor och planerar veckan med veckans er
   await expect(slot(page, "Söndag middag")).toHaveAccessibleName("Söndag middag, Kycklingwok");
   await expect(slot(page, "Söndag middag")).toContainText("Kycklingwok");
   await expect(stack(page, "Kycklingwok")).toHaveAccessibleName("Kycklingwok Slut");
+  await expect(stack(page, "Kycklingwok")).toHaveText("KycklingwokSlut");
   await expect(stack(page, "Kycklingwok")).toBeDisabled();
 
   await openShopping(page);
@@ -270,6 +271,8 @@ test("en tryckning på högen och en på en ruta lägger matlådan där, och hö
   await expect(slot(page, "Måndag lunch")).toHaveAccessibleName("Måndag lunch, Kycklingwok");
   await expect(placedCount(page)).toHaveText("1 av 4 utlagda");
   await expect(stack(page, "Kycklingwok")).toHaveAccessibleName("Kycklingwok 3 kvar");
+  // Only a screen reader hears what is left: the card shows it in its edges, not in words.
+  await expect(stack(page, "Kycklingwok")).toHaveText("Kycklingwok");
   await expect(planner(page).getByText("Dra", { exact: true })).toHaveCount(0);
 
   // The stack stays chosen while it has lunchboxes left: a tap a day.

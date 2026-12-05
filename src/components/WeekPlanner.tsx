@@ -299,7 +299,7 @@ interface StackProps {
 
 function Stack({ recipe, left, chosen, dragTag, handlers, onChoose }: StackProps) {
   const kind = recipe ? recipeKind(recipe) : "ovrigt";
-  const count = useBumpOnChange<HTMLSpanElement>(left);
+  // The edges show how many are left, so the card doesn't say it; a screen reader hears it in the name.
   const leftText = left > 0 ? `${left} kvar` : "Slut";
   return (
     <li className={styles.stackItem}>
@@ -322,9 +322,7 @@ function Stack({ recipe, left, chosen, dragTag, handlers, onChoose }: StackProps
         )}
         <DishIcon kind={kind} className={styles.stackIcon} eager />
         <span className={styles.stackTitle}>{recipe?.title ?? GONE}</span>
-        <span ref={count} className={styles.left}>
-          {leftText}
-        </span>
+        {left === 0 && <span className={styles.left}>Slut</span>}
       </button>
     </li>
   );

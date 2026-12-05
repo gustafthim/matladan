@@ -107,7 +107,8 @@ the table).
     - Under the days, the basket's lunchboxes lie in stacks on a sheet of thick glass that stays at the bottom
       of the screen, above the tab bar, while the days scroll. A stack has its recipe card's tone
       (`cardTone`, `src/lib/recipes/tone.ts`) and one edge per lunchbox left, two at most (`stackEdges`,
-      `src/lib/plan/placing.ts`). With none left it says "Slut" and can't be chosen.
+      `src/lib/plan/placing.ts`). The card shows no "N kvar" (the owner's call: the edges and the count above the
+      days say enough). With none left it says "Slut" and can't be chosen.
     - A tap on a stack chooses it: the line above the stacks says "Laxsoppa vald · tryck en tom ruta" and the
       empty slots turn tomato. A tap on a slot puts a lunchbox there. The stack stays chosen while it has
       lunchboxes left; a second tap on it, or Escape, lets go.

@@ -456,6 +456,12 @@
   overflow-wrap: anywhere;
   hyphens: auto;
   -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+/* An empty stack says "Slut" under its name, so the name has two lines. */
+.stack:disabled .stackTitle {
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }

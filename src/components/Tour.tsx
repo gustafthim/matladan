@@ -1,12 +1,22 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
 import { createPortal } from "react-dom";
 import { reducedMotion } from "@/lib/motion/feedback";
 import { activeStep, advance, arrive, restart, skip, type Active } from "@/lib/tour/progress";
 import { viewOf, type Step } from "@/lib/tour/steps";
 import { updateProgress, useTour } from "@/lib/tour/useTour";
+import { TourCaptions } from "./TourCaptions";
 import styles from "./Tour.module.css";
 
 /**
@@ -24,12 +34,17 @@ export function Tour() {
 
   const active = progress && view ? activeStep(progress, view) : null;
   if (!active) return null;
+  const onSkip = () => updateProgress(skip);
+  if (active.step.captions) return <TourCaptions key={active.step.id} step={active.step} onSkip={onSkip} />;
   return (
     <CoachMark
-      key={`${active.track}:${active.step.id}`}
+      key={active.step.id}
       active={active}
-      onNext={() => updateProgress((current) => advance(current, active.track))}
-      onSkip={() => updateProgress((current) => skip(current, active.track))}
+      onNext={() =>
+        // Only from the step it was shown for: a timer or a missing target never moves on a later step.
+        updateProgress((current) => (current.main === active.step.id ? advance(current) : current))
+      }
+      onSkip={onSkip}
     />
   );
 }
@@ -61,19 +76,24 @@ interface CoachMarkProps {
 }
 
 /**
- * A ring around the step's element, a light tint over the rest (unless the step says not) that leaves what the
- * element has opened clear, and a bubble
- * beside it with the step's sentence, "Nästa" where the step needs it and "Hoppa över guiden". Both are manual
- * popovers, so they sit in the top layer; with the drawer open they go inside it, opened after it, so they
- * are above it and not inert. Nothing shows until the element is on the page.
+ * A ring around the step's element, a tint over the rest (light, darker as a spotlight, or none, as the step
+ * says) that leaves what the element has opened clear, and a bubble beside it with the step's sentence, "Klar" on
+ * the last step and "Hoppa över guiden". Both are manual popovers, so they sit in the top layer; with the drawer
+ * open they go inside it, opened after it, so they are above it and not inert. Nothing shows until the element is
+ * on the page; a step whose element the view doesn't have (`skipWithout`) moves on at once.
  */
 function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
   const { step, last } = active;
   const [found, setFound] = useState<Found | null>(null);
+  const [counter, setCounter] = useState<string | null>(null);
   const ringRef = useRef<HTMLDivElement>(null);
   const tintRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
   const textId = useId();
+  const latest = useRef(onNext);
+  useEffect(() => {
+    latest.current = onNext;
+  });
 
   // The element moves with every scroll, resize, view sliding in and drawer opening, and can come and go (a
   // drawer closing, a row swiped away): each frame finds it and keeps the coach mark on it. Only a change of
@@ -83,11 +103,16 @@ function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
     let current: Found | null = null;
     const tick = () => {
       const next = locate(step.targets);
+      if (!next && step.skipWithout && locate([step.skipWithout])) {
+        latest.current();
+        return;
+      }
       if (next?.target !== current?.target || next?.host !== current?.host) {
         current = next;
         setFound(next);
       }
       if (next) placeAll(next.target);
+      if (step.counter) setCounter(rowCounter());
       frame = requestAnimationFrame(tick);
     };
     const placeAll = (target: HTMLElement) => {
@@ -110,17 +135,36 @@ function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
     if (target && bubbleRef.current) reveal(target, bubbleRef.current, step);
   }, [target, step]);
 
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (!target || !step.scrollTop || scrolled.current) return;
+    scrolled.current = true;
+    scrollToTop(step.scrollTop);
+  }, [target, step.scrollTop]);
+
   // The bubble takes the focus, so a screen reader reads the step; again after it moves into or out of the drawer.
   useEffect(() => {
     const bubble = bubbleRef.current;
     if (found && bubble && !bubble.contains(document.activeElement)) bubble.focus({ preventScroll: true });
   }, [found]);
 
+  // The first row the step points at shows the swipe, once; the rows after it don't, or every mark would wait on it.
+  const peeked = useRef(false);
   useEffect(() => {
-    if (!target || !step.peek) return;
+    if (!target || !step.peek || peeked.current) return;
+    peeked.current = true;
     target.setAttribute("data-tour-peek", "");
     return () => target.removeAttribute("data-tour-peek");
   }, [target, step.peek]);
+
+  const held = useHeld();
+  const shown = found !== null;
+  // A step that moves on by itself: its time runs once it shows, and stands still while it is held.
+  useEffect(() => {
+    if (!shown || !step.after || held.on) return;
+    const timer = setTimeout(() => latest.current(), step.after);
+    return () => clearTimeout(timer);
+  }, [shown, step.after, held.on]);
 
   if (!found) return null;
 
@@ -157,7 +201,7 @@ function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
         }}
         popover="manual"
         className={styles.tint}
-        data-tour-tint={step.tint === false ? "off" : ""}
+        data-tour-tint={step.tint === false ? "off" : step.tint === "dim" ? "dim" : ""}
         aria-hidden="true"
       />
       <div
@@ -183,9 +227,12 @@ function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
         className={styles.bubble}
         data-tour-bubble=""
         onKeyDown={keyDown}
+        {...held.handlers}
       >
         <span className={styles.arrow} aria-hidden="true" />
-        <div id={textId}>
+        {step.film && <Film />}
+        <div id={textId} className={step.film ? styles.afterFilm : undefined}>
+          {step.counter && counter && <p className={styles.counter}>{counter}</p>}
           <p className={styles.text}>{step.text}</p>
           {step.hints && (
             <ul className={styles.hints}>
@@ -217,6 +264,52 @@ function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
       </div>
     </>,
     found.host,
+  );
+}
+
+/**
+ * Whether the visitor holds the bubble: points at it, or has the focus on one of its buttons. A step that moves
+ * on by itself waits meanwhile, as the undo bar does, so there is time to read it and reach for "Hoppa över
+ * guiden". The bubble itself takes the focus when it shows, for a screen reader; that doesn't hold it.
+ */
+function useHeld() {
+  const [pointed, setPointed] = useState(false);
+  const [focused, setFocused] = useState(false);
+  return {
+    on: pointed || focused,
+    handlers: {
+      onPointerEnter: (event: PointerEvent<HTMLDivElement>) => event.pointerType === "mouse" && setPointed(true),
+      onPointerLeave: () => setPointed(false),
+      onFocus: (event: FocusEvent<HTMLDivElement>) => setFocused(event.target instanceof HTMLButtonElement),
+      onBlur: () => setFocused(false),
+    },
+  };
+}
+
+/** "Vara 3 av 12": the first row still to mark, of all the list's, from its progress line ("2 av 12 klara"). */
+function rowCounter(): string | null {
+  const progress = document.querySelector<HTMLElement>('[data-tour~="progress"]');
+  const done = Number(progress?.dataset.done);
+  const total = Number(progress?.dataset.total);
+  if (!total || !(done < total)) return null;
+  return `Vara ${done + 1} av ${total}`;
+}
+
+/**
+ * The film before "Dra en matlåda till en dag": a small lunchbox lifts off its stack and lands on a day, once.
+ * Decoration; the sentence says it. Under reduced motion it shows where it ends.
+ */
+function Film() {
+  return (
+    <div className={styles.film} aria-hidden="true">
+      <span className={styles.filmDay}>
+        <span className={styles.filmDayName}>Mån</span>
+        <span className={styles.filmSlot} />
+        <span className={styles.filmSlot} />
+      </span>
+      <span className={styles.filmStack} />
+      <span className={styles.filmCard} />
+    </div>
   );
 }
 
@@ -335,7 +428,6 @@ function place(target: HTMLElement, ring: HTMLElement, bubble: HTMLElement, step
   const room = { below: screen.height - box.bottom - GAP - EDGE, above: box.top - GAP - EDGE - ceiling };
   const prefer = step.side ?? "below";
   const other = prefer === "below" ? "above" : "below";
-  bubble.toggleAttribute("data-away", Boolean(step.sideOnly) && room[prefer] < height);
   const side =
     room[prefer] >= height ? prefer : room[other] >= height ? other : room.below >= room.above ? "below" : "above";
   const top = clamp(
@@ -376,8 +468,7 @@ function reveal(target: HTMLElement, bubble: HTMLElement, step: Step) {
   const room = GAP + bubble.offsetHeight + EDGE;
   const fitsAbove = box.top - room >= top;
   const fitsBelow = box.bottom + room <= bottom;
-  const fits = step.sideOnly ? (step.side === "above" ? fitsAbove : fitsBelow) : fitsAbove || fitsBelow;
-  if (box.top >= top && box.bottom <= bottom && fits) return;
+  if (box.top >= top && box.bottom <= bottom && (fitsAbove || fitsBelow)) return;
   const above = step.side === "above";
   const scroller = scrollerOf(target);
   const view = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
@@ -386,6 +477,15 @@ function reveal(target: HTMLElement, bubble: HTMLElement, step: Step) {
   const spare = view.bottom - view.top - marginTop - box.height - marginBottom;
   const want = view.top + marginTop + Math.max(0, spare / 2);
   (scroller ?? window).scrollBy({ top: box.top - want, behavior: reducedMotion() ? "auto" : "smooth" });
+}
+
+/** Scrolls the page so the element named in `data-tour` starts at the top of the screen. */
+function scrollToTop(name: string) {
+  const element = document.querySelector<HTMLElement>(`[data-tour~="${name}"]`);
+  if (!element) return;
+  const by = element.getBoundingClientRect().top - EDGE;
+  if (Math.abs(by) < 1) return;
+  window.scrollBy({ top: by, behavior: reducedMotion() ? "auto" : "smooth" });
 }
 
 /** The box the element scrolls in, such as the open drawer; null for the page. */

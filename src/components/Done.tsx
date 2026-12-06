@@ -9,6 +9,7 @@ import { markRated, totalPortions, type Plan } from "@/lib/plan/plan";
 import { shoppingList, weekTotals } from "@/lib/plan/shopping";
 import { useDetours } from "@/lib/plan/useDetours";
 import { useStorePlan } from "@/lib/plan/usePlan";
+import { tourEvent } from "@/lib/tour/useTour";
 import type { Recipe } from "@/lib/recipes/client";
 import { recipeEmoji } from "@/lib/recipes/emoji";
 import { wholeKronor } from "@/lib/recipes/price";
@@ -55,10 +56,14 @@ function Done({ store }: { store: SelectedStore }) {
             <Feedback
               chain={store.chain}
               rated={plan.rated}
-              onAnswer={() => setAnswered(true)}
+              onAnswer={() => {
+                setAnswered(true);
+                tourEvent("rated");
+              }}
               onRated={() => update(markRated)}
               onSkip={() => {
                 update(markRated);
+                tourEvent("rated");
                 // The bubble and its button go: on to the heading, and the figures under it.
                 heading.current?.focus();
               }}
@@ -131,7 +136,7 @@ function Costs({
           ))}
         </dl>
       )}
-      <section className={styles.card} aria-labelledby="boxes-title">
+      <section className={styles.card} aria-labelledby="boxes-title" data-tour="boxes">
         <h2 id="boxes-title" className={styles.heading}>
           Matlådorna
         </h2>

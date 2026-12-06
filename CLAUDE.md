@@ -28,8 +28,8 @@ so contrast comes before looks. Only these tokens, defined in `src/app/globals.c
 | `--ink-muted`  | `#6B5743` | Secondary text on cream (oat darkened until it passes AA)           |
 
 Mixes of them, also tokens: `--ink-soft` (secondary text on thin glass), `--line` (separators),
-`--cream-shade` (quiet buttons, hover, thumbs), `--sheen` (the one white: glass's top highlight) and `--tint`
-(the tour's light dimming around the element it points at).
+`--cream-shade` (quiet buttons, hover, thumbs), `--sheen` (the one white: glass's top highlight), `--tint`
+(the tour's light dimming around the element it points at) and `--tint-dim` (its darker spotlight on Veckan).
 
 - Text on tomato is ink, never cream (cream on tomato is 3.6:1).
 - Every text pair passes WCAG AA (4.5:1; 3:1 for big text and controls). `src/app/palette.test.ts` checks
@@ -388,27 +388,46 @@ The owner's second exception to "no help text": a tour of coach marks, one short
 store search to Laga, so a 60-year-old knows what to do on every view without too much at once.
 
 - The steps are data in `src/lib/tour/steps.ts`: id, view, the `data-tour` name of the element to point at,
-  one sentence, and how the step moves on: "Nästa", a view opened (`until`), or something the visitor did
-  (`on`), which the component sends with `tourEvent()` (a `CustomEvent("matladan:tour")`). The rules (which
-  step shows where, skip, restart) are pure functions in `src/lib/tour/progress.ts`, unit tested.
-- On Handla the tour's first step points at the first row and shows both ways to mark it at once: "Tryck på
-  en knapp, eller svep varan åt sidan." with two labelled hints (`hints`), "← Hemma: det du redan har" and
-  "I korgen →: det du lagt i korgen". Either one, by button or swipe, moves it on (`on` takes a list of
-  events). The step was two ("home", then "cart"); a saved "home" or "cart" reads as "mark" (`RENAMED`). Then
-  the multi-buy, then waits on "Markera alla varor, hemma eller i korgen, så är du klar." by "N av M
-  klara" until the list is done. That step catches up (`catchUp`): the list sends `all-done` whenever it is
-  done and the tour moves on, so a list done before the step showed skips straight past it. Then "Se vad det
-  kostade", the klart view's "Laga mat", and Laga's step.
-- `useTour.ts` keeps the progress in localStorage: the main tour's step, `done` or `skipped` under
-  `matladan:tour:v1`, and Handla's and Laga's first-visit intros under `matladan:tour:intros:v1`. It carries
-  across views and visits. Handla's three steps (ending when the list is done) and Laga's one also show the
-  first time those views open, even when the tour was skipped; the main tour leaves out an intro's steps the
-  visitor has seen.
+  one sentence, and how the step moves on: by itself after a time (`after`), a view opened (`until`), or
+  something the visitor did (`on`), which the component sends with `tourEvent()` (a
+  `CustomEvent("matladan:tour")`). Only the last step has a button ("Klar"). The rules (which step shows where,
+  skip, restart) are pure functions in `src/lib/tour/progress.ts`, unit tested.
+- The owner's eleven, in order: the store search; Mina fynd (the segmented control, a few seconds); the recipe
+  step; "Lägg i varukorgen"; the Veckan tab; Veckan's three ("Här planerar du veckan…" for a few seconds, "Dra
+  en matlåda till en dag…" until a lunchbox is on a day, "Tryck Fyll veckan…" for a moment); the Handla tab;
+  every row of the list; "Se vad det kostade"; Klart's rating; "Laga mat"; Laga's card. "A few seconds" is the
+  undo bar's 5 s (`FEW_SECONDS`), "a moment" 3 s (`A_MOMENT`); the time stands still while the bubble is
+  pointed at with a mouse or one of its buttons has the focus, as the undo bar's does (WCAG 2.2.1).
+- A step whose element the view hasn't got moves on at once (`skipWithout`, a marker that the view is ready):
+  "Fyll veckan" with every lunchbox on a day (marker: the calendar), the rating when it isn't asked (answered
+  this trip, or a build without the API; marker: the Matlådorna card, which shows once the question is gone).
+- The recipe step has no bubble (`captions`, the design lab's D3c): a glass caption over the top of each of the
+  list's first rows ("Vilken som helst går bra.", "Tryck på den du vill laga."), portalled into the list's
+  parent so it scrolls with the list and goes under the sticky toolbar (`TourCaptions.tsx`). Each types itself
+  out as the store search's placeholder does (`TYPING_TIMING`), and the guide scrolls the page on to the next
+  row like a film, then back; a wheel, touch, key or tap of the visitor's own stops the scrolling. No tint and
+  no ring: any card is right. Under reduced motion they show whole and nothing scrolls.
+- Veckan's three dim the rest darker, as a spotlight (`tint: "dim"`, `--tint-dim`), one part at a time: the
+  calendar, the stacks, "Fyll veckan". The tint takes no taps, so the days stay free to drop on. "Dra en
+  matlåda" starts with a short film above its sentence (`film`): a lunchbox lifts off a stack and lands on a
+  day, once, and the sentence fades in as it lands; under reduced motion it shows where it ends. It scrolls the
+  calendar to the top first (`scrollTop`), so the first days are in sight above its bubble on a phone.
+- On Handla one step guides through every row, one at a time, and moves on only when the list is done
+  (`all-done`): the ring is on the first row still to mark, and the bubble counts them, "Vara 3 av 12"
+  (`counter`, from the progress line's `data-done`/`data-total`), with both ways to mark it at once, "←
+  Hemma: det du redan har" and "I korgen →: det du lagt i korgen" (`hints`). A row marked out of turn, and
+  undo, just move the ring and the count. Then "Se vad det kostade", the rating ("Berätta gärna hur det gick,
+  eller hoppa över.", on when answered or skipped), the klart view's "Laga mat", and Laga's card.
+- `useTour.ts` keeps the progress in localStorage, the step, `done` or `skipped` under `matladan:tour:v1`,
+  across views and visits. Handla and Laga have no first-visit intros any more (the old
+  `matladan:tour:intros:v1` is read by nothing). A step saved by an earlier tour reads as the one that took it
+  over (`RENAMED`: "portions" as "add", "fill" as "plan", Handla's old "home", "cart", "multibuy" and "all" as
+  "mark").
 - `Tour.tsx` draws it: a tomato ring around the real element, a light `--tint` over the rest (never black)
   that leaves clear what the element has opened (its drawn `data-tour-part`s, such as the store search's
   results, so the list the visitor picks from never looks disabled),
-  and a bubble of thick cream glass beside it with the sentence, "Nästa" where the step needs it ("Klar" on
-  the last) and "Hoppa över guiden". Ring and bubble are manual popovers in the top layer; while the drawer
+  and a bubble of thick cream glass beside it with the sentence, "Klar" on the last step and "Hoppa över
+  guiden". Ring and bubble are manual popovers in the top layer; while the drawer
   is open they go inside it, opened after it, so they are above it and not inert. The bubble is placed by
   script each frame (it follows scrolls, resizes, transitions), faces the element, stays inside the screen
   and clear of the tab bar, and the element scrolls into view with room for it.
@@ -418,17 +437,16 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   element, and its card's "N på rea" tag, between the toolbar's height once stuck (measured: its sticky `top`
   plus its height, never a fixed number) and the tab bar, and only scrolls up or down, in the element's own
   scroller when it has one.
-- On Handla's three steps there is no tint (`tint: false`): the visitor marks rows there, and tinted rows look
-  disabled. "Markera alla varor" keeps its bubble above the progress line (`sideOnly`): with no room there
-  (the list scrolled down) the bubble hides rather than cover the rows, and comes back on the way up. Rows on
-  their way off the list are never tour targets, or the tour would jump, and scroll, to the next one.
+- On Handla's step and the rating there is no tint (`tint: false`): the visitor marks rows there, and tinted
+  rows look disabled. Rows on their way off the list are never tour targets, or the tour would jump, and
+  scroll, to the next one.
 - The bubble takes the focus (so a screen reader reads the step); Tab out of it goes to the element, and
   Escape or "Hoppa över guiden" ends the tour for good. No animation under reduced motion, and on Handla the
   first row's peek (it slides left to show "Hemma", then right to show "I korgen", once each) is off there
   too.
 - "Visa guiden" in the footer starts the tour over from the landing.
 - Every e2e test starts with the tour seen (`TOUR_DONE`, seeded by `playwright.config.ts`); `tour.spec.ts`
-  starts from nothing and walks the whole tour with real taps.
+  starts from nothing and walks all eleven steps with real taps, waiting out the timed ones.
 
 ### Layout
 

@@ -35,6 +35,11 @@
   box-shadow: none;
 }
 
+/* Veckan's steps: a spotlight, darker around the part each one is about, so the eye goes there step by step. */
+.tint[data-tour-tint="dim"] {
+  box-shadow: 0 0 0 100vmax var(--tint-dim);
+}
+
 .bubble {
   position: fixed;
   inset: auto;
@@ -87,6 +92,153 @@
 .text {
   font-weight: 500;
   text-wrap: pretty;
+}
+
+/* "Vara 3 av 12" over the sentence on Handla: small and quiet, like a label. */
+.counter {
+  margin-bottom: 2px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The film before "Dra en matlåda till en dag": a day with two empty slots, a stack under it, and a lunchbox
+   that lifts off the stack and lands on the first slot, once. The sentence comes in as it lands. */
+/* Small, so the bubble leaves the days free to tap on a phone. */
+.film {
+  position: relative;
+  width: 180px;
+  height: 70px;
+  margin: 0 auto 8px;
+}
+
+.filmDay {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 30px;
+  padding: 5px;
+  display: grid;
+  grid-template-columns: 30px 1fr 1fr;
+  align-items: center;
+  gap: 5px;
+  background: var(--cream);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-row);
+}
+
+.filmDayName {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.filmSlot {
+  height: 20px;
+  border: 1.5px dashed var(--ink-muted);
+  border-radius: var(--radius);
+}
+
+.filmStack,
+.filmCard {
+  position: absolute;
+  width: 56px;
+  height: 20px;
+  border-radius: var(--radius);
+}
+
+.filmStack {
+  left: 62px;
+  bottom: 0;
+  background: var(--cream-shade);
+  box-shadow: 0 -4px 0 -1px var(--oat), var(--shadow-row);
+}
+
+.filmCard {
+  left: 62px;
+  bottom: 2px;
+  background: var(--tomato);
+  box-shadow: var(--shadow-card);
+  animation: film-drag 2200ms var(--ease-standard) 300ms both;
+}
+
+/* Up off the stack, across to Monday's lunch, and down into it. */
+@keyframes film-drag {
+  0% {
+    translate: 0 0;
+    scale: 1;
+  }
+
+  20% {
+    translate: 0 -8px;
+    scale: 1.08;
+  }
+
+  75% {
+    translate: -17px -45px;
+    scale: 1.08;
+  }
+
+  100% {
+    translate: -17px -43px;
+    scale: 1;
+  }
+}
+
+.afterFilm {
+  animation: film-text 300ms ease-out 2300ms both;
+}
+
+@keyframes film-text {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* The recipe step's captions (design lab D3c): glass notes over the top of a row of cards, scrolling with the
+   list under the sticky toolbar, each typing itself out. */
+.caption {
+  position: absolute;
+  z-index: 3;
+  padding: 12px 16px 4px;
+  color: var(--ink);
+  font-size: 1.125rem;
+  line-height: 1.4;
+  background: var(--glass-thick);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  box-shadow: var(--glass-shadow);
+  outline: none;
+}
+
+.captionArrow {
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 14px;
+  height: 14px;
+  translate: -50% 0;
+  rotate: 45deg;
+  background: var(--glass-thick);
+  border: 1px solid var(--glass-border);
+  border-top: 0;
+  border-left: 0;
+}
+
+.captionText {
+  font-weight: 500;
+}
+
+/* The letters still to type keep their room, so the note never grows as it types. */
+.captionGhost {
+  visibility: hidden;
 }
 
 /* A step's two choices side by side, each under its way: Hemma to the left, I korgen to the right. */
@@ -203,6 +355,16 @@
   .skip,
   .next {
     transition: none;
+  }
+
+  .filmCard,
+  .afterFilm {
+    animation: none;
+  }
+
+  /* The film's last frame: the lunchbox on Monday's lunch. */
+  .filmCard {
+    translate: -17px -43px;
   }
 }
 

@@ -443,7 +443,14 @@ function List({
   return (
     <div className={styles.list} ref={listRef}>
       {basket}
-      <p className={styles.progress} role="status" data-tour="progress" {...viewPart("handla-progress")}>
+      <p
+        className={styles.progress}
+        role="status"
+        data-tour="progress"
+        data-done={done}
+        data-total={total}
+        {...viewPart("handla-progress")}
+      >
         <Bumped value={done}>{done}</Bumped> av {total} klara
       </p>
       {open.length === 0 && <AllDone />}
@@ -471,7 +478,7 @@ function List({
         </section>
       ))}
       {totals.cost > 0 && (
-        <div className={styles.totals} data-tour="prices" {...viewPart("handla-total")}>
+        <div className={styles.totals} {...viewPart("handla-total")}>
           <p className={styles.total}>
             {totals.exact ? "Totalt" : "Reavarorna"} {totals.exact ? "" : "≈ "}
             <Bumped value={totals.cost}>{wholeKronor(totals.cost)}</Bumped>
@@ -657,7 +664,7 @@ interface RowProps {
   row: ShoppingRow;
   side: Side;
   alone: boolean;
-  /** The tour's names for the row (`data-tour`): the first row, the first multi-buy. */
+  /** The tour's name for the row (`data-tour`): "row" on the first one still to mark. */
   tour: string | undefined;
   phase: RowPhase;
   /** The way the row slides out, or in. */
@@ -863,8 +870,8 @@ function ChoiceIcon({ choice }: { choice: Choice }) {
 }
 
 /**
- * What the tour points at on the list: its first row ("row") and its first multi-buy ("multibuy"), by key. Not
- * a row on its way off the list: once it is gone the tour would jump, and scroll, to another.
+ * What the tour points at on the list: its first row still to mark ("row"), by key. Not a row on its way off the
+ * list: once it is gone the tour would jump, and scroll, to another.
  */
 function tourTargets(
   open: ShoppingGroup[],
@@ -873,12 +880,8 @@ function tourTargets(
   const rows = open
     .flatMap((group) => group.rows)
     .filter((row) => leaving.get(row.key) !== "list");
-  const names = new Map<string, string>();
-  const name = (key: string | undefined, value: string) =>
-    key && names.set(key, [names.get(key), value].filter(Boolean).join(" "));
-  name(rows[0]?.key, "row");
-  name(rows.find((row) => row.offer)?.key, "multibuy");
-  return names;
+  const first = rows[0]?.key;
+  return new Map(first ? [[first, "row"]] : []);
 }
 
 function withoutAll<K, V>(

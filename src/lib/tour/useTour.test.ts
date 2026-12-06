@@ -26,15 +26,14 @@ afterEach(() => {
 describe("the tour's storage", () => {
   it("starts a visitor who never saw the tour on its first step", async () => {
     const { readProgress } = await import("./useTour");
-    expect(readProgress()).toEqual({ main: "store", intros: {} });
+    expect(readProgress()).toEqual({ main: "store" });
   });
 
-  it("keeps the main tour's step and the intros under their own keys", async () => {
+  it("keeps the tour's step under its key", async () => {
     const { readProgress, updateProgress } = await import("./useTour");
-    updateProgress(() => ({ main: "fill", intros: { handla: "done" } }));
-    expect(win.items.get("matladan:tour:v1")).toBe("fill");
-    expect(win.items.get("matladan:tour:intros:v1")).toBe('{"handla":"done"}');
-    expect(readProgress()).toEqual({ main: "fill", intros: { handla: "done" } });
+    updateProgress(() => ({ main: "plan" }));
+    expect(win.items.get("matladan:tour:v1")).toBe("plan");
+    expect(readProgress()).toEqual({ main: "plan" });
   });
 
   it("writes nothing when nothing changed", async () => {
@@ -47,7 +46,7 @@ describe("the tour's storage", () => {
     win.items.set("matladan:tour:v1", "lunchboxes");
     const { readProgress, tourEvent } = await import("./useTour");
     tourEvent("recipe-opened");
-    expect(readProgress().main).toBe("portions");
+    expect(readProgress().main).toBe("add");
     tourEvent("recipe-closed");
     expect(readProgress().main).toBe("lunchboxes");
   });
@@ -57,7 +56,7 @@ describe("the tour's storage", () => {
     await import("./useTour");
     vi.resetModules();
     const { readProgress, tourEvent } = await import("./useTour");
-    tourEvent("home");
-    expect(readProgress().main).toBe("multibuy");
+    tourEvent("all-done");
+    expect(readProgress().main).toBe("cost");
   });
 });

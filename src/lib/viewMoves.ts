@@ -22,6 +22,7 @@ export const VIEW_PARTS = {
   middle: [
     "start-search",
     "matlador-store",
+    "matlador-mode",
     "matlador-tools",
     "vecka-stacks",
     "handla-progress",

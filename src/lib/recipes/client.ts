@@ -58,6 +58,11 @@ export interface Recipe {
   notes: string[];
   /** Only in demo mode, where every ingredient has a price: kronor per lunchbox, and per ingredient line. */
   cost?: RecipeCost;
+  /**
+   * Only from Mina fynd (src/lib/own/search.ts): the visitor's own items the recipe uses, as typed. A
+   * basket recipe the week doesn't have is kept for the week's views by it (`withOwnRecipes`).
+   */
+  ownItems?: string[];
 }
 
 export interface RecipeCost {

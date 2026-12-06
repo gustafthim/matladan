@@ -1,0 +1,77 @@
+/* A pane of glass on the table, like the Demo switch, with the choices side by side: the first, longer one gets
+   more room. As wide as the column on a phone, no wider than it needs to read on a wide screen. */
+.group {
+  width: min(100%, 480px);
+  padding: 4px;
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 4px;
+  background: var(--glass-thick);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  box-shadow: var(--glass-shadow);
+}
+
+/* The native radio lies over its face, invisible, so the tap and the arrow keys are the browser's own. Above it
+   too: a grid item's face otherwise takes the tap. */
+.segment {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.radio {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  appearance: none;
+}
+
+.face {
+  min-height: 44px;
+  padding: 0 10px;
+  display: grid;
+  place-items: center;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: center;
+  color: var(--ink);
+  border-radius: var(--radius);
+  transition:
+    scale var(--press-time) var(--ease-calm),
+    background-color 160ms ease-out;
+}
+
+.radio:checked + .face {
+  background: var(--tomato);
+}
+
+.radio:focus-visible + .face {
+  outline: 3px solid var(--tomato);
+  outline-offset: 3px;
+}
+
+.segment:active .face {
+  scale: var(--press);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .face {
+    transition: background-color 160ms ease-out;
+  }
+
+  .segment:active .face {
+    scale: none;
+    filter: brightness(0.94);
+  }
+}

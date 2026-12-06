@@ -30,28 +30,18 @@
   text-shadow: var(--text-on-wood-shadow);
 }
 
+/* The store on a pane of glass, like the Demo switch, with a chevron as the sort's: a tap changes the store. */
 .store {
+  position: relative;
   margin-top: 14px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
-.storeName {
+  max-width: 100%;
+  min-height: 44px;
+  padding: 6px 40px 6px 14px;
+  font: inherit;
   font-size: 1.25rem;
   font-weight: 500;
-  color: var(--cream);
-}
-
-/* A small pane of glass on the table, like the Demo switch. */
-.change {
-  min-height: 40px;
-  padding: 6px 14px;
-  font: inherit;
-  font-size: 1rem;
-  font-weight: 600;
   letter-spacing: inherit;
+  text-align: start;
   color: var(--ink);
   background: var(--glass-thick);
   -webkit-backdrop-filter: var(--glass-filter);
@@ -60,12 +50,30 @@
   box-shadow: var(--glass-shadow);
   border-radius: var(--radius);
   cursor: pointer;
-  touch-action: manipulation;
 }
 
-.change:focus-visible {
+.store::after {
+  content: "";
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  translate: 0 -70%;
+  rotate: 45deg;
+  pointer-events: none;
+}
+
+.store:focus-visible {
   outline: 3px solid var(--tomato);
   outline-offset: 2px;
+}
+
+/* Matlådor's mode, under the store. */
+.mode {
+  margin-top: 16px;
 }
 
 .status {

@@ -97,9 +97,35 @@ the table).
     button is gone. They are for the eye only (`aria-hidden`, no pointer events), lie under the search's
     results, never on the wordmark, the search, the header or the footer at any size (`dish-notes.spec.ts`),
     two on a short phone and none on a landscape one.
-  - `/matlador/`: Veckans matlådor, with search, a filter menu, a sort order and the recipe list. While the
-    week loads it shows a skeleton of the list (`aria-busy`, a hidden "Laddar veckans matlådor" status, a
-    shimmer that stops under reduced motion); a week the page load already has shows at once.
+  - `/matlador/`: Matlådor. Under the heading the store is a pane of glass with a chevron ("Willys …, byt
+    butik"), which goes back to the store picker, and a segmented control, "Recept från": "Veckans erbjudanden |
+    Mina fynd" (`Segmented.tsx`, native radios, the chosen one tomato; `data-tour="own"`). The mode is in the
+    address (`?lage=fynd`, `useLunchboxMode.ts`): a change replaces it, so Back leaves Matlådor, and what is under
+    the control slides like a tab switch (a `ViewSlide` keyed by the mode). The heading and the page's title
+    follow: "Veckans matlådor" or "Mina fynd".
+    - Veckans erbjudanden: search, a filter menu, a sort order and the recipe list. While the week loads it shows
+      a skeleton of the list (`aria-busy`, a hidden "Laddar veckans matlådor" status, a shimmer that stops under
+      reduced motion); a week the page load already has shows at once.
+    - Mina fynd (`OwnItems.tsx`, `src/lib/own/`): recipes for items the visitor found, such as the store's
+      clearance shelf. Top to bottom: a field with "Lägg till" where the search was (one item at a time, at most
+      10, then "Högst 10 varor"; no suggestions), the items as chips ("Ta bort X"), "Någon av varorna | Alla
+      varor", the switch "Ta med veckans erbjudanden", "Visa recept", then the same filter, sort and cards.
+      - Nothing is fetched until "Visa recept": one request of at most 20 names, the items first, then the
+        week's offers in the pantry's order when the switch is on (`ownQuery`). What shows stays until the next
+        press; the button is gone with no items, quiet cream (`aria-disabled`) while the results are for the
+        items and switch as they are, and tomato once they change. A reload or a shared link shows the items and
+        the button only. "Någon av varorna | Alla varor" narrows the results at once, with no request.
+      - The answer is told apart in the browser (`ownRecipe`, no Worker change): `ownItems` names the items a
+        recipe uses ("Använder: lax, grädde" on the card), `onSale` keeps only the offers, and a line on offer
+        is marked word for word even when the search didn't send it, so "Rea" and "N på rea" mean what they mean
+        in Veckans erbjudanden. What only the visitor's items cover is at home: neither on offer nor to buy, so
+        "Varor att köpa" leaves it out. Recipes that use none of the items are left out; "Bäst matchning" puts
+        the most items first, then Veckans erbjudanden's order (`byOwnItems`).
+      - Opened directly it loads the store's offers only (`loadPantry`), never a search of the week's recipes.
+      - The items, the toggle and the switch are one list for every store, in localStorage
+        (`matladan:fynd:v1`); the first time "Någon av varorna" and the switch on.
+      - A recipe from Mina fynd in the basket counts in Veckan, Handla and Klart (`useBasketWeek`,
+        `withOwnRecipes`), and Veckan opens it in Mina fynd's drawer (`?lage=fynd&recept=…`).
   - `/matlador/vecka/`: "Planera veckan" (the design lab's E5): the week's cost and savings, the planner,
     the basket's recipes with their counts, and the way on to Handla.
     - The cost is one cream line on the table, like Handla's total, so the first days show above the stacks on
@@ -174,7 +200,7 @@ the table).
   "Ta bort ur varukorgen" beside it: the drawer stays open, now with "Lägg i varukorgen" (focused, if the
   removal had the focus) and "Ångra" in an undo bar inside the drawer (`UndoSnackbar` `contained`, on a sticky box at the end of the recipe, since a fixed bar in
   the drawer would scroll with it, and outside the modal it would be inert). The address is
-  `/matlador/?recept=…` (`recipeHref`), so reload, shared links and
+  `/matlador/?recept=…` (`recipeHref`; `?lage=fynd&recept=…` in Mina fynd), so reload, shared links and
   Back/Forward work; Escape, ✕ or a tap outside close it, and focus goes back to the recipe's row. "Lägg i varukorgen" closes
   it too: the job is done, so the drawer shrinks down into the basket on the Handla tab (`basketIcon`), which
   lifts a little as it takes it in (`receiveInBasket`) and counts the lunchboxes, and a status

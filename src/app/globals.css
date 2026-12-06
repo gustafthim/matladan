@@ -266,6 +266,10 @@ html:has(dialog:modal) {
   view-transition-name: matlador-store;
 }
 
+:root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="matlador-mode"] {
+  view-transition-name: matlador-mode;
+}
+
 :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="matlador-tools"] {
   view-transition-name: matlador-tools;
 }
@@ -334,6 +338,7 @@ html:has(dialog:modal) {
 
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(start-search),
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(matlador-store),
+  :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(matlador-mode),
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(matlador-tools),
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(vecka-stacks),
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(handla-progress),

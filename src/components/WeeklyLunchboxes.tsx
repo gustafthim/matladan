@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState, type Ref } from "react";
+import { useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import type { Recipe } from "@/lib/recipes/client";
 import { recipeKind } from "@/lib/recipes/emoji";
 import {
@@ -13,8 +13,9 @@ import {
   offersItemLimit,
   type Filter,
 } from "@/lib/recipes/filter";
-import { kronor } from "@/lib/recipes/price";
+import { kronor, wholeKronor } from "@/lib/recipes/price";
 import { leftoverMatches, type LeftoverMatch } from "@/lib/plan/leftovers";
+import type { LunchboxPrice } from "@/lib/plan/plan";
 import { useStorePlan } from "@/lib/plan/usePlan";
 import {
   availableSorts,
@@ -390,6 +391,11 @@ export function RecipeCard({
   tour,
   eager,
   href = recipeHref(recipe.id),
+  action = "Välj",
+  price,
+  note,
+  saleTag = true,
+  children,
 }: {
   recipe: Recipe;
   match?: LeftoverMatch;
@@ -400,6 +406,19 @@ export function RecipeCard({
   eager: boolean;
   /** The address of its drawer, in the view the card is in. */
   href?: string;
+  /** What its button says. */
+  action?: string;
+  /**
+   * The price per lunchbox to show instead of the recipe's own (demo mode): one saved for the basket, or null
+   * for "Pris saknas" when none was.
+   */
+  price?: LunchboxPrice | null;
+  /** A line under the time and price: "8 matlådor". */
+  note?: string;
+  /** "3 på rea" at the top, for choosing: Laga, where the shopping is done, leaves it out. */
+  saleTag?: boolean;
+  /** Controls of its own above the link that covers the card, such as Laga's ✕. */
+  children?: ReactNode;
 }) {
   const kind = recipeKind(recipe);
   const onSale = recipe.matchedIngredients.length;
@@ -414,7 +433,8 @@ export function RecipeCard({
       <DishIcon kind={kind} className={styles.dish} eager={eager} />
       <div className={styles.cardBody}>
         <p className={styles.cardTitle}>{recipe.title}</p>
-        <RecipeFacts recipe={recipe} />
+        <RecipeFacts recipe={recipe} price={price} />
+        {note && <p className={styles.facts}>{note}</p>}
         {match && <p className={styles.rest}>{restText(match)}</p>}
         {recipe.ownItems && recipe.ownItems.length > 0 && <p className={styles.rest}>{usesText(recipe.ownItems)}</p>}
       </div>
@@ -425,31 +445,35 @@ export function RecipeCard({
         onNavigate={onOpen}
         data-recipe-id={recipe.id}
       >
-        <span className={styles.chooseFace}>Välj</span>
+        <span className={styles.chooseFace}>{action}</span>
         <span className={styles.visuallyHidden}> {recipe.title}</span>
       </Link>
-      {onSale > 0 && <span className={styles.tag}>{onSale} på rea</span>}
+      {saleTag && onSale > 0 && <span className={styles.tag}>{onSale} på rea</span>}
+      {children}
     </li>
   );
 }
 
 /** "40 min · ≈ 27 kr/matlåda": the time and, where there is one (demo mode), the price per lunchbox, on one row.
- * On a phone's narrow card "/matlåda" is hidden to the eye only: "40 min · ≈ 27 kr". */
-function RecipeFacts({ recipe }: { recipe: Recipe }) {
+ * On a phone's narrow card "/matlåda" is hidden to the eye only: "40 min · ≈ 27 kr". A price given (Laga's)
+ * takes the recipe's place, and a null one says "Pris saknas". */
+function RecipeFacts({ recipe, price: given }: { recipe: Recipe; price?: LunchboxPrice | null }) {
   const minutes = recipe.minutes.total;
-  const price = recipe.cost && (
+  const amount = given === undefined ? recipe.cost && kronor(recipe.cost.perServing) : given && priceText(given);
+  const price = amount && (
     <>
-      {kronor(recipe.cost.perServing)}
+      {amount}
       <span className={styles.unit}>/matlåda</span>
     </>
   );
-  if (!minutes && !price) return null;
+  const missing = given === null;
+  if (!minutes && !price && !missing) return null;
 
   return (
     <p className={styles.facts}>
       {Boolean(minutes) && <span>{minutes} min</span>}
       {/* The spaces are for the text a screen reader reads: a flex row draws none of them. */}
-      {Boolean(minutes) && price && (
+      {Boolean(minutes) && (price || missing) && (
         <>
           {" "}
           <span aria-hidden="true">
@@ -458,8 +482,14 @@ function RecipeFacts({ recipe }: { recipe: Recipe }) {
         </>
       )}
       {price && <span className={styles.price}>{price}</span>}
+      {missing && <span>Pris saknas</span>}
     </p>
   );
+}
+
+/** A saved price as Klart shows it: exact in demo mode, "≈" with real data, where only the offers have one. */
+function priceText({ kronor: amount, exact }: LunchboxPrice): string {
+  return exact ? wholeKronor(amount) : kronor(amount);
 }
 
 /**

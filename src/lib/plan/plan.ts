@@ -46,6 +46,13 @@ export type SlotId = `${(typeof DAYS)[number]["id"]}-${(typeof MEALS)[number]["i
 /** Every slot of the week, Monday's lunch first. */
 export const SLOTS: SlotId[] = DAYS.flatMap((day) => MEALS.map((meal) => `${day.id}-${meal.id}` as SlotId));
 
+/** What a lunchbox of a basket recipe cost, without what was at home. */
+export interface LunchboxPrice {
+  kronor: number;
+  /** Every row had a price (demo mode). With real data only the offers have one, so the price is theirs: "≈". */
+  exact: boolean;
+}
+
 export interface PlanItem {
   recipeId: string;
   /** How many lunchboxes to cook. */
@@ -65,9 +72,16 @@ export interface Plan {
    * network, also once the week's offers have moved on.
    */
   recipes: Record<string, Recipe>;
+  /** The basket recipes cooked, by id: Laga shows them no more. For good, as the visitor confirmed it there. */
+  cooked: string[];
+  /**
+   * What a lunchbox of each basket recipe cost, by id, saved when the shopping list was all done: Laga shows it
+   * without the network, also once the week's offers have moved on.
+   */
+  prices: Record<string, LunchboxPrice>;
 }
 
-export const EMPTY_PLAN: Plan = { items: [], slots: {}, checked: [], home: [], recipes: {} };
+export const EMPTY_PLAN: Plan = { items: [], slots: {}, checked: [], home: [], recipes: {}, cooked: [], prices: {} };
 
 /** The most lunchboxes of one recipe; a hundred is past any week. */
 export const MAX_PORTIONS = 99;
@@ -112,8 +126,27 @@ export function removeItem(plan: Plan, recipeId: string): Plan {
     ...plan,
     items: plan.items.filter((item) => item.recipeId !== recipeId),
     slots: keepPlaced(plan.slots, recipeId, 0),
-    recipes: Object.fromEntries(Object.entries(plan.recipes).filter(([id]) => id !== recipeId)),
+    recipes: without(plan.recipes, recipeId),
+    cooked: plan.cooked.filter((id) => id !== recipeId),
+    prices: without(plan.prices, recipeId),
   };
+}
+
+/** The recipe cooked: Laga shows it no more. Nothing else changes: the basket, the week and the list keep it. */
+export function markCooked(plan: Plan, recipeId: string): Plan {
+  if (plan.cooked.includes(recipeId)) return plan;
+  return { ...plan, cooked: [...plan.cooked, recipeId] };
+}
+
+/**
+ * The prices of the basket's lunchboxes saved, over those saved before. A recipe without a new price keeps its
+ * old one; one out of the basket gets none. The same plan when nothing changes, so nothing is stored again.
+ */
+export function savePrices(plan: Plan, prices: Record<string, LunchboxPrice>): Plan {
+  const next = Object.fromEntries(
+    Object.entries({ ...plan.prices, ...prices }).filter(([id]) => plan.items.some((item) => item.recipeId === id)),
+  );
+  return JSON.stringify(next) === JSON.stringify(plan.prices) ? plan : { ...plan, prices: next };
 }
 
 /** The slot eats the recipe, or nothing for null. A recipe with no lunchbox left can't take another slot. */
@@ -209,7 +242,17 @@ export function parsePlan(raw: string | null): Plan {
     const checked = keys(value.checked);
     // Plans stored before "Hemma" have none at home. A row can't be both: the cart wins.
     const home = keys(value.home).filter((key) => !checked.includes(key));
-    return { items, slots, checked, home, recipes: parseRecipes(value.recipes, items) };
+    const inBasket = (id: string) => items.some((item) => item.recipeId === id);
+    return {
+      items,
+      slots,
+      checked,
+      home,
+      recipes: parseRecipes(value.recipes, items),
+      // Plans stored before Laga hid what was cooked, or saved prices, have neither.
+      cooked: keys(value.cooked).filter(inBasket),
+      prices: parsePrices(value.prices, inBasket),
+    };
   } catch {
     return EMPTY_PLAN;
   }
@@ -228,6 +271,19 @@ function parseRecipes(value: unknown, items: readonly PlanItem[]): Plan["recipes
   );
 }
 
+/** The saved prices that look like prices, of recipes in the basket. */
+function parsePrices(value: unknown, inBasket: (id: string) => boolean): Plan["prices"] {
+  if (typeof value !== "object" || value === null) return {};
+  return Object.fromEntries(Object.entries(value).filter(([id, price]) => inBasket(id) && isPrice(price)));
+}
+
+function isPrice(value: unknown): value is LunchboxPrice {
+  const price = value as Partial<LunchboxPrice> | null;
+  return (
+    typeof price?.kronor === "number" && Number.isFinite(price.kronor) && price.kronor >= 0 && typeof price.exact === "boolean"
+  );
+}
+
 /** Enough of a recipe to cook from: the views read nothing else unchecked. */
 function isRecipe(value: unknown): value is Recipe {
   const recipe = value as Partial<Recipe> | null;
@@ -242,6 +298,10 @@ function isRecipe(value: unknown): value is Recipe {
     Array.isArray(recipe.steps) &&
     Array.isArray(recipe.notes)
   );
+}
+
+function without<T>(byId: Record<string, T>, recipeId: string): Record<string, T> {
+  return Object.fromEntries(Object.entries(byId).filter(([id]) => id !== recipeId));
 }
 
 function keys(value: unknown): string[] {

@@ -2,8 +2,8 @@ import type { Pantry } from "@/lib/offers/ingredients";
 import type { Neighbour } from "@/lib/offers/nearby";
 import type { Recipe } from "@/lib/recipes/client";
 import { servingsCount } from "@/lib/recipes/quantity";
-import type { Plan } from "./plan";
-import { lineUse, shoppingList } from "./shopping";
+import type { LunchboxPrice, Plan } from "./plan";
+import { lineUse, shoppingList, weekTotals } from "./shopping";
 
 /** A basket recipe's lunchboxes and their part of what the week cost. */
 export interface RecipeCost {
@@ -49,6 +49,25 @@ export function recipeCosts(
     }
   }
   return basket.map(({ recipe, portions }) => ({ recipe, portions, cost: costs.get(recipe.id)! }));
+}
+
+/**
+ * What a lunchbox of each basket recipe costs without what is at home, by recipe id: its part of the week's
+ * cost (recipeCosts) over its lunchboxes. Exact when the week's totals are (demo mode).
+ */
+export function lunchboxPrices(
+  plan: Plan,
+  recipes: readonly Recipe[],
+  pantry: Pantry,
+  extra: readonly Neighbour[] = [],
+): Record<string, LunchboxPrice> {
+  const { exact } = weekTotals(shoppingList(plan, recipes, pantry, extra), plan.home);
+  return Object.fromEntries(
+    recipeCosts(plan, recipes, pantry, extra).map(({ recipe, portions, cost }) => [
+      recipe.id,
+      { kronor: cost / portions, exact },
+    ]),
+  );
 }
 
 interface RowUse {

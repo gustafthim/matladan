@@ -26,10 +26,10 @@ export function removeRecipe(plan: Plan, recipeId: string, recipes: readonly Rec
 }
 
 /**
- * The recipe back as it was in `before`: in its place in the basket, with its count, its snapshot, the days it
- * had that are still free and the ticks its removal forgot. Built on the plan as it is now rather than by
- * putting `before` back, so a row ticked or put back in the seconds before "Ångra" stays as it was put. A
- * recipe that is in the basket again already is left as it is.
+ * The recipe back as it was in `before`: in its place in the basket, with its count, its snapshot, its saved
+ * price, whether it was cooked, the days it had that are still free and the ticks its removal forgot. Built on
+ * the plan as it is now rather than by putting `before` back, so a row ticked or put back in the seconds before
+ * "Ångra" stays as it was put. A recipe that is in the basket again already is left as it is.
  */
 export function restoreRecipe(
   plan: Plan,
@@ -44,6 +44,7 @@ export function restoreRecipe(
   const items = [...plan.items.slice(0, at), before.items[at], ...plan.items.slice(at)];
   const snapshot = before.recipes[recipeId];
   const snapshots = snapshot ? { ...plan.recipes, [recipeId]: snapshot } : plan.recipes;
+  const price = before.prices[recipeId];
   // A row the list has now was never forgotten: whatever side it is on was chosen since.
   const listed = new Set(rowKeys(plan, recipes, pantry));
   const forgotten = (key: string) => !listed.has(key);
@@ -52,6 +53,8 @@ export function restoreRecipe(
     items,
     slots: restoreSlots(plan.slots, before.slots, recipeId),
     recipes: snapshots,
+    cooked: before.cooked.includes(recipeId) ? [...plan.cooked, recipeId] : plan.cooked,
+    prices: price ? { ...plan.prices, [recipeId]: price } : plan.prices,
     checked: restoreKeys(plan.checked, before.checked, forgotten),
     home: restoreKeys(plan.home, before.home, forgotten),
   };

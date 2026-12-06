@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { IngredientLine } from "@/lib/recipes/client";
 import { recipe } from "@/lib/recipes/fixtures";
-import { assignSlot, EMPTY_PLAN, fillWeek, parsePlan, setChecked, setHome, setPortions, type Plan } from "./plan";
+import {
+  assignSlot,
+  EMPTY_PLAN,
+  fillWeek,
+  markCooked,
+  parsePlan,
+  savePrices,
+  setChecked,
+  setHome,
+  setPortions,
+  type Plan,
+} from "./plan";
 import { removeRecipe, restoreRecipe } from "./removal";
 import { shoppingList } from "./shopping";
 
@@ -105,6 +116,14 @@ describe("restoreRecipe", () => {
     const backOnList = setHome(removed, "food:broccoli", false);
 
     expect(restoreRecipe(backOnList, full, "wok", week, pantry).home).toEqual([]);
+  });
+
+  it("puts back its saved price and that it was cooked", () => {
+    const cooked = markCooked(savePrices(full, { wok: { kronor: 31, exact: false } }), "wok");
+    const removed = removeRecipe(cooked, "wok", week, pantry);
+
+    expect(JSON.stringify(removed)).not.toMatch(/wok/);
+    expect(restoreRecipe(removed, cooked, "wok", week, pantry)).toEqual(cooked);
   });
 
   it("changes nothing when the recipe is in the basket again, or never was", () => {

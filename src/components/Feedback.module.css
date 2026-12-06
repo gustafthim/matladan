@@ -1,18 +1,67 @@
-.form {
-  display: grid;
-  justify-items: start;
-  gap: 14px;
+/* The design lab's F4: the bubble on the left and the developer leaning in on its right, his head at the tail.
+   The figure lies over the view's heading and past the edge of a phone, and takes no taps. */
+.ask {
+  --bubble-width: 246px;
+  position: relative;
+  min-height: 190px;
 }
 
-/* Five big digits in a row: 48px at the least, a little more where there is room. */
-.rating {
-  width: 100%;
+.developer {
+  position: absolute;
+  z-index: 2;
+  top: -42px;
+  left: calc(var(--bubble-width) + 8px);
+  width: 180px;
+  height: 232px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.bubble {
+  position: relative;
+  z-index: 1;
+  width: var(--bubble-width);
+  padding: 14px 14px 8px;
+  color: var(--ink);
+  background: var(--cream);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+}
+
+/* The tail, towards his head. */
+.bubble::before {
+  content: "";
+  position: absolute;
+  top: 34px;
+  right: -7px;
+  width: 14px;
+  height: 14px;
+  rotate: 45deg;
+  background: var(--cream);
+}
+
+.heading {
+  font-size: 1.15rem;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: var(--tracking-title);
+}
+
+.form {
+  margin-top: 10px;
   display: grid;
-  grid-template-columns: repeat(5, minmax(48px, 64px));
+  gap: 10px;
+}
+
+/* Three words side by side, each a big face. */
+.rating {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
-/* The native radio lies over its digit, invisible, so the tap and the arrow keys are the browser's own. */
+/* The native radio lies over its face, invisible, so the tap and the arrow keys are the browser's own. Its z-index
+   keeps it over the face while the price shimmers below, so a tap lands on the radio itself. */
 .choice {
   position: relative;
   display: grid;
@@ -22,6 +71,7 @@
 
 .radio {
   position: absolute;
+  z-index: 1;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -32,65 +82,64 @@
 }
 
 /* Quiet like the shopping list's buttons; the chosen one is tomato, with ink on it. */
-.digit {
+.face {
   min-height: 52px;
   display: grid;
   place-items: center;
-  font-size: 1.25rem;
+  font-size: 1.1rem;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
   color: var(--ink);
   background: var(--cream-shade);
-  border: 1px solid var(--ink-muted);
+  border: 1.5px solid var(--ink-muted);
   border-radius: var(--radius);
   transition:
     scale var(--press-time) var(--ease-calm),
     background-color 160ms ease-out,
-    color 160ms ease-out;
+    border-color 160ms ease-out;
 }
 
-.radio:checked + .digit {
+.radio:checked + .face {
   background: var(--tomato);
   border-color: var(--tomato);
   box-shadow: var(--shadow-row);
 }
 
-.radio:focus-visible + .digit {
+.radio:focus-visible + .face {
   outline: 3px solid var(--tomato);
   outline-offset: 3px;
 }
 
-.choice:active .digit {
+.choice:active .face {
   scale: var(--press);
 }
 
 .comment {
-  width: 100%;
   display: grid;
   gap: 4px;
 }
 
-.textarea {
+.input {
   width: 100%;
-  min-height: 96px;
-  padding: 12px 14px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 12px 16px;
   font: inherit;
   font-size: 1.0625rem;
-  line-height: 1.45;
+  letter-spacing: inherit;
   color: var(--ink);
-  background: var(--cream-shade);
-  border: 1px solid var(--ink-muted);
+  background: var(--cream);
+  border: 1px solid transparent;
   border-radius: var(--radius);
-  resize: vertical;
+  box-shadow: var(--shadow-row);
   appearance: none;
 }
 
-.textarea::placeholder {
+.input::placeholder {
   color: var(--ink-muted);
   opacity: 1;
 }
 
-.textarea:focus-visible {
+.input:focus-visible {
   outline: 3px solid var(--tomato);
   outline-offset: 3px;
 }
@@ -109,7 +158,6 @@
 }
 
 .error {
-  width: 100%;
   font-size: 1.05rem;
   line-height: 1.45;
 }
@@ -118,20 +166,53 @@
   font-weight: 600;
 }
 
-/* Until a rating is chosen "Skicka" is quiet, not tomato. */
-.form button:disabled {
-  color: var(--ink-muted);
-  background: var(--cream-shade);
-  border-color: var(--line);
-  box-shadow: none;
-  cursor: default;
+/* "Hoppa över" alone at the end under the words; once one is chosen, at the start and "Skicka" at the end. */
+.row {
+  margin-top: -6px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
 }
 
-/* In the card's place, on the table. Focused by script only, so it needs no ring. */
+.spread {
+  margin-top: 0;
+  justify-content: space-between;
+}
+
+.skip {
+  min-height: 44px;
+  padding: 0 4px;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--ink-muted);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.skip:focus-visible {
+  outline: 3px solid var(--tomato);
+  outline-offset: 2px;
+  border-radius: var(--radius);
+}
+
+.send {
+  min-height: 48px;
+  padding: 0 22px;
+  font-size: 1.0625rem;
+}
+
+/* In the bubble's place, on the table, before the figures. Focused by script only, so it needs no ring. */
 .thanks {
-  font-size: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.0625rem;
   font-weight: 600;
-  letter-spacing: var(--tracking-title);
   color: var(--cream);
   text-shadow: var(--text-on-wood-shadow);
 }
@@ -140,12 +221,32 @@
   outline: none;
 }
 
+.check {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* On a phone the figure leans in past the screen's edge, as on the board: cut there, not at the view's, and no
+   sideways scrolling for it. */
+@media (max-width: 600px) {
+  .ask {
+    margin-right: -20px;
+    overflow-x: clip;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .digit {
+  .face {
     transition: none;
   }
 
-  .choice:active .digit {
+  .choice:active .face {
     scale: none;
   }
 }

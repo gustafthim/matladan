@@ -186,6 +186,8 @@ test("Laga visar vad en matlåda kostade utan det som fanns hemma, sparat när h
   await shopEverything(page);
   await transitionsDone(page);
   await page.getByRole("link", { name: "Se vad det kostade" }).click();
+  // The price waits for "Hur gick handlingen?" (feedback.spec.ts).
+  await page.getByRole("button", { name: "Hoppa över" }).click();
   const perBox = page.getByText("Per matlåda för reavarorna").locator("..").getByRole("definition");
   await expect(perBox).toHaveText(/^≈ \d+ kr$/);
   const price = (await perBox.textContent())!;

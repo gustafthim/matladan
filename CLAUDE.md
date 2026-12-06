@@ -187,14 +187,22 @@ the table).
       after the week has moved on.
   - `/matlador/klart/`: what the week cost without what was at home, what the offers saved, the price per
     lunchbox and each recipe's part of the cost (`src/lib/plan/cost.ts`). An estimate from the list, not a
-    receipt: exact in demo mode, the offers' alone and marked "≈" with real data. Under it one calm card asks
-    "Hur gick handlingen?" (`Feedback.tsx`): a rating from 1 to 5 as a native `radiogroup` of big digits (52px,
-    "3 av 5" to a screen reader, tomato when chosen), an optional comment (`aria-label`, a placeholder,
-    `maxLength` 500, a polite "480/500" only from 450) and "Skicka", enabled once a rating is chosen. It posts
-    to the Worker's `POST /feedback` (`src/lib/feedback/feedback.ts`); on success "Tack!" (`role="status"`,
-    focused) takes the card's place, and the ISO week goes into `matladan:feedback:v1`, so the card stays away
-    the rest of that week. A failure shows a friendly line with the technical message closed under it (below,
-    Working in this repo) and the button turns "Försök igen", keeping the rating and the text. Without an API URL (a local demo-only build) there is no card.
+    receipt: exact in demo mode, the offers' alone and marked "≈" with real data. Above the figures a speech
+    bubble asks "Hur gick handlingen?" (`Feedback.tsx`, the design lab's B3 and F4), its tail at the developer
+    leaning in from the right (`public/images/utvecklare.svg`, decoration, past the screen's edge on a phone):
+    Dåligt, Okej and Bra as a native `radiogroup` "Betyg" (52px, tomato when chosen; 1, 3 and 5 on the Worker's
+    scale) and "Hoppa över". After Dåligt or Okej a comment field asks "Vad kunde vara bättre?" (`maxLength`
+    500, a polite "480/500" only from 450). A choice sends nothing by itself, so arrow keys never send: "Skicka"
+    appears beside "Hoppa över" once one is chosen. It posts to the Worker's `POST /feedback`
+    (`src/lib/feedback/feedback.ts`); on success "Tack!" with a check (`role="status"`, focused) takes the
+    bubble's place. Until the visitor answers or skips, the figures and the lunchboxes shimmer under their labels
+    with "Vi beräknar priset…" (`role="status"`; still under reduced motion); pressing "Skicka" shows them, as
+    does "Hoppa över", which sends nothing and moves the focus to the heading. Answered or skipped is
+    `Plan.rated`, so it is asked once a shopping trip: the first recipe in an empty basket (after "Töm veckan"
+    or the last recipe taken out) starts a new trip and asks again; a changed count or "Ångra" doesn't. A failure shows a
+    friendly line with the technical message closed under it (below, Working in this repo) and the button turns
+    "Försök igen", keeping the choice and the text. Without an API URL (a local demo-only build) there is no
+    bubble and no shimmer.
 
   Picking a store remembers it and opens `/matlador/`. Without a remembered store, every `/matlador/` view
   sends the visitor to `/`.
@@ -339,12 +347,12 @@ Every tap answers at once, subtly, so the visitor sees it took and feels in cont
   - A module with its own `transition` lists `scale` in it.
   - Where something else sinks than the element that is pressed, the module says so and handles reduced motion
     itself. That covers a recipe card's "Välj" or "Recept" (its face sinks, not the link that covers the card),
-    a week cell through its invisible select, the tab's icon capsule and a rating's digit.
+    a week cell through its invisible select, the tab's icon capsule and a rating's face.
 - **What a tap changes moves a little** (`src/lib/motion/feedback.ts`):
   - A count that changes lifts and settles (`bump`, `useBumpOnChange`, `Bumped` for a number in running text).
     That covers the stepper, the Handla badge, "N av M klara", the total, the filter count and a week cell.
-  - A check or a choice just made grows in (`pop`): a cooking step's ✓ and the rating's digit.
-  - A colour that changes with the state glides for 160ms (a chip, a digit, a cell).
+  - A check or a choice just made grows in (`pop`): a cooking step's ✓ and the rating's face.
+  - A colour that changes with the state glides for 160ms (a chip, a rating's face, a cell).
   - What a disclosure opens fades in and settles 4px down. That is `::details-content` where the browser has
     it, `@starting-style` for the row details and the filter panel.
   - Never on the first render: a value that is just shown stays still. Never under reduced motion.
@@ -366,8 +374,8 @@ Every tap answers at once, subtly, so the visitor sees it took and feels in cont
   The guided tour (below), since without it a visitor didn't understand what to do or how to use the app.
   And by the shopping list's total: "Kolla priset på hyllan. Kedjornas kampanjdata kan vara fel.", since
   the chains' campaign data has been seen wrong in the store.
-  And the klart view's feedback card (Views), "Hur gick handlingen?", since the owner wants to hear how the
-  shopping went: one question, no further explanation.
+  And the klart view's feedback bubble (Views), "Hur gick handlingen?", since the owner wants to hear how the
+  shopping went: one question, no further explanation, and the developer leaning in to ask it.
   And the filter menu's item limit, a slider with a visible "Varor att köpa" and its value ("Högst 12", "Ingen
   gräns" at the top, 50, which is the default), since the owner wants to read the limit while setting it
   (`itemLimitFilter` in `src/lib/recipes/filter.ts`). It counts the items to buy at full price (not on offer,

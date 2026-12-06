@@ -4,6 +4,7 @@ import {
   EMPTY_PLAN,
   fillWeek,
   markCooked,
+  markRated,
   MAX_PORTIONS,
   parsePlan,
   placed,
@@ -190,6 +191,7 @@ describe("parsePlan", () => {
       recipes: {},
       cooked: [],
       prices: {},
+      rated: false,
     });
     expect(parsePlan(JSON.stringify({ checked: ["a"], home: ["a", "b", null] })).home).toEqual(["b"]);
     expect(parsePlan("{")).toEqual(EMPTY_PLAN);
@@ -286,6 +288,33 @@ describe("savePrices", () => {
 });
 
 const soup = recipe({ id: "soppa", title: "Linssoppa" });
+
+describe("rated", () => {
+  const rated = markRated(withSoupAndWok);
+
+  it("is asked once a shopping trip: a changed count or a recipe more keeps the answer", () => {
+    expect(withSoupAndWok.rated).toBe(false);
+    expect(rated.rated).toBe(true);
+    expect(markRated(rated)).toBe(rated);
+    expect(setPortions(rated, "soppa", 5).rated).toBe(true);
+    expect(setPortions(rated, "pasta", 2).rated).toBe(true);
+    expect(setChecked(rated, "linser", true).rated).toBe(true);
+  });
+
+  it("is asked again when the emptied basket is filled again, not when its last recipe comes back", () => {
+    const emptied = removeItem(removeItem(rated, "soppa"), "wok");
+
+    expect(emptied.rated).toBe(true);
+    expect(setPortions(emptied, "pasta", 2).rated).toBe(false);
+    expect(setPortions(EMPTY_PLAN, "pasta", 2).rated).toBe(false);
+  });
+
+  it("is kept in storage, and a plan stored before it reads as not rated", () => {
+    expect(parsePlan(JSON.stringify(rated)).rated).toBe(true);
+    expect(parsePlan(JSON.stringify({ ...rated, rated: undefined })).rated).toBe(false);
+    expect(parsePlan(JSON.stringify({ ...rated, rated: "yes" })).rated).toBe(false);
+  });
+});
 
 describe("recipe snapshots", () => {
   it("are saved when the recipe goes into the basket", () => {

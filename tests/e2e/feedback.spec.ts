@@ -52,7 +52,11 @@ async function finishTheList(page: Page) {
   await page.getByLabel("Sök på butik, ort eller postnummer").fill("willys");
   await page.getByRole("button", { name: /Willys Exempelcentrum/ }).click();
   await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
+  await shopAgain(page);
+}
 
+/** The recipe from Matlådor into the empty basket, its row in the cart, and on to "Vad det kostade". */
+async function shopAgain(page: Page) {
   const ideas = page.getByRole("list", { name: "Matlådeidéer" }).getByRole("listitem");
   await expect(ideas.first()).toBeVisible();
   await transitionsDone(page);
@@ -78,52 +82,123 @@ async function finishTheList(page: Page) {
   await transitionsDone(page);
 }
 
-const card = (page: Page) => page.getByRole("region", { name: "Hur gick handlingen?" });
+/** "Töm veckan" on Veckan, and back to Matlådor with the basket empty. */
+async function emptyTheBasket(page: Page) {
+  await page.getByRole("link", { name: "Till veckan" }).click();
+  await expect(page.getByRole("heading", { name: "Planera veckan", exact: true })).toBeVisible();
+  await transitionsDone(page);
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Töm veckan" }).click();
+  await tab(page, "Matlådor").click();
+  await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
+}
+
+const bubble = (page: Page) => page.getByRole("region", { name: "Hur gick handlingen?" });
+const rating = (page: Page) => bubble(page).getByRole("radiogroup", { name: "Betyg" });
+const costs = (page: Page) => page.getByLabel("Vad veckan kostade");
+const reckoning = (page: Page) => page.getByRole("status").filter({ hasText: "Vi beräknar priset…" });
+const thanks = (page: Page) => page.getByRole("status").filter({ hasText: "Tack!" });
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
 });
 
-test("ett betyg och en kommentar skickas, tackas för och frågas inte igen samma vecka", async ({ page }) => {
+test("Dåligt frågar vad som kunde vara bättre, skickas, tackas för, visar priset och frågas inte igen samma handling", async ({
+  page,
+}) => {
   const posted = await mockFeedback(page, () => 204);
   await finishTheList(page);
 
-  const rating = card(page).getByRole("radiogroup", { name: "Hur gick handlingen?" });
-  await expect(rating.getByRole("radio")).toHaveCount(5);
-  const send = card(page).getByRole("button", { name: "Skicka" });
-  await expect(send).toBeDisabled();
+  // The price waits for the answer.
+  await expect(reckoning(page)).toBeVisible();
+  await expect(costs(page)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Matlådorna" })).toHaveCount(0);
 
-  // Each choice is a big target and has its own name.
-  const three = rating.getByRole("radio", { name: "3 av 5" });
-  const box = (await three.boundingBox())!;
-  expect(box.width).toBeGreaterThanOrEqual(48);
-  expect(box.height).toBeGreaterThanOrEqual(48);
+  // Three big choices with their own words, "Hoppa över", and nothing to send before a choice.
+  const choices = rating(page).getByRole("radio");
+  await expect(choices).toHaveCount(3);
+  for (const [index, name] of ["Dåligt", "Okej", "Bra"].entries()) {
+    await expect(choices.nth(index)).toHaveAccessibleName(name);
+  }
+  for (const choice of await choices.all()) {
+    const box = (await choice.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(48);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+  }
+  const skip = bubble(page).getByRole("button", { name: "Hoppa över" });
+  expect((await skip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const send = bubble(page).getByRole("button", { name: "Skicka" });
+  await expect(send).toHaveCount(0);
+  await expect(bubble(page).getByRole("textbox", { name: "Kommentar" })).toHaveCount(0);
 
-  await rating.getByRole("radio", { name: "4 av 5" }).click();
-  await expect(rating.getByRole("radio", { name: "4 av 5" })).toBeChecked();
-  await card(page).getByRole("textbox", { name: "Kommentar" }).fill("  Smidigt, men jag saknade fisk.  ");
-  await expect(send).toBeEnabled();
+  await rating(page).getByRole("radio", { name: "Dåligt" }).click();
+  await expect(rating(page).getByRole("radio", { name: "Dåligt" })).toBeChecked();
+  const comment = bubble(page).getByRole("textbox", { name: "Kommentar" });
+  await expect(comment).toHaveAttribute("placeholder", "Vad kunde vara bättre?");
+  await comment.fill("  Limen var slut.  ");
+  // Choosing sent nothing; "Skicka" does.
+  expect(posted).toHaveLength(0);
+  await expect(reckoning(page)).toBeVisible();
   await send.click();
 
-  await expect(page.getByRole("status").filter({ hasText: "Tack!" })).toBeVisible();
-  await expect(card(page)).toHaveCount(0);
+  await expect(thanks(page)).toBeVisible();
+  await expect(thanks(page)).toBeFocused();
+  await expect(bubble(page)).toHaveCount(0);
+  await expect(reckoning(page)).toHaveCount(0);
+  await expect(costs(page)).toBeVisible();
   expect(posted).toHaveLength(1);
   expect(posted[0].method()).toBe("POST");
   expect(posted[0].headers()["content-type"]).toBe("application/json");
-  expect(posted[0].postDataJSON()).toEqual({
-    rating: 4,
-    comment: "Smidigt, men jag saknade fisk.",
-    chain: "willys",
-    demo: false,
-  });
+  expect(posted[0].postDataJSON()).toEqual({ rating: 1, comment: "Limen var slut.", chain: "willys", demo: false });
   // The tour's step on this view still has its link.
   await expect(page.locator('[data-tour="cook-link"]')).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole("heading", { name: "Vad det kostade" })).toBeVisible();
-  await expect(page.getByLabel("Vad veckan kostade")).toBeVisible();
-  await expect(card(page)).toHaveCount(0);
+  await expect(costs(page)).toBeVisible();
+  await expect(bubble(page)).toHaveCount(0);
+  await expect(reckoning(page)).toHaveCount(0);
   await expect(page.getByText("Tack!")).toHaveCount(0);
+});
+
+test("Bra skickas utan kommentar", async ({ page }) => {
+  const posted = await mockFeedback(page, () => 204);
+  await finishTheList(page);
+
+  // A comment written after Okej isn't sent with Bra.
+  await rating(page).getByRole("radio", { name: "Okej" }).click();
+  await bubble(page).getByRole("textbox", { name: "Kommentar" }).fill("Mest okej.");
+  await rating(page).getByRole("radio", { name: "Bra" }).click();
+  await expect(bubble(page).getByRole("textbox", { name: "Kommentar" })).toHaveCount(0);
+  await bubble(page).getByRole("button", { name: "Skicka" }).click();
+
+  await expect(thanks(page)).toBeVisible();
+  expect(posted.map((request) => request.postDataJSON())).toEqual([{ rating: 5, chain: "willys", demo: false }]);
+});
+
+test("Hoppa över skickar inget och visar priset; en ny handling med tömd och fylld varukorg frågar igen", async ({
+  page,
+}) => {
+  const posted = await mockFeedback(page, () => 204);
+  await finishTheList(page);
+
+  await bubble(page).getByRole("button", { name: "Hoppa över" }).click();
+  await expect(bubble(page)).toHaveCount(0);
+  await expect(costs(page)).toBeVisible();
+  await expect(reckoning(page)).toHaveCount(0);
+  await expect(page.getByText("Tack!")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Vad det kostade" })).toBeFocused();
+  expect(posted).toHaveLength(0);
+
+  await page.reload();
+  await expect(costs(page)).toBeVisible();
+  await expect(bubble(page)).toHaveCount(0);
+
+  await emptyTheBasket(page);
+  await shopAgain(page);
+  await expect(bubble(page)).toBeVisible();
+  await expect(reckoning(page)).toBeVisible();
+  expect(posted).toHaveLength(0);
 });
 
 test("ett fel säger det, Försök igen behåller texten och skickar igen", async ({ page }) => {
@@ -131,31 +206,33 @@ test("ett fel säger det, Försök igen behåller texten och skickar igen", asyn
   const posted = await mockFeedback(page, () => status);
   await finishTheList(page);
 
-  await card(page).getByRole("radio", { name: "2 av 5" }).check();
-  const comment = card(page).getByRole("textbox", { name: "Kommentar" });
+  await rating(page).getByRole("radio", { name: "Okej" }).check();
+  const comment = bubble(page).getByRole("textbox", { name: "Kommentar" });
   // The counter shows only near the cap.
   await comment.fill("a".repeat(440));
-  await expect(card(page).getByText("/500")).toHaveCount(0);
+  await expect(bubble(page).getByText("/500")).toHaveCount(0);
   await comment.fill("a".repeat(480));
-  await expect(card(page).getByText("480/500")).toBeVisible();
+  await expect(bubble(page).getByText("480/500")).toBeVisible();
   await expect(comment).toHaveAttribute("maxlength", "500");
-  await card(page).getByRole("button", { name: "Skicka" }).click();
+  await bubble(page).getByRole("button", { name: "Skicka" }).click();
 
   // A friendly line to read; the Worker's status, code and message only under "Visa tekniskt fel".
-  const alert = card(page).getByRole("alert");
+  const alert = bubble(page).getByRole("alert");
   await expect(alert).toHaveText("Vi har tekniska problem just nuVi kunde inte skicka ditt svar. Försök igen om en stund.");
-  const technical = card(page).getByText("FeedbackError (HTTP 500, oops): Något gick fel.");
+  const technical = bubble(page).getByText("FeedbackError (HTTP 500, oops): Något gick fel.");
   await expect(technical).toBeHidden();
-  await card(page).getByText("Visa tekniskt fel").click();
+  await bubble(page).getByText("Visa tekniskt fel").click();
   await expect(technical).toBeVisible();
-  const retry = card(page).getByRole("button", { name: "Försök igen" });
+  const retry = bubble(page).getByRole("button", { name: "Försök igen" });
   await expect(retry).toBeVisible();
   await expect(comment).toHaveValue("a".repeat(480));
-  await expect(card(page).getByRole("radio", { name: "2 av 5" })).toBeChecked();
+  await expect(rating(page).getByRole("radio", { name: "Okej" })).toBeChecked();
+  // The visitor answered: the price is there while the answer waits to be sent.
+  await expect(costs(page)).toBeVisible();
 
   status = 204;
   await retry.click();
-  await expect(page.getByRole("status").filter({ hasText: "Tack!" })).toBeVisible();
+  await expect(thanks(page)).toBeVisible();
   expect(posted).toHaveLength(2);
-  expect(posted[1].postDataJSON()).toEqual({ rating: 2, comment: "a".repeat(480), chain: "willys", demo: false });
+  expect(posted[1].postDataJSON()).toEqual({ rating: 3, comment: "a".repeat(480), chain: "willys", demo: false });
 });

@@ -135,6 +135,13 @@ function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
     if (target && bubbleRef.current) reveal(target, bubbleRef.current, step);
   }, [target, step]);
 
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (!target || !step.scrollTop || scrolled.current) return;
+    scrolled.current = true;
+    scrollToTop(step.scrollTop);
+  }, [target, step.scrollTop]);
+
   // The bubble takes the focus, so a screen reader reads the step; again after it moves into or out of the drawer.
   useEffect(() => {
     const bubble = bubbleRef.current;
@@ -470,6 +477,15 @@ function reveal(target: HTMLElement, bubble: HTMLElement, step: Step) {
   const spare = view.bottom - view.top - marginTop - box.height - marginBottom;
   const want = view.top + marginTop + Math.max(0, spare / 2);
   (scroller ?? window).scrollBy({ top: box.top - want, behavior: reducedMotion() ? "auto" : "smooth" });
+}
+
+/** Scrolls the page so the element named in `data-tour` starts at the top of the screen. */
+function scrollToTop(name: string) {
+  const element = document.querySelector<HTMLElement>(`[data-tour~="${name}"]`);
+  if (!element) return;
+  const by = element.getBoundingClientRect().top - EDGE;
+  if (Math.abs(by) < 1) return;
+  window.scrollBy({ top: by, behavior: reducedMotion() ? "auto" : "smooth" });
 }
 
 /** The box the element scrolls in, such as the open drawer; null for the page. */

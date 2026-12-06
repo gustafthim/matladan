@@ -44,7 +44,7 @@ const firstRow = (page: Page) => page.locator('li[data-side="list"]').first();
 const planner = (page: Page) => page.getByRole("region", { name: "Kalender" });
 const stack = (page: Page) =>
   planner(page).getByRole("list", { name: "Matlådor att lägga ut" }).getByRole("button", { name: /^Limesalsa 1 / });
-const slot = (page: Page, label: string) => planner(page).getByRole("button", { name: new RegExp(`^${label}, `) });
+const placed = (page: Page) => planner(page).getByRole("status");
 const tint = (page: Page) => page.locator("[data-tour-tint]");
 
 /** The bubble shows this step, whole and inside the screen. */
@@ -90,6 +90,24 @@ async function expectFree(locator: Locator) {
     return hit !== null && element.contains(hit);
   });
   expect(free).toBe(true);
+}
+
+/**
+ * An empty slot on screen that a tap reaches: the first one no bubble or bar lies over. The step's bubble sits
+ * above the stacks, over some of the days, and the visitor taps any day they see.
+ */
+async function freeSlot(page: Page): Promise<Locator> {
+  const empty = planner(page).getByRole("button", { name: /, tom$/ });
+  const index = await empty.evaluateAll((buttons) =>
+    buttons.findIndex((button) => {
+      const box = button.getBoundingClientRect();
+      if (box.height === 0 || box.top < 0 || box.bottom > innerHeight) return false;
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return hit !== null && button.contains(hit);
+    }),
+  );
+  expect(index).toBeGreaterThanOrEqual(0);
+  return empty.nth(index);
 }
 
 /** The row step's bubble shows both ways at once: Hemma to the left, I korgen to the right. */
@@ -200,9 +218,8 @@ test("turen går från startsidan till Laga med riktiga tryck, alla elva steg", 
   // The tint takes no taps: a stack, then a day, places a lunchbox, and that moves the tour on.
   await expectFree(stack(page));
   await stack(page).click();
-  await expectFree(slot(page, "Måndag lunch"));
-  await slot(page, "Måndag lunch").click();
-  await expect(slot(page, "Måndag lunch")).toHaveAccessibleName("Måndag lunch, Limesalsa 1");
+  await (await freeSlot(page)).click();
+  await expect(placed(page)).toHaveText("1 av 4 utlagda");
   await expectTimedStep(page, "Tryck Fyll veckan så läggs resten ut.");
   await expectStep(page, "Tryck Handla när du ska handla.");
   await open(page, "Handla", "Handla");
@@ -412,7 +429,8 @@ test("Fyll veckan hoppas över när alla matlådor redan ligger på en dag", asy
 
   await expectStep(page, "Dra en matlåda till en dag, eller tryck på den och sen på dagen.");
   await stack(page).click();
-  await slot(page, "Måndag lunch").click();
+  await (await freeSlot(page)).click();
+  await expect(placed(page)).toHaveText("1 av 1 utlagda");
   await expect(planner(page).getByRole("button", { name: "Fyll veckan" })).toHaveCount(0);
   await expectStep(page, "Tryck Handla när du ska handla.");
 });

@@ -65,6 +65,11 @@ export interface Step {
    * without what the step points at ("Fyll veckan" with every lunchbox on a day, the rating already answered).
    */
   skipWithout?: string;
+  /**
+   * Scrolls this element to the top of the screen once the step shows, so what the visitor taps is in sight
+   * beside the bubble: Veckan's first days above the bubble over the stacks.
+   */
+  scrollTop?: string;
   /** Where the bubble goes when there is room on both sides; below unless said. */
   side?: "above" | "below";
   /** How the rest of the screen looks: tinted (the default), dimmed further as a spotlight, or left as it is. */
@@ -150,6 +155,7 @@ export const STEPS: readonly Step[] = [
     film: true,
     on: "slot-placed",
     side: "above",
+    scrollTop: "calendar",
     tint: "dim",
   },
   {

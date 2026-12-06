@@ -410,7 +410,8 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
 - Veckan's three dim the rest darker, as a spotlight (`tint: "dim"`, `--tint-dim`), one part at a time: the
   calendar, the stacks, "Fyll veckan". The tint takes no taps, so the days stay free to drop on. "Dra en
   matlåda" starts with a short film above its sentence (`film`): a lunchbox lifts off a stack and lands on a
-  day, once, and the sentence fades in as it lands; under reduced motion it shows where it ends.
+  day, once, and the sentence fades in as it lands; under reduced motion it shows where it ends. It scrolls the
+  calendar to the top first (`scrollTop`), so the first days are in sight above its bubble on a phone.
 - On Handla one step guides through every row, one at a time, and moves on only when the list is done
   (`all-done`): the ring is on the first row still to mark, and the bubble counts them, "Vara 3 av 12"
   (`counter`, from the progress line's `data-done`/`data-total`), with both ways to mark it at once, "←

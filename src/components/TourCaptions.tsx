@@ -7,43 +7,42 @@ import type { Step } from "@/lib/tour/steps";
 import { TYPING_TIMING } from "@/lib/typing";
 import styles from "./Tour.module.css";
 
-/** Room between a caption and the top of its row's cards, which it lies over a little. */
+/** How far down its card a caption lies. */
 const INSET = 12;
-/** A caption is never wider than this, also over a wide list. */
+/** A caption is never wider than this, also over a wide card. */
 const MAX_WIDTH = 420;
-interface Row {
+
+interface Spot {
   top: number;
   left: number;
   width: number;
 }
 
 /**
- * The recipe step after the design lab's D3c: a caption on each of the list's first rows instead of a bubble,
- * lying over the top of the row's cards and scrolling with the list. Each types itself out in turn; the guide never
+ * The recipe step after the design lab's D3c: a caption over each of the list's first cards instead of a bubble,
+ * lying over the top of its card and scrolling with the list. Each types itself out in turn; the guide never
  * scrolls the page. No tint and no ring: any card is the right one, and opening it completes the step, as "Nästa"
  * on the first caption does. Under reduced motion the captions show whole.
  */
 export function TourCaptions({ step, onNext, onSkip }: { step: Step; onNext: () => void; onSkip: () => void }) {
   const captions = step.captions ?? [];
   const [host, setHost] = useState<HTMLElement | null>(null);
-  const [rows, setRows] = useState(0);
+  const [cards, setCards] = useState(0);
   const [typed, setTyped] = useState<readonly number[]>(() => captions.map(() => 0));
   const refs = useRef<Array<HTMLDivElement | null>>([]);
-  const positions = useRef<Row[]>([]);
 
-  // Each frame: where the list's rows are, and the captions put on them. Only a change of host or of the number of
-  // rows renders; the position is written straight to the DOM.
+  // Each frame: where the list's first cards are, and the captions put on them. Only a change of host or of the
+  // number of cards renders; the position is written straight to the DOM.
   useEffect(() => {
     let frame = 0;
     const tick = () => {
       const list = listOf(step.targets);
-      const found = list ? rowsOf(list).slice(0, captions.length) : [];
-      positions.current = found;
+      const found = list ? cardsOf(list).slice(0, captions.length) : [];
       setHost(list?.parentElement ?? null);
-      setRows(found.length);
-      found.forEach((row, index) => {
+      setCards(found.length);
+      found.forEach((card, index) => {
         const caption = refs.current[index];
-        if (caption) placeCaption(caption, row);
+        if (caption) placeCaption(caption, card);
       });
       frame = requestAnimationFrame(tick);
     };
@@ -51,19 +50,19 @@ export function TourCaptions({ step, onNext, onSkip }: { step: Step; onNext: () 
     return () => cancelAnimationFrame(frame);
   }, [step.targets, captions.length]);
 
-  const ready = host !== null && rows > 0;
+  const ready = host !== null && cards > 0;
   useEffect(() => {
     if (ready) refs.current[0]?.focus({ preventScroll: true });
   }, [ready]);
 
   useEffect(() => {
     if (!ready || reducedMotion()) return;
-    return playCaptions(captions, rows, setTyped);
-    // The film runs once, from the first rows found.
+    return playCaptions(captions, cards, setTyped);
+    // The typing runs once, over the first cards found.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
-  if (!host || rows === 0) return null;
+  if (!host || cards === 0) return null;
   // Under reduced motion the captions show whole from the start.
   const whole = reducedMotion();
   const shown = (index: number) => (whole ? captions[index].length : typed[index]);
@@ -76,7 +75,7 @@ export function TourCaptions({ step, onNext, onSkip }: { step: Step; onNext: () 
 
   return createPortal(
     <>
-      {captions.slice(0, rows).map((caption, index) => (
+      {captions.slice(0, cards).map((caption, index) => (
         <div
           key={caption}
           ref={(element) => {
@@ -124,38 +123,35 @@ function listOf(targets: readonly string[]): HTMLElement | null {
   return null;
 }
 
-/** The list's rows of cards, top to bottom, each by its top and the list's width, in the page's coordinates. */
-function rowsOf(list: HTMLElement): Row[] {
-  const box = list.getBoundingClientRect();
-  const tops = [...new Set([...list.children].map((card) => Math.round(card.getBoundingClientRect().top)))];
-  return tops
-    .sort((a, b) => a - b)
-    .map((top) => ({ top: top + window.scrollY, left: box.left + window.scrollX, width: box.width }));
+/** The list's cards in order, each by its box in the window's coordinates. */
+function cardsOf(list: HTMLElement): Spot[] {
+  return [...list.children].map((card) => {
+    const box = card.getBoundingClientRect();
+    return { top: box.top, left: box.left, width: box.width };
+  });
 }
 
-/** The caption over the top of its row, in its positioned parent's coordinates. */
-function placeCaption(caption: HTMLElement, row: Row) {
+/** The caption over the top of its card, in its positioned parent's coordinates. */
+function placeCaption(caption: HTMLElement, card: Spot) {
   const parent = (caption.offsetParent as HTMLElement | null) ?? document.body;
   const origin = parent.getBoundingClientRect();
-  const top = row.top - window.scrollY - origin.top + INSET;
-  const left = row.left - window.scrollX - origin.left;
   Object.assign(caption.style, {
-    top: `${top}px`,
-    left: `${left}px`,
-    width: `${Math.min(row.width, MAX_WIDTH)}px`,
+    top: `${card.top - origin.top + INSET}px`,
+    left: `${card.left - origin.left}px`,
+    width: `${Math.min(card.width, MAX_WIDTH)}px`,
   });
 }
 
 /** Types the captions out one after the other, a letter at a time as the store search's placeholder does. */
 function playCaptions(
   captions: readonly string[],
-  rows: number,
+  cards: number,
   setTyped: (typed: readonly number[]) => void,
 ): () => void {
   const timers: Array<ReturnType<typeof setTimeout>> = [];
   const counts = captions.map(() => 0);
   const later = (wait: number, then: () => void) => timers.push(setTimeout(then, wait));
-  const count = Math.min(rows, captions.length);
+  const count = Math.min(cards, captions.length);
   const typeCaption = (index: number) => {
     if (index >= count) return;
     let letter = 0;

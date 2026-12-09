@@ -96,6 +96,22 @@ async function expectReadStep(page: Page, f: Finger, text: string) {
   await expect(bubble(page).getByText(text)).toHaveCount(0);
 }
 
+/** The guide is out of sight while a lunchbox is on its way to a day: no bubble, ring or tint. */
+async function expectGuideAside(page: Page) {
+  await expect(bubble(page)).toBeHidden();
+  await expect(page.locator("[data-tour-ring]")).toBeHidden();
+  await expect(tint(page)).toBeHidden();
+}
+
+/** The recipe step's caption lies over the top of the first card, as wide as it. */
+async function expectOverFirstCard(page: Page) {
+  const [note, card] = [(await captions(page).boundingBox())!, (await ideas(page).first().boundingBox())!];
+  expect(Math.abs(note.x - card.x)).toBeLessThan(2);
+  expect(Math.abs(note.width - card.width)).toBeLessThan(2);
+  expect(note.y).toBeGreaterThanOrEqual(card.y);
+  expect(note.y).toBeLessThan(card.y + card.height / 2);
+}
+
 /** The ring lies around the element, a few pixels out, wherever the page has moved. */
 async function expectRingOn(page: Page, target: Locator) {
   const ring = page.locator("[data-tour-ring]");
@@ -147,18 +163,21 @@ async function expectFree(locator: Locator) {
  * above the stacks, over the days behind it, and on a short phone over all of them: the visitor scrolls the week
  * up, a little at a time, until a day shows above it (the guide never scrolls for them).
  */
-async function freeSlot(page: Page): Promise<Locator> {
+async function freeSlot(page: Page, { pastGuide = false } = {}): Promise<Locator> {
   const empty = planner(page).getByRole("button", { name: /, tom$/ });
   let index = -1;
   for (let scrolls = 0; scrolls < 8 && index < 0; scrolls++) {
     if (scrolls > 0) await page.evaluate(() => window.scrollBy({ top: 120, behavior: "instant" }));
-    index = await empty.evaluateAll((buttons) =>
-      buttons.findIndex((button) => {
-        const box = button.getBoundingClientRect();
-        if (box.height === 0 || box.top < 0 || box.bottom > innerHeight) return false;
-        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-        return hit !== null && button.contains(hit);
-      }),
+    index = await empty.evaluateAll(
+      (buttons, pastGuide) =>
+        buttons.findIndex((button) => {
+          const box = button.getBoundingClientRect();
+          if (box.height === 0 || box.top < 0 || box.bottom > innerHeight) return false;
+          const hits = document.elementsFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          const hit = pastGuide ? hits.find((element) => !element.closest("[data-tour-bubble]")) : hits[0];
+          return hit !== undefined && button.contains(hit);
+        }),
+      pastGuide,
     );
   }
   expect(index).toBeGreaterThanOrEqual(0);
@@ -269,11 +288,11 @@ test("turen går från startsidan till Laga med riktiga tryck, alla elva steg", 
   await expectRingOn(page, page.locator('[data-tour="own"]'));
   await expectReadStep(page, f, "Har du egna fynd? Byt här.");
 
-  // The recipe step: a caption on each of the list's first two rows, no bubble and no tint, any card is right.
-  await expect(captions(page)).toHaveCount(2);
-  await expect(captions(page).first()).toContainText("Vilken som helst går bra.");
-  await expect(captions(page).last()).toContainText("Tryck på den du vill laga.");
-  await expect(captions(page).first().getByRole("button", { name: "Nästa" })).toBeVisible();
+  // The recipe step: one caption over the first card, no bubble and no tint, any card is right.
+  await expect(captions(page)).toHaveCount(1);
+  await expect(captions(page)).toContainText("Tryck på en av maträtterna du vill laga!");
+  await expect(captions(page).getByRole("button", { name: "Nästa" })).toBeVisible();
+  await expectOverFirstCard(page);
   await keepScreen(page);
   await expect(bubble(page)).toHaveCount(0);
   await expect(tint(page)).toHaveCount(0);
@@ -303,10 +322,12 @@ test("turen går från startsidan till Laga med riktiga tryck, alla elva steg", 
   await expect(tint(page)).toHaveAttribute("data-tour-tint", "dim");
   // The tint takes no taps: a lunchbox held and dragged onto a day, or a stack and then a day, moves the tour on.
   await expectFree(stack(page));
+  // Once a lunchbox is on its way, the guide steps aside, so a day behind the bubble is in sight and free.
   if (f.gestures) {
-    await f.drag(stack(page), await freeSlot(page));
+    await f.drag(stack(page), await freeSlot(page, { pastGuide: true }));
   } else {
     await f.tap(stack(page));
+    await expectGuideAside(page);
     await f.tap(await freeSlot(page));
   }
   await expect(placed(page)).toHaveText("1 av 4 utlagda");
@@ -320,7 +341,7 @@ test("turen går från startsidan till Laga med riktiga tryck, alla elva steg", 
   await expectStep(page, "Har du den hemma, eller lägger du den i korgen?");
   await expect(bubble(page)).toContainText("Vara 1 av 4");
   await expectHints(page);
-  await expect(tint(page)).toHaveCSS("box-shadow", "none");
+  await expect(tint(page)).not.toHaveCSS("box-shadow", "none");
   await expectFree(firstRow(page).getByRole("button", { name: /: hemma$/ }));
   await press(page, f, "hemma");
   await expect(bubble(page)).toContainText("Vara 2 av 4");
@@ -379,9 +400,11 @@ test("varje steg går vidare med Nästa, också de man kan göra något i", asyn
   await expectStep(page, "Lägg i varukorgen.");
   await bubble(page).getByRole("button", { name: "Nästa" }).click();
   await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
+  // A step that asks for a view: Nästa opens it.
   await expectStep(page, "Tryck här och se veckan.");
+  await transitionsDone(page);
   await bubble(page).getByRole("button", { name: "Nästa" }).click();
-  await open(page, "Veckan", "Planera veckan");
+  await expect(page.getByRole("heading", { name: "Planera veckan", exact: true })).toBeVisible();
   for (const text of [
     "Här planerar du veckan",
     "Dra en matlåda till en dag",
@@ -392,6 +415,21 @@ test("varje steg går vidare med Nästa, också de man kan göra något i", asyn
   }
   await expectStep(page, "Tryck Handla när du ska handla.");
   await expect(placed(page)).toHaveText("0 av 4 utlagda");
+  await transitionsDone(page);
+  await bubble(page).getByRole("button", { name: "Nästa" }).click();
+  await expect(page.getByRole("heading", { name: "Handla", exact: true })).toBeVisible();
+  await expectStep(page, "Har du den hemma, eller lägger du den i korgen?");
+  // The rest of the list is tinted, and the ring round the first row leaves its category's label whole.
+  await expect(tint(page)).toBeVisible();
+  const label = (await page.locator('h2[id$="-0"]').boundingBox())!;
+  await expect(async () => {
+    const ring = (await page.locator("[data-tour-ring]").boundingBox())!;
+    expect(ring.y).toBeGreaterThanOrEqual(label.y + label.height - 0.5);
+  }).toPass();
+  // The list's last step: Nästa goes on to what the week cost, also with rows left to mark.
+  await bubble(page).getByRole("button", { name: "Nästa" }).click();
+  await expect(page.getByRole("heading", { name: "Vad det kostade", exact: true })).toBeVisible();
+  await expectStep(page, "Berätta gärna hur det gick, eller hoppa över.");
 });
 
 test("bubblan väntar vid skärmens kant när det den pekar på är utom synhåll", async ({ page }) => {
@@ -446,24 +484,16 @@ test("ett steg att läsa står kvar tills man trycker Nästa, längre än en und
 test.describe("under reducerad rörelse", () => {
   test.use({ reducedMotion: "reduce" });
 
-  test("står receptstegets texter hela på sina rader, och Escape där avslutar turen", async ({ page }) => {
+  test("står receptstegets text hel över första kortet, och Escape där avslutar turen", async ({ page }) => {
     await page.goto("./");
     await chooseStore(page);
     await tourAt(page, "lunchboxes");
     await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
 
     // Whole at once: the typed part is the whole sentence from the start.
-    await expect(captions(page)).toHaveCount(2);
-    for (const [index, text] of ["Vilken som helst går bra.", "Tryck på den du vill laga."].entries()) {
-      await expect(captions(page).nth(index).locator("p > span").first()).toHaveText(text);
-    }
-    // Each over the top of its own row of cards, the second lower down than the first.
-    const first = (await captions(page).first().boundingBox())!;
-    const second = (await captions(page).last().boundingBox())!;
-    const tops = await ideas(page).evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top));
-    const rows = [...new Set(tops.map(Math.round))].sort((a, b) => a - b);
-    expect(Math.abs(first.y - rows[0])).toBeLessThan(40);
-    expect(Math.abs(second.y - rows[1])).toBeLessThan(40);
+    await expect(captions(page)).toHaveCount(1);
+    await expect(captions(page).locator("p > span").first()).toHaveText("Tryck på en av maträtterna du vill laga!");
+    await expectOverFirstCard(page);
     // Nothing scrolled by itself.
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
@@ -551,6 +581,11 @@ test("Fyll veckan hoppas över när alla matlådor redan ligger på en dag", asy
   await open(page, "Veckan", "Planera veckan");
 
   await expectStep(page, "Dra en matlåda till en dag, eller tryck på den och sen på dagen.");
+  // Chosen and let go again: the guide steps aside, and comes back.
+  await stack(page).click();
+  await expectGuideAside(page);
+  await stack(page).click();
+  await expect(bubble(page)).toBeVisible();
   await stack(page).click();
   await (await freeSlot(page)).click();
   await expect(placed(page)).toHaveText("1 av 1 utlagda");

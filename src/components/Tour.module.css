@@ -71,6 +71,11 @@
     visibility 220ms;
 }
 
+/* Back once the lunchbox is down or let go. */
+:global(html:has([data-tour~="calendar"]:is([data-choosing], [data-dragging]))) [data-aside] {
+  visibility: hidden;
+}
+
 /* Laid on the page, so they move with it as the element does (Tour.tsx, `put`); fixed beside an element that is. */
 .ring[data-anchor="fixed"],
 .tint[data-anchor="fixed"],
@@ -235,6 +240,12 @@
 
 .captionText {
   font-weight: 500;
+}
+
+/* A card's width is narrow on a phone: "Nästa" goes under "Hoppa över guiden" when both don't fit. */
+.caption .actions {
+  flex-wrap: wrap;
+  row-gap: 4px;
 }
 
 /* The letters still to type keep their room, so the note never grows as it types. */

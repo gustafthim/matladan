@@ -71,9 +71,11 @@ export interface Step {
   counter?: true;
   /** A short film above the sentence: a lunchbox dragged onto a day. */
   film?: true;
+  /** Out of sight while a lunchbox is on its way to a day (held, or a stack chosen), so every day shows. */
+  asideWhilePlacing?: true;
   /**
-   * Captions on the list's first rows instead of a bubble (design lab D3c), one a row, typed out as the guide
-   * scrolls the list past them. No tint and no ring: any card is right.
+   * Captions over the list's first cards instead of a bubble (design lab D3c), one a card, typed out. No tint and
+   * no ring: any card is right.
    */
   captions?: readonly string[];
 }
@@ -99,8 +101,8 @@ export const STEPS: readonly Step[] = [
     id: "lunchboxes",
     view: "matlador",
     targets: ["recipe"],
-    text: "Vilken som helst går bra. Tryck på den du vill laga.",
-    captions: ["Vilken som helst går bra.", "Tryck på den du vill laga."],
+    text: "Tryck på en av maträtterna du vill laga!",
+    captions: ["Tryck på en av maträtterna du vill laga!"],
     on: "recipe-opened",
     tint: false,
   },
@@ -134,6 +136,7 @@ export const STEPS: readonly Step[] = [
     targets: ["stacks"],
     text: "Dra en matlåda till en dag, eller tryck på den och sen på dagen.",
     film: true,
+    asideWhilePlacing: true,
     on: "slot-placed",
     side: "above",
     tint: "dim",
@@ -166,8 +169,6 @@ export const STEPS: readonly Step[] = [
     on: "all-done",
     counter: true,
     peek: true,
-    // Where the visitor marks rows, tinted rows would look disabled.
-    tint: false,
   },
   {
     id: "cost",
@@ -224,6 +225,17 @@ export function stepById(id: string): Step | undefined {
 /** Whether doing this completes the step. */
 export function waitsFor(step: Step, event: TourEvent): boolean {
   return Array.isArray(step.on) ? step.on.includes(event) : step.on === event;
+}
+
+/** The step after this one, if any. */
+export function stepAfter(step: Step): Step | undefined {
+  return STEPS[STEPS.indexOf(step) + 1];
+}
+
+/** The path of a view, the way back from `viewOf`. */
+export function pathOf(view: View): string {
+  if (view === "start") return "/";
+  return view === "matlador" ? "/matlador/" : `/matlador/${view}/`;
 }
 
 /** The view for a path ("/matlador/vecka/"), with or without the trailing slash; null for any other page. */

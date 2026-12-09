@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { activeStep, advance, arrive, parseMain, receive, restart, skip, START, type Progress } from "./progress";
-import { stepById, STEPS, viewOf } from "./steps";
+import { pathOf, stepById, STEPS, viewOf } from "./steps";
 
 const at = (main: Progress["main"]): Progress => ({ main });
 
@@ -28,7 +28,7 @@ describe("the steps", () => {
     expect(STEPS.map((step) => step.text)).toEqual([
       "Sök på din butik.",
       "Har du egna fynd? Byt här.",
-      "Vilken som helst går bra. Tryck på den du vill laga.",
+      "Tryck på en av maträtterna du vill laga!",
       "Lägg i varukorgen.",
       "Tryck här och se veckan.",
       "Här planerar du veckan, om du vill. Du behöver inte fylla alla dagar.",
@@ -41,7 +41,7 @@ describe("the steps", () => {
       "Tryck Laga mat när du ska laga matlådorna.",
       "Här hittar du recepten. Ta bort kortet när du är klar.",
     ]);
-    expect(stepById("lunchboxes")?.captions).toEqual(["Vilken som helst går bra.", "Tryck på den du vill laga."]);
+    expect(stepById("lunchboxes")?.captions).toEqual(["Tryck på en av maträtterna du vill laga!"]);
   });
 
   it("each have a target, and the ones with nothing to do wait for Nästa alone", () => {
@@ -56,9 +56,9 @@ describe("the steps", () => {
     ]);
   });
 
-  it("dim the rest of Veckan as a spotlight, step by step, and leave the list and the rating untinted", () => {
+  it("dim the rest of Veckan as a spotlight, step by step, and leave the recipe step and the rating untinted", () => {
     expect(STEPS.filter((step) => step.tint === "dim").map((step) => step.id)).toEqual(["plan", "place", "fill-week"]);
-    for (const id of ["lunchboxes", "mark", "rating"]) expect(stepById(id)?.tint, id).toBe(false);
+    for (const id of ["lunchboxes", "rating"]) expect(stepById(id)?.tint, id).toBe(false);
   });
 
   it("skip Fyll veckan and the rating when the view has no place for them", () => {
@@ -71,6 +71,14 @@ describe("the steps", () => {
     expect(new Set(ids).size).toBe(ids.length);
     for (const step of STEPS.filter((candidate) => candidate.back)) {
       expect(ids.indexOf(step.back!.to)).toBeLessThan(ids.indexOf(step.id));
+    }
+  });
+});
+
+describe("pathOf", () => {
+  it("is the way back from viewOf for every view", () => {
+    for (const view of ["start", "matlador", "vecka", "handla", "laga", "klart"] as const) {
+      expect(viewOf(pathOf(view))).toBe(view);
     }
   });
 });

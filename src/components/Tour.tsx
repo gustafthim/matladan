@@ -11,7 +11,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { activeStep, advance, arrive, restart, skip, type Active } from "@/lib/tour/progress";
-import { viewOf, type Step } from "@/lib/tour/steps";
+import { pathOf, stepAfter, viewOf, type Step } from "@/lib/tour/steps";
 import { updateProgress, useTour } from "@/lib/tour/useTour";
 import { TourCaptions } from "./TourCaptions";
 import styles from "./Tour.module.css";
@@ -75,6 +75,7 @@ interface CoachMarkProps {
  */
 function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
   const { step, last } = active;
+  const router = useRouter();
   const [found, setFound] = useState<Found | null>(null);
   const [counter, setCounter] = useState<string | null>(null);
   const ringRef = useRef<HTMLDivElement>(null);
@@ -141,8 +142,15 @@ function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
   if (!found) return null;
 
   const next = () => {
+    // A step that asks for a view ("Tryck här och se veckan") points at its link: Nästa opens it, which moves on.
+    const link = step.until ? linkIn(found.target) : null;
+    if (link) return link.click();
     focusIn(found.target);
     onNext();
+    // The view's last step, when the link to the next view isn't there yet ("Se vad det kostade" before the
+    // list is done): Nästa opens that view, as the link would.
+    const ahead = stepAfter(step);
+    if (ahead?.until && !onPage(ahead.targets)) router.push(pathOf(ahead.until), { transitionTypes: ["nav-forward"] });
   };
   const end = () => {
     focusIn(found.target);
@@ -173,6 +181,7 @@ function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
         }}
         popover="manual"
         className={styles.tint}
+        data-aside={step.asideWhilePlacing ? "" : undefined}
         data-tour-tint={step.tint === false ? "off" : step.tint === "dim" ? "dim" : ""}
         aria-hidden="true"
       />
@@ -183,6 +192,7 @@ function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
         }}
         popover="manual"
         className={styles.ring}
+        data-aside={step.asideWhilePlacing ? "" : undefined}
         data-tour-ring=""
         aria-hidden="true"
       />
@@ -197,6 +207,7 @@ function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
         aria-describedby={textId}
         tabIndex={-1}
         className={styles.bubble}
+        data-aside={step.asideWhilePlacing ? "" : undefined}
         data-tour-bubble=""
         onKeyDown={keyDown}
       >
@@ -272,6 +283,15 @@ function showPopover(element: HTMLElement | null) {
  * The first target on the page that is drawn and can be used: inside the drawer while it is open (the page
  * under it is inert), on the page otherwise.
  */
+/** Whether any of the elements is on the page and drawn, behind an open drawer too. */
+function onPage(targets: readonly string[]): boolean {
+  return targets.some((name) =>
+    [...document.querySelectorAll<HTMLElement>(`[data-tour~="${name}"]`)].some(
+      (target) => target.getClientRects().length > 0,
+    ),
+  );
+}
+
 function locate(targets: readonly string[]): Found | null {
   const host = openDrawer() ?? document.body;
   for (const name of targets) {
@@ -457,6 +477,11 @@ function clamp(value: number, min: number, max: number): number {
 function bottomOf(target: HTMLElement): number {
   const bar = document.querySelector("[data-tab-bar]");
   return bar && !bar.contains(target) && !openDrawer() ? bar.getBoundingClientRect().top : window.innerHeight;
+}
+
+/** The element itself when it is a link, or the first link in it. */
+function linkIn(element: HTMLElement): HTMLAnchorElement | null {
+  return element.matches("a[href]") ? (element as HTMLAnchorElement) : element.querySelector("a[href]");
 }
 
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]';

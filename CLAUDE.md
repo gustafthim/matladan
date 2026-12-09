@@ -392,7 +392,9 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
 - The steps are data in `src/lib/tour/steps.ts`: id, view, the `data-tour` name of the element to point at,
   one sentence, and what else moves it on: a view opened (`until`), or something the visitor did (`on`), which
   the component sends with `tourEvent()` (a `CustomEvent("matladan:tour")`). Every step has "Nästa" ("Klar" on
-  the last), the owner's call, so the visitor is never stuck on a step. The rules (which step shows where, skip,
+  the last), the owner's call, so the visitor is never stuck on a step. On a step that asks for a view (the
+  tabs, "Se vad det kostade", "Laga mat"), Nästa opens it through the link the step points at; on a view's
+  last step, when that link isn't there yet (Handla's list not done), Nästa opens the next view itself. The rules (which step shows where, skip,
   restart) are pure functions in `src/lib/tour/progress.ts`, unit tested.
 - The guide never does anything for the visitor: no step moves on by time, and it never scrolls the page (no
   scroll into view, no scrolling the list or the calendar). With its element out of sight above or below, the
@@ -404,11 +406,11 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
 - A step whose element the view hasn't got moves on at once (`skipWithout`, a marker that the view is ready):
   "Fyll veckan" with every lunchbox on a day (marker: the calendar), the rating when it isn't asked (answered
   this trip, or a build without the API; marker: the Matlådorna card, which shows once the question is gone).
-- The recipe step has no bubble (`captions`, the design lab's D3c): a glass caption over the top of each of the
-  list's first rows ("Vilken som helst går bra.", "Tryck på den du vill laga."), portalled into the list's
-  parent so it scrolls with the list and goes under the sticky toolbar (`TourCaptions.tsx`). Each types itself
-  out in turn as the store search's placeholder does (`TYPING_TIMING`); the first has "Nästa" and "Hoppa över
-  guiden". No tint and no ring: any card is right. Under reduced motion they show whole.
+- The recipe step has no bubble (`captions`, the design lab's D3c): one glass caption, "Tryck på en av
+  maträtterna du vill laga!", over the top of the first card and as wide as it, portalled into the list's parent
+  so it scrolls with the list and goes under the sticky toolbar (`TourCaptions.tsx`). It types itself out as the
+  store search's placeholder does (`TYPING_TIMING`) and has "Nästa" and "Hoppa över guiden". No tint and no
+  ring: any card is right. Under reduced motion it shows whole.
 - Veckan's three dim the rest darker, as a spotlight (`tint: "dim"`, `--tint-dim`), one part at a time: the
   calendar, the stacks, "Fyll veckan". The tint takes no taps, so the days stay free to drop on. "Dra en
   matlåda" starts with a short film above its sentence (`film`): a lunchbox lifts off a stack and lands on a
@@ -438,8 +440,10 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
 - A bar the page scrolls under is marked `data-tour-cover` (the list's sticky toolbar). The ring, which is in
   the top layer, is clipped to between that bar's bottom, when stuck, and the tab bar, so it goes under them as
   the element does; the tint's hole and the bubble keep to the same band.
-- On Handla's step and the rating there is no tint (`tint: false`): the visitor marks rows there, and tinted
-  rows look disabled. Rows on their way off the list are never tour targets, or the tour would jump, and
+- On Handla's step the rest of the list is tinted, the owner's call, and a category's label has room for the
+  ring round its first row. The rating has no tint (`tint: false`). While a lunchbox is on its way to a day
+  (held, or a stack chosen) the ring, tint and bubble step aside, so every day is in sight. Rows on their way
+  off the list are never tour targets, or the tour would jump, and
   scroll, to the next one.
 - The bubble takes the focus (so a screen reader reads the step); Tab out of it goes to the element, and
   Escape or "Hoppa över guiden" ends the tour for good. No animation under reduced motion, and on Handla the

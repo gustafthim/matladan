@@ -65,6 +65,7 @@ export function WeekPlanner({ plan, update, find }: { plan: Plan; update: Update
       aria-labelledby="calendar-title"
       data-tour="calendar"
       data-choosing={current ? "" : undefined}
+      data-dragging={drag ? "" : undefined}
       onKeyDown={cancel}
     >
       <h2 id="calendar-title" className={styles.visuallyHidden}>

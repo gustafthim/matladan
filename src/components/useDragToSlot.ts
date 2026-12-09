@@ -56,6 +56,8 @@ export function useDragToSlot(
   const dragging = useRef(false);
   const point = useRef({ x: 0, y: 0 });
   const target = useRef<DropTarget>(null);
+  // The drag starts on the stacks, inside their edge: it scrolls there only once it has been up among the days.
+  const leftStacks = useRef(false);
   // The click a browser sends after a drag ends on the lunchbox it started on is the drag's, not a tap.
   const justDragged = useRef(false);
 
@@ -87,6 +89,7 @@ export function useDragToSlot(
     if (!current) return;
     dragging.current = true;
     justDragged.current = true;
+    leftStacks.current = false;
     try {
       current.element.setPointerCapture(current.pointerId);
     } catch {
@@ -118,7 +121,9 @@ export function useDragToSlot(
   useEffect(() => {
     if (!drag) return;
     let frame = requestAnimationFrame(function scroll() {
-      const speed = scrollSpeed(point.current.y, stacksTop(area.current));
+      const bottom = stacksTop(area.current);
+      if (point.current.y < bottom - EDGE) leftStacks.current = true;
+      const speed = scrollSpeed(point.current.y, bottom, leftStacks.current);
       if (speed !== 0) {
         window.scrollBy(0, speed);
         aim();
@@ -200,9 +205,12 @@ function stacksTop(area: HTMLElement | null): number {
   return stacks ? stacks.getBoundingClientRect().top : window.innerHeight;
 }
 
-/** Up near the top of the screen, down near the top of the stacks, faster the nearer; still elsewhere. */
-function scrollSpeed(y: number, bottom: number): number {
+/**
+ * Up near the top of the screen, down near the top of the stacks once the drag has been up among the days, faster
+ * the nearer; still elsewhere.
+ */
+export function scrollSpeed(y: number, bottom: number, leftStacks: boolean): number {
   if (y < EDGE) return -Math.round(MAX_SCROLL * (1 - Math.max(y, 0) / EDGE));
-  if (y > bottom - EDGE && y < bottom) return Math.round(MAX_SCROLL * (1 - (bottom - y) / EDGE));
+  if (leftStacks && y > bottom - EDGE && y < bottom) return Math.round(MAX_SCROLL * (1 - (bottom - y) / EDGE));
   return 0;
 }

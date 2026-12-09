@@ -11,9 +11,6 @@ import styles from "./Tour.module.css";
 const INSET = 12;
 /** A caption is never wider than this, also over a wide list. */
 const MAX_WIDTH = 420;
-/** Time for the smooth scroll to the next row, before its caption starts typing. */
-const SCROLL_MS = 700;
-
 interface Row {
   top: number;
   left: number;
@@ -22,12 +19,11 @@ interface Row {
 
 /**
  * The recipe step after the design lab's D3c: a caption on each of the list's first rows instead of a bubble,
- * lying over the top of the row's cards and scrolling with the list. Each types itself out in turn, and the guide
- * scrolls the list on to the next row like a film, then back; a scroll or a tap of the visitor's own stops that.
- * No tint and no ring: any card is the right one, and opening it completes the step. Under reduced motion the
- * captions show whole and nothing scrolls.
+ * lying over the top of the row's cards and scrolling with the list. Each types itself out in turn; the guide never
+ * scrolls the page. No tint and no ring: any card is the right one, and opening it completes the step, as "Nästa"
+ * on the first caption does. Under reduced motion the captions show whole.
  */
-export function TourCaptions({ step, onSkip }: { step: Step; onSkip: () => void }) {
+export function TourCaptions({ step, onNext, onSkip }: { step: Step; onNext: () => void; onSkip: () => void }) {
   const captions = step.captions ?? [];
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [rows, setRows] = useState(0);
@@ -62,7 +58,7 @@ export function TourCaptions({ step, onSkip }: { step: Step; onSkip: () => void 
 
   useEffect(() => {
     if (!ready || reducedMotion()) return;
-    return playCaptions(captions, rows, setTyped, () => positions.current);
+    return playCaptions(captions, rows, setTyped);
     // The film runs once, from the first rows found.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
@@ -102,9 +98,16 @@ export function TourCaptions({ step, onSkip }: { step: Step; onSkip: () => void 
             </span>
             <span className={styles.visuallyHidden}>{caption}</span>
           </p>
-          <button type="button" className={styles.skip} onClick={onSkip}>
-            Hoppa över guiden
-          </button>
+          <div className={styles.actions}>
+            <button type="button" className={styles.skip} onClick={onSkip}>
+              Hoppa över guiden
+            </button>
+            {index === 0 && (
+              <button type="button" className={styles.next} onClick={onNext}>
+                Nästa
+              </button>
+            )}
+          </div>
         </div>
       ))}
     </>,
@@ -143,52 +146,28 @@ function placeCaption(caption: HTMLElement, row: Row) {
   });
 }
 
-/**
- * Types the captions out one after the other, a letter at a time as the store search's placeholder types, and
- * between them scrolls the page on to the next row, then back to where it was at the end. Returns the stop.
- */
+/** Types the captions out one after the other, a letter at a time as the store search's placeholder does. */
 function playCaptions(
   captions: readonly string[],
   rows: number,
   setTyped: (typed: readonly number[]) => void,
-  positions: () => Row[],
 ): () => void {
   const timers: Array<ReturnType<typeof setTimeout>> = [];
-  let takenOver = false;
-  const takeOver = () => {
-    takenOver = true;
-  };
-  const events = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
-  events.forEach((name) => window.addEventListener(name, takeOver, { passive: true }));
-  const start = window.scrollY;
   const counts = captions.map(() => 0);
-
   const later = (wait: number, then: () => void) => timers.push(setTimeout(then, wait));
-  const scrollTo = (top: number) => {
-    if (!takenOver) window.scrollTo({ top, behavior: "smooth" });
-  };
   const count = Math.min(rows, captions.length);
   const typeCaption = (index: number) => {
-    if (index >= count) return later(TYPING_TIMING.hold, () => scrollTo(start));
+    if (index >= count) return;
     let letter = 0;
     const typeLetter = () => {
       letter++;
       counts[index] = letter;
       setTyped([...counts]);
       if (letter < captions[index].length) return later(TYPING_TIMING.type, typeLetter);
-      later(TYPING_TIMING.hold, () => {
-        const next = index + 1 < count ? positions()[index + 1] : undefined;
-        if (!next) return typeCaption(index + 1);
-        scrollTo(Math.max(0, next.top - window.innerHeight * 0.3));
-        later(SCROLL_MS, () => typeCaption(index + 1));
-      });
+      later(TYPING_TIMING.hold, () => typeCaption(index + 1));
     };
     later(TYPING_TIMING.type, typeLetter);
   };
   typeCaption(0);
-
-  return () => {
-    timers.forEach(clearTimeout);
-    events.forEach((name) => window.removeEventListener(name, takeOver));
-  };
+  return () => timers.forEach(clearTimeout);
 }

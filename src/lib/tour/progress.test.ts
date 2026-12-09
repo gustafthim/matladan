@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { activeStep, advance, arrive, parseMain, receive, restart, skip, START, type Progress } from "./progress";
-import { A_MOMENT, FEW_SECONDS, stepById, STEPS, viewOf } from "./steps";
+import { stepById, STEPS, viewOf } from "./steps";
 
 const at = (main: Progress["main"]): Progress => ({ main });
 
@@ -44,19 +44,15 @@ describe("the steps", () => {
     expect(stepById("lunchboxes")?.captions).toEqual(["Vilken som helst går bra.", "Tryck på den du vill laga."]);
   });
 
-  it("each have a target and move on by themselves, except the last, which waits for Klar", () => {
+  it("each have a target, and the ones with nothing to do wait for Nästa alone", () => {
     for (const step of STEPS) {
       expect(step.targets.length, step.id).toBeGreaterThan(0);
-      expect(Boolean(step.after || step.on || step.until), step.id).toBe(step !== STEPS[STEPS.length - 1]);
-      expect(Boolean(step.next), step.id).toBe(step === STEPS[STEPS.length - 1]);
     }
-  });
-
-  it("move on by time where the owner said so: a few seconds, and a moment", () => {
-    expect(STEPS.filter((step) => step.after).map((step) => [step.id, step.after])).toEqual([
-      ["own", FEW_SECONDS],
-      ["plan", FEW_SECONDS],
-      ["fill-week", A_MOMENT],
+    expect(STEPS.filter((step) => !step.on && !step.until).map((step) => step.id)).toEqual([
+      "own",
+      "plan",
+      "fill-week",
+      "cook",
     ]);
   });
 

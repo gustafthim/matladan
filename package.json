@@ -9,6 +9,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "node scripts/e2e.mjs",
+    "test:mobile": "node scripts/e2e.mjs tour.spec.ts plan.spec.ts store-picker.spec.ts --project=mobile --project=iphone",
+    "tour:shots": "node scripts/e2e.mjs tour.spec.ts --grep \"alla elva steg\" --project=mobile --project=iphone",
     "serve": "node scripts/serve-static.mjs",
     "demo-data": "node scripts/demo/generate.mjs",
     "feedback": "node scripts/feedback.mjs"

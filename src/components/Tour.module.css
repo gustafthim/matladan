@@ -3,7 +3,7 @@
    script sets where they are. Nothing in them takes a tap meant for the page, except the bubble's buttons. */
 
 .ring {
-  position: fixed;
+  position: absolute;
   inset: auto;
   margin: 0;
   padding: 0;
@@ -19,7 +19,7 @@
 /* The tint: a clear box around the element and what it has opened (Tour.tsx), its shadow spread over the rest
    of the screen. A step can leave it out: where the visitor marks rows, it would make the list look disabled. */
 .tint {
-  position: fixed;
+  position: absolute;
   inset: auto;
   margin: 0;
   padding: 0;
@@ -41,7 +41,7 @@
 }
 
 .bubble {
-  position: fixed;
+  position: absolute;
   inset: auto;
   top: 0;
   left: 0;
@@ -71,10 +71,11 @@
     visibility 220ms;
 }
 
-/* No room on the side the step keeps to (Tour.tsx): out of sight, rather than over the rows. */
-.bubble[data-away] {
-  visibility: hidden;
-  opacity: 0;
+/* Laid on the page, so they move with it as the element does (Tour.tsx, `put`); fixed beside an element that is. */
+.ring[data-anchor="fixed"],
+.tint[data-anchor="fixed"],
+.bubble[data-anchor="fixed"] {
+  position: fixed;
 }
 
 /* It arrives from a little toward the element it points at. */

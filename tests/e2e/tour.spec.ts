@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import { finger, type Finger } from "./finger";
 import { pickStore, tab, transitionsDone } from "./helpers";
 
 // Runs against the mocked API (scripts/e2e.mjs builds with https://api.e2e.test) and the mock offers of
@@ -47,22 +48,71 @@ const stack = (page: Page) =>
 const placed = (page: Page) => planner(page).getByRole("status");
 const tint = (page: Page) => page.locator("[data-tour-tint]");
 
-/** The bubble shows this step, whole and inside the screen. */
+/**
+ * The bubble shows this step, whole and inside the screen, with its way on: "Nästa", or "Klar" on the last. Each
+ * step's screen is kept as `steps/NN.png` in the test's output folder, to look at on a phone's size.
+ */
 async function expectStep(page: Page, text: string | RegExp) {
   await expect(bubble(page)).toContainText(text);
   await transitionsDone(page);
   await expectOnScreen(page, bubble(page));
+  await expect(bubble(page).getByRole("button", { name: /^(Nästa|Klar)$/ })).toHaveCount(1);
+  await keepScreen(page);
+}
+
+async function keepScreen(page: Page) {
+  const info = test.info();
+  const number = String(info.attachments.length + 1).padStart(2, "0");
+  const path = info.outputPath("steps", `${number}.png`);
+  await page.screenshot({ path });
+  await info.attach(number, { path, contentType: "image/png" });
 }
 
 /**
- * A step that moves on by itself: it shows, with no button to go on, and a few seconds later it is gone without
- * a tap. The mouse goes to the corner first, as pointing at the bubble holds its time.
+ * The guide does nothing by itself: the step stays, and the page doesn't scroll, while the visitor reads. Nor does
+ * it make the page wider than the screen, which a finger would then pan sideways.
  */
-async function expectTimedStep(page: Page, text: string) {
+async function expectStill(page: Page, text: string) {
+  const before = await page.evaluate(() => window.scrollY);
+  await page.waitForTimeout(2000);
+  await expect(bubble(page)).toContainText(text);
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  await expectNoSidewaysPan(page);
+}
+
+async function expectNoSidewaysPan(page: Page) {
+  const { scrollWidth, clientWidth } = await page.evaluate(() => {
+    const { scrollWidth, clientWidth } = document.documentElement;
+    return { scrollWidth, clientWidth };
+  });
+  expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+}
+
+/** A step with nothing to do but read: it waits for "Nästa", and goes on with it. */
+async function expectReadStep(page: Page, f: Finger, text: string) {
   await expectStep(page, text);
-  await expect(bubble(page).getByRole("button", { name: /^(Nästa|Klar)$/ })).toHaveCount(0);
-  await page.mouse.move(0, 0);
-  await expect(bubble(page).getByText(text)).toHaveCount(0, { timeout: 10_000 });
+  await expectStill(page, text);
+  await f.tap(bubble(page).getByRole("button", { name: "Nästa" }));
+  await expect(bubble(page).getByText(text)).toHaveCount(0);
+}
+
+/** The ring lies around the element, a few pixels out, wherever the page has moved. */
+async function expectRingOn(page: Page, target: Locator) {
+  const ring = page.locator("[data-tour-ring]");
+  await expect(async () => {
+    const [around, box] = [(await ring.boundingBox())!, (await target.boundingBox())!];
+    expect(Math.abs(around.x + 6 - box.x)).toBeLessThan(2);
+    expect(Math.abs(around.y + 6 - box.y)).toBeLessThan(2);
+    expect(Math.abs(around.width - 12 - box.width)).toBeLessThan(2);
+  }).toPass({ timeout: 2000 });
+}
+
+/** The bubble lies over none of the element. */
+async function expectUncovered(page: Page, target: Locator) {
+  const [over, box] = [(await bubble(page).boundingBox())!, (await target.boundingBox())!];
+  const apart =
+    over.y + over.height <= box.y || box.y + box.height <= over.y || over.x + over.width <= box.x || box.x + box.width <= over.x;
+  expect(apart).toBe(true);
 }
 
 /**
@@ -94,18 +144,23 @@ async function expectFree(locator: Locator) {
 
 /**
  * An empty slot on screen that a tap reaches: the first one no bubble or bar lies over. The step's bubble sits
- * above the stacks, over some of the days, and the visitor taps any day they see.
+ * above the stacks, over the days behind it, and on a short phone over all of them: the visitor scrolls the week
+ * up, a little at a time, until a day shows above it (the guide never scrolls for them).
  */
 async function freeSlot(page: Page): Promise<Locator> {
   const empty = planner(page).getByRole("button", { name: /, tom$/ });
-  const index = await empty.evaluateAll((buttons) =>
-    buttons.findIndex((button) => {
-      const box = button.getBoundingClientRect();
-      if (box.height === 0 || box.top < 0 || box.bottom > innerHeight) return false;
-      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-      return hit !== null && button.contains(hit);
-    }),
-  );
+  let index = -1;
+  for (let scrolls = 0; scrolls < 8 && index < 0; scrolls++) {
+    if (scrolls > 0) await page.evaluate(() => window.scrollBy({ top: 120, behavior: "instant" }));
+    index = await empty.evaluateAll((buttons) =>
+      buttons.findIndex((button) => {
+        const box = button.getBoundingClientRect();
+        if (box.height === 0 || box.top < 0 || box.bottom > innerHeight) return false;
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return hit !== null && button.contains(hit);
+      }),
+    );
+  }
   expect(index).toBeGreaterThanOrEqual(0);
   return empty.nth(index);
 }
@@ -147,20 +202,24 @@ async function open(page: Page, label: string, heading: string) {
 }
 
 /** Presses a row's button: "Hemma" or "I korgen" on the first row still on the list. */
-async function press(page: Page, choice: "hemma" | "i korgen") {
+async function press(page: Page, f: Finger, choice: "hemma" | "i korgen") {
   // Not while a row marked just before is still on its way: the first row on the list would be that one.
   await expect(page.locator("li[data-phase=leaving]")).toHaveCount(0);
   await transitionsDone(page);
-  await firstRow(page).getByRole("button", { name: new RegExp(`: ${choice}$`) }).click();
+  await f.tap(firstRow(page).getByRole("button", { name: new RegExp(`: ${choice}$`) }));
 }
 
-/** Drags the first row on the list sideways with the mouse, as a finger would: right to the cart, left home. */
-async function swipe(page: Page, way: "right" | "left") {
+/** Swipes the first row on the list sideways, right to the cart, left home: by finger, or else with the mouse. */
+async function swipe(page: Page, f: Finger, way: "right" | "left") {
   // Not while a row marked just before is still on its way: the rows under it move up when it is gone.
   await expect(page.locator("li[data-phase=leaving]")).toHaveCount(0);
   const row = firstRow(page);
   await row.evaluate((element) => element.scrollIntoView({ block: "center" }));
   await transitionsDone(page);
+  if (f.gestures) {
+    await f.swipe(row, way);
+    return expectNoSidewaysPan(page);
+  }
   await row.hover({ trial: true });
   const box = (await row.boundingBox())!;
   const y = box.y + 28;
@@ -181,83 +240,116 @@ async function tourAt(page: Page, step: string) {
   await page.reload();
 }
 
-test("turen går från startsidan till Laga med riktiga tryck, alla elva steg", async ({ page }) => {
-  // Three steps wait their few seconds, and every row is marked: in WebKit it takes about a minute.
+test("turen går från startsidan till Laga med riktiga tryck, alla elva steg", async ({ page }, testInfo) => {
+  // Every row is marked and every step read: in WebKit it takes about a minute.
   test.slow();
+  const f = await finger(page, testInfo);
   await page.goto("./");
   await expectStep(page, "Sök på din butik.");
-  // A step that waits for the visitor has no "Nästa": doing it is the way on.
-  await expect(bubble(page).getByRole("button", { name: "Nästa" })).toHaveCount(0);
-  await chooseStore(page);
+  const search = page.getByLabel("Sök på butik, ort eller postnummer");
+  await expectRingOn(page, page.locator('[data-tour="store-search"]'));
+  await expectStill(page, "Sök på din butik.");
 
-  // Mina fynd: pointed at, and on after a few seconds.
-  await expectTimedStep(page, "Har du egna fynd? Byt här.");
+  // Typed with the finger's keyboard: the results open under the field, the ring stays on it, the bubble off them.
+  const result = page.getByRole("button", { name: /Willys Exempelcentrum/ });
+  await expect(async () => {
+    await f.tap(search);
+    await search.fill("");
+    await page.keyboard.type("willys");
+    await expect(result).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await expectRingOn(page, page.locator('[data-tour="store-search"]'));
+  await expectUncovered(page, page.getByRole("list", { name: "Sökresultat" }));
+  await f.tap(result);
+  await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
+  await expect(ideas(page).first()).toBeVisible();
+  await transitionsDone(page);
+
+  // Mina fynd: pointed at, and on with Nästa.
+  await expectRingOn(page, page.locator('[data-tour="own"]'));
+  await expectReadStep(page, f, "Har du egna fynd? Byt här.");
 
   // The recipe step: a caption on each of the list's first two rows, no bubble and no tint, any card is right.
   await expect(captions(page)).toHaveCount(2);
   await expect(captions(page).first()).toContainText("Vilken som helst går bra.");
   await expect(captions(page).last()).toContainText("Tryck på den du vill laga.");
+  await expect(captions(page).first().getByRole("button", { name: "Nästa" })).toBeVisible();
+  await keepScreen(page);
   await expect(bubble(page)).toHaveCount(0);
   await expect(tint(page)).toHaveCount(0);
-  await openRecipe(page);
+  const before = await page.evaluate(() => window.scrollY);
+  await page.waitForTimeout(2000);
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  await transitionsDone(page);
+  await f.tap(ideas(page).first().getByRole("link"));
+  await expect(page.getByRole("dialog", { name: "Limesalsa 1" })).toBeVisible();
   await expect(captions(page)).toHaveCount(0);
 
   await expectStep(page, "Lägg i varukorgen.");
-  await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
+  await f.tap(page.getByRole("button", { name: "Lägg i varukorgen" }));
 
   // The drawer closes once the lunchboxes are in the basket, and the step points at the tab.
   await expect(page.getByRole("dialog", { name: "Limesalsa 1" })).toBeHidden();
   await expectStep(page, "Tryck här och se veckan.");
-  await open(page, "Veckan", "Planera veckan");
+  await transitionsDone(page);
+  await f.tap(tab(page, "Veckan"));
+  await expect(page.getByRole("heading", { name: "Planera veckan", exact: true })).toBeVisible();
 
   // Veckan's three, a spotlight each.
   await expect(tint(page)).toHaveAttribute("data-tour-tint", "dim");
-  await expectTimedStep(page, "Här planerar du veckan, om du vill. Du behöver inte fylla alla dagar.");
+  await expectReadStep(page, f, "Här planerar du veckan, om du vill. Du behöver inte fylla alla dagar.");
   await expectStep(page, "Dra en matlåda till en dag, eller tryck på den och sen på dagen.");
+  await expectStill(page, "Dra en matlåda");
   await expect(tint(page)).toHaveAttribute("data-tour-tint", "dim");
-  // The tint takes no taps: a stack, then a day, places a lunchbox, and that moves the tour on.
+  // The tint takes no taps: a lunchbox held and dragged onto a day, or a stack and then a day, moves the tour on.
   await expectFree(stack(page));
-  await stack(page).click();
-  await (await freeSlot(page)).click();
+  if (f.gestures) {
+    await f.drag(stack(page), await freeSlot(page));
+  } else {
+    await f.tap(stack(page));
+    await f.tap(await freeSlot(page));
+  }
   await expect(placed(page)).toHaveText("1 av 4 utlagda");
-  await expectTimedStep(page, "Tryck Fyll veckan så läggs resten ut.");
+  await expectReadStep(page, f, "Tryck Fyll veckan så läggs resten ut.");
   await expectStep(page, "Tryck Handla när du ska handla.");
-  await open(page, "Handla", "Handla");
+  await transitionsDone(page);
+  await f.tap(tab(page, "Handla"));
+  await expect(page.getByRole("heading", { name: "Handla", exact: true })).toBeVisible();
 
-  // Handla: every row, one at a time, counted, with both ways to mark it; no early way out.
+  // Handla: every row, one at a time, counted, with both ways to mark it.
   await expectStep(page, "Har du den hemma, eller lägger du den i korgen?");
   await expect(bubble(page)).toContainText("Vara 1 av 4");
   await expectHints(page);
   await expect(tint(page)).toHaveCSS("box-shadow", "none");
   await expectFree(firstRow(page).getByRole("button", { name: /: hemma$/ }));
-  await press(page, "hemma");
+  await press(page, f, "hemma");
   await expect(bubble(page)).toContainText("Vara 2 av 4");
-  await swipe(page, "right");
+  await swipe(page, f, "right");
   await expect(bubble(page)).toContainText("Vara 3 av 4");
-  await press(page, "i korgen");
+  await press(page, f, "i korgen");
   await expect(bubble(page)).toContainText("Vara 4 av 4");
   await expect(progress(page)).toHaveText("3 av 4 klara");
-  await swipe(page, "left");
+  await swipe(page, f, "left");
   await expect(progress(page)).toHaveText("4 av 4 klara");
   await expect(page.getByRole("heading", { name: "Allt klart!" })).toBeVisible();
 
   await expectStep(page, "Tryck här och se vad veckan kostade.");
   await transitionsDone(page);
-  await page.getByRole("link", { name: "Se vad det kostade" }).click();
+  await f.tap(page.getByRole("link", { name: "Se vad det kostade" }));
   await expect(page.getByRole("heading", { name: "Vad det kostade" })).toBeVisible();
 
   // Klart's rating: its own bubble, and the card's "Hoppa över" moves on (nothing is sent).
   await expectStep(page, "Berätta gärna hur det gick, eller hoppa över.");
   await transitionsDone(page);
-  await page.locator('[data-tour="rating"]').getByRole("button", { name: "Hoppa över", exact: true }).click();
+  await f.tap(page.locator('[data-tour="rating"]').getByRole("button", { name: "Hoppa över", exact: true }));
 
   await expectStep(page, "Tryck Laga mat när du ska laga matlådorna.");
   await transitionsDone(page);
-  await page.getByRole("link", { name: "Laga mat" }).click();
+  await f.tap(page.getByRole("link", { name: "Laga mat" }));
   await expect(page.getByRole("heading", { name: "Laga", exact: true })).toBeVisible();
 
   await expectStep(page, "Här hittar du recepten. Ta bort kortet när du är klar.");
-  await bubble(page).getByRole("button", { name: "Klar" }).click();
+  await f.tap(bubble(page).getByRole("button", { name: "Klar" }));
   await expect(bubble(page)).toHaveCount(0);
 
   // Done for good: not after a reload, and not on any view.
@@ -273,6 +365,50 @@ test("turen går från startsidan till Laga med riktiga tryck, alla elva steg", 
     await expect(bubble(page)).toHaveCount(0);
     await expect(captions(page)).toHaveCount(0);
   }
+});
+
+test("varje steg går vidare med Nästa, också de man kan göra något i", async ({ page }) => {
+  await page.goto("./");
+  await chooseStore(page);
+  await expectStep(page, "Har du egna fynd? Byt här.");
+  await bubble(page).getByRole("button", { name: "Nästa" }).click();
+  await captions(page).first().getByRole("button", { name: "Nästa" }).click();
+  await expect(captions(page)).toHaveCount(0);
+  // "Lägg i varukorgen" is in the drawer: it shows once a recipe is open, and Nästa goes on from there too.
+  await openRecipe(page);
+  await expectStep(page, "Lägg i varukorgen.");
+  await bubble(page).getByRole("button", { name: "Nästa" }).click();
+  await page.getByRole("button", { name: "Lägg i varukorgen" }).click();
+  await expectStep(page, "Tryck här och se veckan.");
+  await bubble(page).getByRole("button", { name: "Nästa" }).click();
+  await open(page, "Veckan", "Planera veckan");
+  for (const text of [
+    "Här planerar du veckan",
+    "Dra en matlåda till en dag",
+    "Tryck Fyll veckan så läggs resten ut.",
+  ]) {
+    await expectStep(page, text);
+    await bubble(page).getByRole("button", { name: "Nästa" }).click();
+  }
+  await expectStep(page, "Tryck Handla när du ska handla.");
+  await expect(placed(page)).toHaveText("0 av 4 utlagda");
+});
+
+test("bubblan väntar vid skärmens kant när det den pekar på är utom synhåll", async ({ page }) => {
+  await page.goto("./");
+  await chooseStore(page);
+  await expectStep(page, "Har du egna fynd? Byt här.");
+  // The visitor scrolls the control out of sight: the bubble stays at the top, pointing up to it.
+  await page.evaluate(() => window.scrollBy({ top: 900, behavior: "instant" }));
+  await expect(page.locator('[data-tour="own"]')).not.toBeInViewport();
+  await expect(bubble(page)).toHaveAttribute("data-side", "below");
+  await expectOnScreen(page, bubble(page));
+  // Under the search bar, stuck at the top once the page has scrolled.
+  expect((await bubble(page).boundingBox())!.y).toBeLessThan(140);
+  // Scrolled back, it is beside the control again.
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await expectRingOn(page, page.locator('[data-tour="own"]'));
+  await expectUncovered(page, page.locator('[data-tour="own"]'));
 });
 
 test("tonen lämnar sökträffarna klara medan man väljer butik", async ({ page }) => {
@@ -296,28 +432,15 @@ test("tonen lämnar sökträffarna klara medan man väljer butik", async ({ page
   await expectStep(page, "Har du egna fynd? Byt här.");
 });
 
-test("ett steg som går vidare själv väntar medan man håller i bubblan", async ({ page }, testInfo) => {
+test("ett steg att läsa står kvar tills man trycker Nästa, längre än en undo-ruta", async ({ page }) => {
   await page.goto("./");
   await chooseStore(page);
   await expectStep(page, "Har du egna fynd? Byt här.");
-  // Not pointed at to start with: the mouse rests where the store was picked, which the bubble may cover.
-  await page.mouse.move(0, 0);
-  // Its button has the focus: longer than its few seconds, it stays.
-  const skip = bubble(page).getByRole("button", { name: "Hoppa över guiden" });
-  await skip.focus();
   await page.waitForTimeout(6500);
-  await expect(bubble(page)).toContainText("Har du egna fynd? Byt här.");
-  // Pointed at with a mouse, the same (a finger can't point).
-  if (testInfo.project.name === "desktop") {
-    await bubble(page).hover();
-    await skip.blur();
-    await page.waitForTimeout(6500);
-    await expect(bubble(page)).toContainText("Har du egna fynd? Byt här.");
-    await page.mouse.move(0, 0);
-  } else {
-    await skip.blur();
-  }
-  await expect(captions(page).first()).toBeVisible({ timeout: 10_000 });
+  await expectStill(page, "Har du egna fynd? Byt här.");
+  await expect(captions(page)).toHaveCount(0);
+  await bubble(page).getByRole("button", { name: "Nästa" }).click();
+  await expect(captions(page).first()).toBeVisible();
 });
 
 test.describe("under reducerad rörelse", () => {
@@ -435,7 +558,8 @@ test("Fyll veckan hoppas över när alla matlådor redan ligger på en dag", asy
   await expectStep(page, "Tryck Handla när du ska handla.");
 });
 
-test("en tur från ett äldre steg på Handla fortsätter med att guida genom varorna", async ({ page }) => {
+test("en tur från ett äldre steg på Handla fortsätter med att guida genom varorna", async ({ page }, testInfo) => {
+  const f = await finger(page, testInfo);
   await page.goto("./");
   await bubble(page).getByRole("button", { name: "Hoppa över guiden" }).click();
   await chooseStore(page);
@@ -448,7 +572,7 @@ test("en tur från ett äldre steg på Handla fortsätter med att guida genom va
   await expectStep(page, "Har du den hemma, eller lägger du den i korgen?");
   for (let row = 1; row <= 4; row++) {
     await expect(bubble(page)).toContainText(`Vara ${row} av 4`);
-    await press(page, "i korgen");
+    await press(page, f, "i korgen");
   }
   await expect(progress(page)).toHaveText("4 av 4 klara");
   await expectStep(page, "Tryck här och se vad veckan kostade.");

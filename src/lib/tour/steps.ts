@@ -47,14 +47,7 @@ export interface Step {
   text: string;
   /** Two choices under the sentence, left and right, when either is right. */
   hints?: readonly [Hint, Hint];
-  /** Shows "Klar": only the tour's last step waits for the visitor to say so. */
-  next?: boolean;
-  /**
-   * Moves on by itself this many milliseconds after it shows. The time stands still while the bubble is pointed
-   * at or one of its buttons has the focus, as the undo bar's does.
-   */
-  after?: number;
-  /** Doing this, or any of these, completes the step. */
+  /** Doing this, or any of these, completes the step, as "Nästa" does. */
   on?: TourEvent | readonly TourEvent[];
   /** Opening this view completes the step. */
   until?: View;
@@ -65,11 +58,6 @@ export interface Step {
    * without what the step points at ("Fyll veckan" with every lunchbox on a day, the rating already answered).
    */
   skipWithout?: string;
-  /**
-   * Scrolls this element to the top of the screen once the step shows, so what the visitor taps is in sight
-   * beside the bubble: Veckan's first days above the bubble over the stacks.
-   */
-  scrollTop?: string;
   /** Where the bubble goes when there is room on both sides; below unless said. */
   side?: "above" | "below";
   /** How the rest of the screen looks: tinted (the default), dimmed further as a spotlight, or left as it is. */
@@ -90,12 +78,7 @@ export interface Step {
   captions?: readonly string[];
 }
 
-/** "A few seconds": as long as the undo bar stays, enough to read a sentence. */
-export const FEW_SECONDS = 5000;
-/** "A moment". */
-export const A_MOMENT = 3000;
-
-/** The tour, in order, from the store search to cooking at home. Every step moves on by itself except the last. */
+/** The tour, in order, from the store search to cooking at home. Each moves on with "Nästa" ("Klar" on the last). */
 export const STEPS: readonly Step[] = [
   {
     id: "store",
@@ -111,7 +94,6 @@ export const STEPS: readonly Step[] = [
     view: "matlador",
     targets: ["own"],
     text: "Har du egna fynd? Byt här.",
-    after: FEW_SECONDS,
   },
   {
     id: "lunchboxes",
@@ -143,7 +125,6 @@ export const STEPS: readonly Step[] = [
     view: "vecka",
     targets: ["calendar"],
     text: "Här planerar du veckan, om du vill. Du behöver inte fylla alla dagar.",
-    after: FEW_SECONDS,
     tint: "dim",
   },
   {
@@ -155,7 +136,6 @@ export const STEPS: readonly Step[] = [
     film: true,
     on: "slot-placed",
     side: "above",
-    scrollTop: "calendar",
     tint: "dim",
   },
   {
@@ -163,7 +143,6 @@ export const STEPS: readonly Step[] = [
     view: "vecka",
     targets: ["fill-week"],
     text: "Tryck Fyll veckan så läggs resten ut.",
-    after: A_MOMENT,
     skipWithout: "calendar",
     tint: "dim",
   },
@@ -219,7 +198,6 @@ export const STEPS: readonly Step[] = [
     view: "laga",
     targets: ["cook"],
     text: "Här hittar du recepten. Ta bort kortet när du är klar.",
-    next: true,
   },
 ];
 

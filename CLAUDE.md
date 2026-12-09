@@ -144,7 +144,9 @@ the table).
       empty slots turn tomato. A tap on a slot puts a lunchbox there. The stack stays chosen while it has
       lunchboxes left; a second tap on it, or Escape, lets go.
     - A held stack drags onto a slot (`useDragToSlot.ts`): on touch after 350ms, so a swipe still scrolls the
-      page; with a mouse at once. Near the top of the screen or the sheet, the week scrolls under the drag.
+      page; with a mouse at once. Near the top of the screen, or near the sheet once the lunchbox has been up
+      among the days, the week scrolls under the drag: lifted off the stacks, a finger crosses the sheet's edge
+      on its way up, and the week ran away from it.
     - A filled slot takes the new lunchbox, and the old one goes back to its stack. A placed lunchbox comes off
       with its ✕ (the focus stays on the slot), or dragged back onto the stacks.
     - "Dra" marks the first stack until a lunchbox is on a day.
@@ -388,32 +390,31 @@ The owner's second exception to "no help text": a tour of coach marks, one short
 store search to Laga, so a 60-year-old knows what to do on every view without too much at once.
 
 - The steps are data in `src/lib/tour/steps.ts`: id, view, the `data-tour` name of the element to point at,
-  one sentence, and how the step moves on: by itself after a time (`after`), a view opened (`until`), or
-  something the visitor did (`on`), which the component sends with `tourEvent()` (a
-  `CustomEvent("matladan:tour")`). Only the last step has a button ("Klar"). The rules (which step shows where,
-  skip, restart) are pure functions in `src/lib/tour/progress.ts`, unit tested.
-- The owner's eleven, in order: the store search; Mina fynd (the segmented control, a few seconds); the recipe
-  step; "Lägg i varukorgen"; the Veckan tab; Veckan's three ("Här planerar du veckan…" for a few seconds, "Dra
-  en matlåda till en dag…" until a lunchbox is on a day, "Tryck Fyll veckan…" for a moment); the Handla tab;
-  every row of the list; "Se vad det kostade"; Klart's rating; "Laga mat"; Laga's card. "A few seconds" is the
-  undo bar's 5 s (`FEW_SECONDS`), "a moment" 3 s (`A_MOMENT`); the time stands still while the bubble is
-  pointed at with a mouse or one of its buttons has the focus, as the undo bar's does (WCAG 2.2.1).
+  one sentence, and what else moves it on: a view opened (`until`), or something the visitor did (`on`), which
+  the component sends with `tourEvent()` (a `CustomEvent("matladan:tour")`). Every step has "Nästa" ("Klar" on
+  the last), the owner's call, so the visitor is never stuck on a step. The rules (which step shows where, skip,
+  restart) are pure functions in `src/lib/tour/progress.ts`, unit tested.
+- The guide never does anything for the visitor: no step moves on by time, and it never scrolls the page (no
+  scroll into view, no scrolling the list or the calendar). With its element out of sight above or below, the
+  bubble waits at that edge of the screen, its arrow towards it (`bubbleSpot` in `Tour.tsx`).
+- The owner's eleven, in order: the store search; Mina fynd (the segmented control); the recipe
+  step; "Lägg i varukorgen"; the Veckan tab; Veckan's three ("Här planerar du veckan…", "Dra en matlåda till en
+  dag…" until a lunchbox is on a day, "Tryck Fyll veckan…"); the Handla tab; every row of the list; "Se vad det
+  kostade"; Klart's rating; "Laga mat"; Laga's card.
 - A step whose element the view hasn't got moves on at once (`skipWithout`, a marker that the view is ready):
   "Fyll veckan" with every lunchbox on a day (marker: the calendar), the rating when it isn't asked (answered
   this trip, or a build without the API; marker: the Matlådorna card, which shows once the question is gone).
 - The recipe step has no bubble (`captions`, the design lab's D3c): a glass caption over the top of each of the
   list's first rows ("Vilken som helst går bra.", "Tryck på den du vill laga."), portalled into the list's
   parent so it scrolls with the list and goes under the sticky toolbar (`TourCaptions.tsx`). Each types itself
-  out as the store search's placeholder does (`TYPING_TIMING`), and the guide scrolls the page on to the next
-  row like a film, then back; a wheel, touch, key or tap of the visitor's own stops the scrolling. No tint and
-  no ring: any card is right. Under reduced motion they show whole and nothing scrolls.
+  out in turn as the store search's placeholder does (`TYPING_TIMING`); the first has "Nästa" and "Hoppa över
+  guiden". No tint and no ring: any card is right. Under reduced motion they show whole.
 - Veckan's three dim the rest darker, as a spotlight (`tint: "dim"`, `--tint-dim`), one part at a time: the
   calendar, the stacks, "Fyll veckan". The tint takes no taps, so the days stay free to drop on. "Dra en
   matlåda" starts with a short film above its sentence (`film`): a lunchbox lifts off a stack and lands on a
-  day, once, and the sentence fades in as it lands; under reduced motion it shows where it ends. It scrolls the
-  calendar to the top first (`scrollTop`), so the first days are in sight above its bubble on a phone.
-- On Handla one step guides through every row, one at a time, and moves on only when the list is done
-  (`all-done`): the ring is on the first row still to mark, and the bubble counts them, "Vara 3 av 12"
+  day, once, and the sentence fades in as it lands; under reduced motion it shows where it ends.
+- On Handla one step guides through every row, one at a time, and moves on when the list is done
+  (`all-done`), or with "Nästa": the ring is on the first row still to mark, and the bubble counts them, "Vara 3 av 12"
   (`counter`, from the progress line's `data-done`/`data-total`), with both ways to mark it at once, "←
   Hemma: det du redan har" and "I korgen →: det du lagt i korgen" (`hints`). A row marked out of turn, and
   undo, just move the ring and the count. Then "Se vad det kostade", the rating ("Berätta gärna hur det gick,
@@ -426,17 +427,17 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
 - `Tour.tsx` draws it: a tomato ring around the real element, a light `--tint` over the rest (never black)
   that leaves clear what the element has opened (its drawn `data-tour-part`s, such as the store search's
   results, so the list the visitor picks from never looks disabled),
-  and a bubble of thick cream glass beside it with the sentence, "Klar" on the last step and "Hoppa över
-  guiden". Ring and bubble are manual popovers in the top layer; while the drawer
-  is open they go inside it, opened after it, so they are above it and not inert. The bubble is placed by
-  script each frame (it follows scrolls, resizes, transitions), faces the element, stays inside the screen
-  and clear of the tab bar, and the element scrolls into view with room for it.
+  and a bubble of thick cream glass beside it with the sentence, "Nästa" ("Klar" on the last step) and "Hoppa
+  över guiden". Ring and bubble are manual popovers in the top layer; while the drawer
+  is open they go inside it, opened after it, so they are above it and not inert. They are placed by script each
+  frame (they follow scrolls, resizes, transitions) and laid on the page (`position: absolute`, `put`), so they
+  move with the page as the element does: with its keyboard up, Safari on an iPhone moved fixed boxes off the
+  store search. Fixed only beside an element in the tab bar, and for the bubble waiting at an edge. The bubble
+  faces the element and what it has opened (the search results), never over them, and stays inside what the
+  screen shows (`visualViewport`, so above the keyboard) and clear of the tab bar.
 - A bar the page scrolls under is marked `data-tour-cover` (the list's sticky toolbar). The ring, which is in
   the top layer, is clipped to between that bar's bottom, when stuck, and the tab bar, so it goes under them as
-  the element does; the tint's hole and the bubble keep to the same band. The scroll into view keeps the
-  element, and its card's "N på rea" tag, between the toolbar's height once stuck (measured: its sticky `top`
-  plus its height, never a fixed number) and the tab bar, and only scrolls up or down, in the element's own
-  scroller when it has one.
+  the element does; the tint's hole and the bubble keep to the same band.
 - On Handla's step and the rating there is no tint (`tint: false`): the visitor marks rows there, and tinted
   rows look disabled. Rows on their way off the list are never tour targets, or the tour would jump, and
   scroll, to the next one.
@@ -446,7 +447,9 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   too.
 - "Visa guiden" in the footer starts the tour over from the landing.
 - Every e2e test starts with the tour seen (`TOUR_DONE`, seeded by `playwright.config.ts`); `tour.spec.ts`
-  starts from nothing and walks all eleven steps with real taps, waiting out the timed ones.
+  starts from nothing and walks all eleven steps with a finger (`tests/e2e/finger.ts`): on each, "Nästa" is
+  there, the page stands still, the ring is on its element and the bubble off what is tapped. Check phones with
+  the project skill [`.claude/skills/mobile-test/SKILL.md`](.claude/skills/mobile-test/SKILL.md).
 
 ### Layout
 
@@ -527,7 +530,9 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   - List the details settled from existing patterns in the PR, so the owner can check them afterwards.
   - Work handed to an agent carries the owner's answers in its brief. The agent follows the same line and
     stops to ask only about a bigger decision.
-- Before pushing: `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e`.
+- Before pushing: `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e`. After a change a
+  visitor sees or touches, also the project skill `mobile-test` (`npm run test:mobile`, `npm run tour:shots`,
+  and the owner's iPhone).
 - Linux WebKit (CI, the Playwright Docker image) paints on the CPU in e2e (`WEBKIT_SKIA_ENABLE_CPU_RENDERING` in
   `playwright.config.ts`). On its default GPU path, without a GPU, the page drew no frame for 5-6 s at a time
   while its scripts ran on, and the store pick in `build.spec.ts` failed 10 of 12 runs.

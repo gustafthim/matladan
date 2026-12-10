@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent, type Ref } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type Ref } from "react";
 import { DAYS, fillWeek, MEALS, remaining, SLOTS, totalPortions, weekDates, type Plan, type SlotId } from "@/lib/plan/plan";
 import { dropped, placedTotal, stackEdges, stillChosen, type DragSource } from "@/lib/plan/placing";
 import { useBumpOnChange } from "@/lib/motion/feedback";
@@ -8,7 +8,6 @@ import type { Recipe } from "@/lib/recipes/client";
 import { recipeKind } from "@/lib/recipes/emoji";
 import { cardTone } from "@/lib/recipes/tone";
 import { tourEvent } from "@/lib/tour/useTour";
-import { viewPart } from "@/lib/viewMoves";
 import { DishIcon } from "./DishIcon";
 import { useDragToSlot, type Drag } from "./useDragToSlot";
 import styles from "./WeekPlanner.module.css";
@@ -32,11 +31,13 @@ export function WeekPlanner({ plan, update, find }: { plan: Plan; update: Update
   const { drag, handlers, clickWasDrag } = useDragToSlot(area, ghost, (source, target) => {
     update((next) => dropped(next, source, target));
     setChosen(null);
-    // The tour's "Dra en matlåda till en dag" waits for a lunchbox from a stack on a day.
-    if (target && target !== "stacks" && !source.from) tourEvent("slot-placed");
   });
   const total = totalPortions(plan);
   const out = placedTotal(plan);
+  // The tour's "Dra en matlåda till en dag" stays until every lunchbox is on a day.
+  useEffect(() => {
+    if (total > 0 && out === total) tourEvent("week-placed");
+  }, [out, total]);
   const canFill = out < total && SLOTS.some((slot) => !plan.slots[slot]);
   // The stack chosen a moment ago may have run out since, by "Fyll veckan" or a count lowered.
   const current = stillChosen(plan, chosen);
@@ -46,7 +47,6 @@ export function WeekPlanner({ plan, update, find }: { plan: Plan; update: Update
     const next = dropped(plan, { recipeId: current, from: null }, { slot });
     update(() => next);
     setChosen(stillChosen(next, current));
-    tourEvent("slot-placed");
   }
 
   function choose(recipeId: string) {
@@ -65,6 +65,7 @@ export function WeekPlanner({ plan, update, find }: { plan: Plan; update: Update
       aria-labelledby="calendar-title"
       data-tour="calendar"
       data-choosing={current ? "" : undefined}
+      data-dragging={drag ? "" : undefined}
       onKeyDown={cancel}
     >
       <h2 id="calendar-title" className={styles.visuallyHidden}>
@@ -231,7 +232,9 @@ function Slot({ slot, label, meal, recipeId, recipe, chosen, aimed, handlers, on
             face.current?.focus();
           }}
         >
-          <span aria-hidden="true">✕</span>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M4 4l8 8M12 4l-8 8" />
+          </svg>
         </button>
       )}
     </div>
@@ -263,10 +266,10 @@ function Stacks({ plan, find, chosen, takesBack, aimed, showDragTag, handlers, o
     <div
       className={styles.stacks}
       data-tour="stacks"
+      data-tour-floor
       data-drop="stacks"
       data-takes-back={takesBack ? "" : undefined}
       data-aimed={aimed ? "" : undefined}
-      {...viewPart("vecka-stacks")}
     >
       <p className={styles.hint} aria-live="polite">
         {chosenTitle ? (

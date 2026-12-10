@@ -40,6 +40,22 @@ describe("view transitions", () => {
     expect(globals).toMatch(new RegExp(`\\[data-view-part="${part}"\\] \\{\\s+view-transition-name: ${part};`));
     expect(globals).toContain(`::view-transition-new(${part})`);
   });
+
+  // Chromium drew an arriving glass part's backdrop filter at full strength while the part was still at opacity 0:
+  // the store's pane came in as a pale block over the leaving Handla.
+  it("frosts nothing behind a view part while it is a layer", () => {
+    expect(globals).toMatch(
+      /:root:active-view-transition-type\(nav-forward, nav-tab-next, nav-tab-prev\) \[data-view-part\] \{\s+-webkit-backdrop-filter: none;\s+backdrop-filter: none;/,
+    );
+  });
+
+  // The footer sits higher on a short view: drawn with the page underneath, it showed at its new place over the
+  // leaving view's cards.
+  it("brings the footer with the view", () => {
+    const layout = readFileSync(join(import.meta.dirname, "layout.tsx"), "utf8");
+    expect(layout).toMatch(/<footer [^>]*data-page-footer/);
+    expect(globals).toMatch(/\[data-page-footer\] \{\s+view-transition-name: page-footer;/);
+  });
 });
 
 describe("views that come in whole", () => {

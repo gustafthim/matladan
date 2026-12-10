@@ -34,7 +34,7 @@ export function activeStep(progress: Progress, view: View): Active | null {
   return { step, last: after(step.id) === "done" };
 }
 
-/** The tour a step on: by "Klar", by its time, or past a step the view has no place for. */
+/** The tour a step on: by "Nästa" or "Klar", or past a step the view has no place for. */
 export function advance(progress: Progress): Progress {
   if (isOver(progress.main)) return progress;
   const step = stepById(progress.main);

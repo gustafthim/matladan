@@ -6,7 +6,7 @@ export type TourEvent =
   | "recipe-opened"
   | "recipe-closed"
   | "added"
-  | "slot-placed"
+  | "week-placed"
   | "home"
   | "cart"
   | "all-done"
@@ -47,14 +47,7 @@ export interface Step {
   text: string;
   /** Two choices under the sentence, left and right, when either is right. */
   hints?: readonly [Hint, Hint];
-  /** Shows "Klar": only the tour's last step waits for the visitor to say so. */
-  next?: boolean;
-  /**
-   * Moves on by itself this many milliseconds after it shows. The time stands still while the bubble is pointed
-   * at or one of its buttons has the focus, as the undo bar's does.
-   */
-  after?: number;
-  /** Doing this, or any of these, completes the step. */
+  /** Doing this, or any of these, completes the step, as "Nästa" does. */
   on?: TourEvent | readonly TourEvent[];
   /** Opening this view completes the step. */
   until?: View;
@@ -66,12 +59,10 @@ export interface Step {
    */
   skipWithout?: string;
   /**
-   * Scrolls this element to the top of the screen once the step shows, so what the visitor taps is in sight
-   * beside the bubble: Veckan's first days above the bubble over the stacks.
+   * Where the bubble goes when there is room on both sides; below unless said. "top": at the top of the screen,
+   * with no arrow, off what the step is about (the days to drop on).
    */
-  scrollTop?: string;
-  /** Where the bubble goes when there is room on both sides; below unless said. */
-  side?: "above" | "below";
+  side?: "above" | "below" | "top";
   /** How the rest of the screen looks: tinted (the default), dimmed further as a spotlight, or left as it is. */
   tint?: "dim" | false;
   /**
@@ -83,19 +74,11 @@ export interface Step {
   counter?: true;
   /** A short film above the sentence: a lunchbox dragged onto a day. */
   film?: true;
-  /**
-   * Captions on the list's first rows instead of a bubble (design lab D3c), one a row, typed out as the guide
-   * scrolls the list past them. No tint and no ring: any card is right.
-   */
-  captions?: readonly string[];
+  /** Out of sight while a lunchbox is on its way to a day (held, or a stack chosen), so every day shows. */
+  asideWhilePlacing?: true;
 }
 
-/** "A few seconds": as long as the undo bar stays, enough to read a sentence. */
-export const FEW_SECONDS = 5000;
-/** "A moment". */
-export const A_MOMENT = 3000;
-
-/** The tour, in order, from the store search to cooking at home. Every step moves on by itself except the last. */
+/** The tour, in order, from the store search to cooking at home. Each moves on with "Nästa" ("Klar" on the last). */
 export const STEPS: readonly Step[] = [
   {
     id: "store",
@@ -111,16 +94,15 @@ export const STEPS: readonly Step[] = [
     view: "matlador",
     targets: ["own"],
     text: "Har du egna fynd? Byt här.",
-    after: FEW_SECONDS,
   },
   {
     id: "lunchboxes",
     view: "matlador",
     targets: ["recipe"],
-    text: "Vilken som helst går bra. Tryck på den du vill laga.",
-    captions: ["Vilken som helst går bra.", "Tryck på den du vill laga."],
+    text: "Tryck på en av maträtterna du vill laga!",
+    side: "above",
     on: "recipe-opened",
-    tint: false,
+    tint: "dim",
   },
   {
     id: "add",
@@ -143,27 +125,26 @@ export const STEPS: readonly Step[] = [
     view: "vecka",
     targets: ["calendar"],
     text: "Här planerar du veckan, om du vill. Du behöver inte fylla alla dagar.",
-    after: FEW_SECONDS,
     tint: "dim",
   },
   {
     id: "place",
     view: "vecka",
-    // The spotlight moves on to the stacks, with the bubble above them, under the days' first rows.
+    // The ring on the stacks, the bubble at the top of the screen, and the days untinted, their empty slots drawn
+    // as places to drop. The step stays until every lunchbox is on a day, or Nästa.
     targets: ["stacks"],
     text: "Dra en matlåda till en dag, eller tryck på den och sen på dagen.",
     film: true,
-    on: "slot-placed",
-    side: "above",
-    scrollTop: "calendar",
-    tint: "dim",
+    asideWhilePlacing: true,
+    on: "week-placed",
+    side: "top",
+    tint: false,
   },
   {
     id: "fill-week",
     view: "vecka",
     targets: ["fill-week"],
     text: "Tryck Fyll veckan så läggs resten ut.",
-    after: A_MOMENT,
     skipWithout: "calendar",
     tint: "dim",
   },
@@ -187,8 +168,6 @@ export const STEPS: readonly Step[] = [
     on: "all-done",
     counter: true,
     peek: true,
-    // Where the visitor marks rows, tinted rows would look disabled.
-    tint: false,
   },
   {
     id: "cost",
@@ -219,7 +198,6 @@ export const STEPS: readonly Step[] = [
     view: "laga",
     targets: ["cook"],
     text: "Här hittar du recepten. Ta bort kortet när du är klar.",
-    next: true,
   },
 ];
 
@@ -246,6 +224,17 @@ export function stepById(id: string): Step | undefined {
 /** Whether doing this completes the step. */
 export function waitsFor(step: Step, event: TourEvent): boolean {
   return Array.isArray(step.on) ? step.on.includes(event) : step.on === event;
+}
+
+/** The step after this one, if any. */
+export function stepAfter(step: Step): Step | undefined {
+  return STEPS[STEPS.indexOf(step) + 1];
+}
+
+/** The path of a view, the way back from `viewOf`. */
+export function pathOf(view: View): string {
+  if (view === "start") return "/";
+  return view === "matlador" ? "/matlador/" : `/matlador/${view}/`;
 }
 
 /** The view for a path ("/matlador/vecka/"), with or without the trailing slash; null for any other page. */

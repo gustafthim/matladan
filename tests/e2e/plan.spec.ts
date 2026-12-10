@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import { finger } from "./finger";
 import { pickStore, tab, transitionsDone } from "./helpers";
 
 // The live flow runs against the mocked API (scripts/e2e.mjs builds with https://api.e2e.test) and the mock offers of
@@ -397,6 +398,18 @@ test("ett finger som håller högen drar matlådan, men ett finger som rör sig 
   await touchDrag(page, tuesday, tuesday, stack(page, "Kycklingwok"));
   await expect(slot(page, "Tisdag lunch")).toHaveAccessibleName("Tisdag lunch, tom");
   await expect(placedCount(page)).toHaveText("0 av 4 utlagda");
+});
+
+test("ett riktigt finger lyfter matlådan från högen och lägger den på en dag ovanför", async ({ page }, testInfo) => {
+  const f = await finger(page, testInfo);
+  test.skip(!f.gestures, "Touch gestures run in Chromium only");
+  await weekWithWok(page);
+  const tuesday = slot(page, "Tisdag lunch");
+  await expect(tuesday).toBeInViewport();
+  // On its way up the finger crosses the edge above the stacks: the week stays put under it.
+  await f.drag(stack(page, "Kycklingwok"), tuesday);
+  await expect(slot(page, "Tisdag lunch")).toHaveAccessibleName("Tisdag lunch, Kycklingwok");
+  await expect(placedCount(page)).toHaveText("1 av 4 utlagda");
 });
 
 test.describe("inköpslistan", () => {

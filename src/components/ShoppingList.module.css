@@ -71,6 +71,8 @@
   text-transform: uppercase;
   letter-spacing: var(--tracking-label);
   color: var(--ink-muted);
+  /* Room for the tour's ring round the first row, which would cut through the label. */
+  margin-bottom: 6px;
 }
 
 /* An extra store near the chosen one ("Handla där också"): its rows are bought there, so the card has the

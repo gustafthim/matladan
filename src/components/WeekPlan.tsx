@@ -144,7 +144,7 @@ function Summary({
   if (totals.cost === 0) return null;
   const about = totals.exact ? "" : "≈ ";
   return (
-    <dl className={styles.summary} aria-label="Veckans kostnad">
+    <dl className={styles.summary} aria-label="Veckans kostnad" {...viewPart("vecka-costs")}>
       <div className={styles.figure}>
         {totals.exact ? (
           <dt className={styles.visuallyHidden}>Veckan kostar</dt>

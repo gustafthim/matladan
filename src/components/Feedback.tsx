@@ -108,11 +108,11 @@ function Bubble({
   }
 
   return (
-    <div className={styles.ask} data-tour="rating" {...viewPart("klart-rating")}>
+    <div className={styles.ask} {...viewPart("klart-rating")}>
       {/* A static export has no image optimiser; the figure is a small SVG. Decoration: the bubble says it all. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className={styles.developer} src={DEVELOPER} alt="" width={180} height={232} draggable={false} />
-      <section className={styles.bubble} aria-labelledby={titleId}>
+      <section className={styles.bubble} aria-labelledby={titleId} data-tour="rating">
         <h2 id={titleId} className={styles.heading}>
           Hur gick handlingen?
         </h2>

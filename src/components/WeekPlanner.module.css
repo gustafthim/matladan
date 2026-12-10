@@ -130,7 +130,8 @@
 }
 
 /* With a stack chosen, every empty slot says it takes a lunchbox. */
-.planner[data-choosing] .slot:not([data-filled]) {
+.planner[data-choosing] .slot:not([data-filled]),
+:global(html:has([data-tour-step="place"])) .slot:not([data-filled]) {
   border-color: var(--tomato);
 }
 
@@ -179,8 +180,12 @@
 }
 
 .clear:focus-visible {
+  outline: none;
+}
+
+.clear:focus-visible svg {
   outline: 3px solid var(--tomato);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
 .faceInner {
@@ -192,10 +197,16 @@
   gap: 6px;
 }
 
-/* Room for the ✕ in the corner. */
+/* Room for the ✕ at the end. */
 .slot[data-filled] .faceInner {
-  padding-right: 12px;
+  padding-right: 24px;
   justify-content: start;
+  gap: 4px;
+}
+
+.slot[data-filled] .slotIcon {
+  width: 20px;
+  height: 20px;
 }
 
 .plus {
@@ -219,38 +230,47 @@
   line-height: 1.15;
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
-  hyphens: auto;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
 
-/* The ✕ that takes the lunchbox off its day: a small round mark on the slot's corner, so the name keeps the width.
-   Its tap area is the mark, 26px, over WCAG's 24px. */
+/* The ✕ that takes the lunchbox off its day: Laga's ✕ in the slot's right end, a 24px mark in a tap area the slot's
+   full height. */
 .clear {
   --press-to: var(--press-small);
   position: absolute;
-  top: -9px;
-  right: -9px;
+  top: 0;
+  right: 0;
+  bottom: 0;
   z-index: 1;
-  width: 26px;
-  height: 26px;
+  width: 34px;
   padding: 0;
   display: grid;
   place-items: center;
-  font: inherit;
-  font-size: 0.8125rem;
-  line-height: 1;
   color: var(--ink);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.clear svg {
+  width: 24px;
+  height: 24px;
+  padding: 6px;
   background: var(--cream);
   border: 1.5px solid var(--ink-muted);
   border-radius: 50%;
   box-shadow: var(--shadow-row);
-  cursor: pointer;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
 }
 
 @media (hover: hover) {
-  .clear:hover {
+  .clear:hover svg {
     border-color: var(--ink);
   }
 }

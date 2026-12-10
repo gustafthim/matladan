@@ -3,14 +3,14 @@
    script sets where they are. Nothing in them takes a tap meant for the page, except the bubble's buttons. */
 
 .ring {
-  position: fixed;
+  position: absolute;
   inset: auto;
   margin: 0;
   padding: 0;
   overflow: visible;
   background: transparent;
   border: 0;
-  border-radius: calc(var(--radius) * 2);
+  border-radius: var(--around-radius, calc(var(--radius) * 2));
   outline: 3px solid var(--tomato);
   outline-offset: 0;
   pointer-events: none;
@@ -19,16 +19,26 @@
 /* The tint: a clear box around the element and what it has opened (Tour.tsx), its shadow spread over the rest
    of the screen. A step can leave it out: where the visitor marks rows, it would make the list look disabled. */
 .tint {
-  position: fixed;
+  position: absolute;
   inset: auto;
   margin: 0;
   padding: 0;
   overflow: visible;
   background: transparent;
   border: 0;
-  border-radius: calc(var(--radius) * 2);
+  border-radius: var(--around-radius, calc(var(--radius) * 2));
   box-shadow: 0 0 0 100vmax var(--tint);
   pointer-events: none;
+}
+
+.tint[data-cut~="top"] {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.tint[data-cut~="bottom"] {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
 .tint[data-tour-tint="off"] {
@@ -41,7 +51,7 @@
 }
 
 .bubble {
-  position: fixed;
+  position: absolute;
   inset: auto;
   top: 0;
   left: 0;
@@ -71,14 +81,59 @@
     visibility 220ms;
 }
 
-/* No room on the side the step keeps to (Tour.tsx): out of sight, rather than over the rows. */
-.bubble[data-away] {
-  visibility: hidden;
-  opacity: 0;
+/* Above its element, its shadow on the table would fall on the element and darken what to tap: only a short one. */
+.bubble[data-side="above"] {
+  box-shadow:
+    inset 0 1px 0 var(--sheen),
+    inset 0 0 0 1px color-mix(in srgb, var(--cream) 30%, transparent),
+    inset 0 -14px 28px -18px color-mix(in srgb, var(--ink) 30%, transparent),
+    0 -6px 18px color-mix(in srgb, var(--ink) 25%, transparent);
 }
 
-/* It arrives from a little toward the element it points at. */
+/* While the view changes, or a drawer grows or leaves (`data-tour-wait`), the guide steps aside, so nothing slides
+   in under it, and fades back in once all stands still. */
+:global(:root:is(:active-view-transition, [data-tour-wait])) .ring,
+:global(:root:is(:active-view-transition, [data-tour-wait])) .tint,
+:global(:root:is(:active-view-transition, [data-tour-wait])) .bubble {
+  /* Not hidden: the bubble keeps the focus it takes, so a screen reader reads the step at once. */
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
+}
+
+.ring,
+.tint {
+  transition: opacity 220ms ease-out;
+}
+
+/* Back once the lunchbox is down or let go. */
+:global(html:has([data-tour~="calendar"]:is([data-choosing], [data-dragging]))) [data-aside] {
+  visibility: hidden;
+}
+
+/* Laid on the page, so they move with it as the element does (Tour.tsx, `put`); fixed beside an element that is. */
+.ring[data-cut-top] {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.ring[data-cut-bottom] {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.ring[data-anchor="fixed"],
+.tint[data-anchor="fixed"],
+.bubble[data-anchor="fixed"] {
+  position: fixed;
+}
+
+/* It arrives from a little toward the element it points at, and its ring with it. */
 @starting-style {
+  .ring:popover-open {
+    opacity: 0;
+  }
+
   .bubble:popover-open {
     opacity: 0;
     translate: 0 -6px;
@@ -108,16 +163,17 @@
 /* The film before "Dra en matlåda till en dag": a day with two empty slots, a stack under it, and a lunchbox
    that lifts off the stack and lands on the first slot, once. The sentence comes in as it lands. */
 /* Small, so the bubble leaves the days free to tap on a phone. */
+/* One row, so the bubble stays clear of the days it is about: the stack, then Monday. */
 .film {
   position: relative;
-  width: 180px;
-  height: 70px;
-  margin: 0 auto 8px;
+  width: 250px;
+  height: 30px;
+  margin: 0 auto 10px;
 }
 
 .filmDay {
   position: absolute;
-  inset: 0 0 auto;
+  inset: 0 0 auto 70px;
   height: 30px;
   padding: 5px;
   display: grid;
@@ -149,21 +205,21 @@
 }
 
 .filmStack {
-  left: 62px;
-  bottom: 0;
+  left: 0;
+  bottom: 5px;
   background: var(--cream-shade);
   box-shadow: 0 -4px 0 -1px var(--oat), var(--shadow-row);
 }
 
 .filmCard {
-  left: 62px;
-  bottom: 2px;
+  left: 0;
+  bottom: 7px;
   background: var(--tomato);
   box-shadow: var(--shadow-card);
   animation: film-drag 2200ms var(--ease-standard) 300ms both;
 }
 
-/* Up off the stack, across to Monday's lunch, and down into it. */
+/* Up off the stack, across to Monday's lunch, and down into it (its slot starts 110px in, 65px wide). */
 @keyframes film-drag {
   0% {
     translate: 0 0;
@@ -176,12 +232,12 @@
   }
 
   75% {
-    translate: -17px -45px;
+    translate: 114px -10px;
     scale: 1.08;
   }
 
   100% {
-    translate: -17px -43px;
+    translate: 114px 2px;
     scale: 1;
   }
 }
@@ -198,47 +254,6 @@
   to {
     opacity: 1;
   }
-}
-
-/* The recipe step's captions (design lab D3c): glass notes over the top of a row of cards, scrolling with the
-   list under the sticky toolbar, each typing itself out. */
-.caption {
-  position: absolute;
-  z-index: 3;
-  padding: 12px 16px 4px;
-  color: var(--ink);
-  font-size: 1.125rem;
-  line-height: 1.4;
-  background: var(--glass-thick);
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius);
-  box-shadow: var(--glass-shadow);
-  outline: none;
-}
-
-.captionArrow {
-  position: absolute;
-  left: 50%;
-  bottom: -8px;
-  width: 14px;
-  height: 14px;
-  translate: -50% 0;
-  rotate: 45deg;
-  background: var(--glass-thick);
-  border: 1px solid var(--glass-border);
-  border-top: 0;
-  border-left: 0;
-}
-
-.captionText {
-  font-weight: 500;
-}
-
-/* The letters still to type keep their room, so the note never grows as it types. */
-.captionGhost {
-  visibility: hidden;
 }
 
 /* A step's two choices side by side, each under its way: Hemma to the left, I korgen to the right. */
@@ -298,6 +313,10 @@
   border-bottom: 0;
 }
 
+.bubble[data-side="top"] .arrow {
+  display: none;
+}
+
 .bubble[data-side="above"] .arrow {
   bottom: -8px;
   border-top: 0;
@@ -351,6 +370,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ring,
+  .tint,
   .bubble,
   .skip,
   .next {
@@ -364,7 +385,7 @@
 
   /* The film's last frame: the lunchbox on Monday's lunch. */
   .filmCard {
-    translate: -17px -43px;
+    translate: 114px 2px;
   }
 }
 

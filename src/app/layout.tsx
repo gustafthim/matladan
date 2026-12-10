@@ -34,7 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </div>
           </header>
           {children}
-          <footer className={styles.footer}>
+          <footer className={styles.footer} data-page-footer="">
             <TourRestart />
             <Credits />
           </footer>

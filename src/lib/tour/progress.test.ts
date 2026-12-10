@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { activeStep, advance, arrive, parseMain, receive, restart, skip, START, type Progress } from "./progress";
-import { A_MOMENT, FEW_SECONDS, stepById, STEPS, viewOf } from "./steps";
+import { pathOf, stepById, STEPS, viewOf } from "./steps";
 
 const at = (main: Progress["main"]): Progress => ({ main });
 
@@ -28,7 +28,7 @@ describe("the steps", () => {
     expect(STEPS.map((step) => step.text)).toEqual([
       "Sök på din butik.",
       "Har du egna fynd? Byt här.",
-      "Vilken som helst går bra. Tryck på den du vill laga.",
+      "Tryck på en av maträtterna du vill laga!",
       "Lägg i varukorgen.",
       "Tryck här och se veckan.",
       "Här planerar du veckan, om du vill. Du behöver inte fylla alla dagar.",
@@ -41,28 +41,29 @@ describe("the steps", () => {
       "Tryck Laga mat när du ska laga matlådorna.",
       "Här hittar du recepten. Ta bort kortet när du är klar.",
     ]);
-    expect(stepById("lunchboxes")?.captions).toEqual(["Vilken som helst går bra.", "Tryck på den du vill laga."]);
+    expect(stepById("lunchboxes")?.side).toBe("above");
   });
 
-  it("each have a target and move on by themselves, except the last, which waits for Klar", () => {
+  it("each have a target, and the ones with nothing to do wait for Nästa alone", () => {
     for (const step of STEPS) {
       expect(step.targets.length, step.id).toBeGreaterThan(0);
-      expect(Boolean(step.after || step.on || step.until), step.id).toBe(step !== STEPS[STEPS.length - 1]);
-      expect(Boolean(step.next), step.id).toBe(step === STEPS[STEPS.length - 1]);
     }
-  });
-
-  it("move on by time where the owner said so: a few seconds, and a moment", () => {
-    expect(STEPS.filter((step) => step.after).map((step) => [step.id, step.after])).toEqual([
-      ["own", FEW_SECONDS],
-      ["plan", FEW_SECONDS],
-      ["fill-week", A_MOMENT],
+    expect(STEPS.filter((step) => !step.on && !step.until).map((step) => step.id)).toEqual([
+      "own",
+      "plan",
+      "fill-week",
+      "cook",
     ]);
   });
 
-  it("dim the rest of Veckan as a spotlight, step by step, and leave the list and the rating untinted", () => {
-    expect(STEPS.filter((step) => step.tint === "dim").map((step) => step.id)).toEqual(["plan", "place", "fill-week"]);
-    for (const id of ["lunchboxes", "mark", "rating"]) expect(stepById(id)?.tint, id).toBe(false);
+  it("dim the rest around the first recipe and Veckan's parts as a spotlight, and leave the days to drop on untinted", () => {
+    expect(STEPS.filter((step) => step.tint === "dim").map((step) => step.id)).toEqual([
+      "lunchboxes",
+      "plan",
+      "fill-week",
+    ]);
+    expect(stepById("place")?.tint).toBe(false);
+    expect(stepById("rating")?.tint).toBe(false);
   });
 
   it("skip Fyll veckan and the rating when the view has no place for them", () => {
@@ -75,6 +76,14 @@ describe("the steps", () => {
     expect(new Set(ids).size).toBe(ids.length);
     for (const step of STEPS.filter((candidate) => candidate.back)) {
       expect(ids.indexOf(step.back!.to)).toBeLessThan(ids.indexOf(step.id));
+    }
+  });
+});
+
+describe("pathOf", () => {
+  it("is the way back from viewOf for every view", () => {
+    for (const view of ["start", "matlador", "vecka", "handla", "laga", "klart"] as const) {
+      expect(viewOf(pathOf(view))).toBe(view);
     }
   });
 });
@@ -160,7 +169,7 @@ describe("receive", () => {
   it("completes the step that waits for what the visitor did", () => {
     expect(receive(at("lunchboxes"), "recipe-opened").main).toBe("add");
     expect(receive(at("add"), "added").main).toBe("week");
-    expect(receive(at("place"), "slot-placed").main).toBe("fill-week");
+    expect(receive(at("place"), "week-placed").main).toBe("fill-week");
     expect(receive(at("rating"), "rated").main).toBe("cook-link");
   });
 
@@ -176,7 +185,7 @@ describe("receive", () => {
   });
 
   it("ignores what no step waits for, and what comes after the tour", () => {
-    expect(receive(at("plan"), "slot-placed")).toEqual(at("plan"));
+    expect(receive(at("plan"), "week-placed")).toEqual(at("plan"));
     expect(receive(at("shop"), "all-done")).toEqual(at("shop"));
     expect(receive(at("done"), "cart")).toEqual(at("done"));
   });

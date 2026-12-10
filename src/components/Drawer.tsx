@@ -203,6 +203,13 @@ function onCard(dialog: HTMLElement, card: DOMRect): string {
   return `translate(${card.left - box.left}px, ${card.top - box.top}px) ${scale}`;
 }
 
+/** The card's round corners on the drawer laid over it, undoing the stretch, so it starts as the card's shape. */
+function cardCorners(dialog: HTMLElement, card: DOMRect): string {
+  const box = dialog.getBoundingClientRect();
+  const corner = parseFloat(getComputedStyle(dialog).getPropertyValue("--radius-card")) || 0;
+  return `${(corner * box.width) / card.width}px / ${(corner * box.height) / card.height}px`;
+}
+
 /** Ends the last shrink, which holds the drawer, and its content's fade, on the card. */
 function settle(dialog: HTMLDialogElement) {
   for (const element of [dialog, dialog.firstElementChild]) {
@@ -227,15 +234,15 @@ function drawerEase(dialog: HTMLElement): string {
 function grow(dialog: HTMLDialogElement, card: DOMRect) {
   dialog.animate(
     [
-      { transform: onCard(dialog, card), opacity: 0 },
+      { transform: onCard(dialog, card), borderRadius: cardCorners(dialog, card), opacity: 0 },
       { opacity: 1, offset: 0.15 },
-      { transform: "none", opacity: 1 },
+      { transform: "none", borderRadius: getComputedStyle(dialog).borderRadius, opacity: 1 },
     ],
     { duration: GROW_MS, easing: drawerEase(dialog) },
   );
   dialog.firstElementChild?.animate([{ opacity: 0 }, { opacity: 1 }], {
     duration: 240,
-    delay: 200,
+    delay: 90,
     easing: "ease-out",
     fill: "backwards",
   });

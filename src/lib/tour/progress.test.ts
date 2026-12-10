@@ -56,13 +56,13 @@ describe("the steps", () => {
     ]);
   });
 
-  it("dim the rest around the first recipe and Veckan's parts as a spotlight, and leave the rating untinted", () => {
+  it("dim the rest around the first recipe and Veckan's parts as a spotlight, and leave the days to drop on untinted", () => {
     expect(STEPS.filter((step) => step.tint === "dim").map((step) => step.id)).toEqual([
       "lunchboxes",
       "plan",
-      "place",
       "fill-week",
     ]);
+    expect(stepById("place")?.tint).toBe(false);
     expect(stepById("rating")?.tint).toBe(false);
   });
 
@@ -169,7 +169,7 @@ describe("receive", () => {
   it("completes the step that waits for what the visitor did", () => {
     expect(receive(at("lunchboxes"), "recipe-opened").main).toBe("add");
     expect(receive(at("add"), "added").main).toBe("week");
-    expect(receive(at("place"), "slot-placed").main).toBe("fill-week");
+    expect(receive(at("place"), "week-placed").main).toBe("fill-week");
     expect(receive(at("rating"), "rated").main).toBe("cook-link");
   });
 
@@ -185,7 +185,7 @@ describe("receive", () => {
   });
 
   it("ignores what no step waits for, and what comes after the tour", () => {
-    expect(receive(at("plan"), "slot-placed")).toEqual(at("plan"));
+    expect(receive(at("plan"), "week-placed")).toEqual(at("plan"));
     expect(receive(at("shop"), "all-done")).toEqual(at("shop"));
     expect(receive(at("done"), "cart")).toEqual(at("done"));
   });

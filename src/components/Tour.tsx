@@ -205,6 +205,7 @@ function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
         className={styles.bubble}
         data-aside={step.asideWhilePlacing ? "" : undefined}
         data-tour-bubble=""
+        data-tour-step={step.id}
         onKeyDown={keyDown}
       >
         <span className={styles.arrow} aria-hidden="true" />
@@ -420,7 +421,7 @@ function shownBand(target: HTMLElement): { top: number; bottom: number } {
   return { top: Math.max(coverBottom(target), shownTop), bottom: Math.min(bottomOf(target), shownBottom) };
 }
 
-type Side = "above" | "below";
+type Side = "above" | "below" | "top";
 
 interface Spot {
   side: Side;
@@ -435,6 +436,7 @@ interface Spot {
  * edge, pointing towards it: the guide never scrolls the page itself.
  */
 function bubbleSpot(around: Box, height: number, band: { top: number; bottom: number }, prefer: Side): Spot {
+  if (prefer === "top") return { side: "top", top: band.top + EDGE, away: false };
   if (around.bottom <= band.top) return { side: "below", top: band.top + EDGE, away: true };
   if (around.top >= band.bottom) return { side: "above", top: band.bottom - height - EDGE, away: true };
   const room = { below: band.bottom - around.bottom - GAP - EDGE, above: around.top - GAP - EDGE - band.top };
@@ -527,10 +529,17 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(value, max));
 }
 
-/** The bottom of the screen for the coach mark: the tab bar's top, unless it points at the tab bar or the drawer is open. */
+/**
+ * The bottom of the screen for the coach mark: the tab bar's top, unless it points at the tab bar or the drawer is
+ * open, and above a sheet that floats over the element (`data-tour-floor`, Veckan's stacks) unless it points into it.
+ */
 function bottomOf(target: HTMLElement): number {
   const bar = document.querySelector("[data-tab-bar]");
-  return bar && !bar.contains(target) && !openDrawer() ? bar.getBoundingClientRect().top : window.innerHeight;
+  const screen = bar && !bar.contains(target) && !openDrawer() ? bar.getBoundingClientRect().top : window.innerHeight;
+  const floors = [...document.querySelectorAll<HTMLElement>("[data-tour-floor]")].filter(
+    (floor) => !floor.contains(target) && target.contains(floor),
+  );
+  return Math.min(screen, ...floors.map((floor) => floor.getBoundingClientRect().top));
 }
 
 /** The element itself when it is a link, or the first link in it. */

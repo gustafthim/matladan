@@ -125,16 +125,17 @@
 /* The film before "Dra en matlåda till en dag": a day with two empty slots, a stack under it, and a lunchbox
    that lifts off the stack and lands on the first slot, once. The sentence comes in as it lands. */
 /* Small, so the bubble leaves the days free to tap on a phone. */
+/* One row, so the bubble stays clear of the days it is about: the stack, then Monday. */
 .film {
   position: relative;
-  width: 180px;
-  height: 70px;
-  margin: 0 auto 8px;
+  width: 250px;
+  height: 30px;
+  margin: 0 auto 10px;
 }
 
 .filmDay {
   position: absolute;
-  inset: 0 0 auto;
+  inset: 0 0 auto 70px;
   height: 30px;
   padding: 5px;
   display: grid;
@@ -166,21 +167,21 @@
 }
 
 .filmStack {
-  left: 62px;
-  bottom: 0;
+  left: 0;
+  bottom: 5px;
   background: var(--cream-shade);
   box-shadow: 0 -4px 0 -1px var(--oat), var(--shadow-row);
 }
 
 .filmCard {
-  left: 62px;
-  bottom: 2px;
+  left: 0;
+  bottom: 7px;
   background: var(--tomato);
   box-shadow: var(--shadow-card);
   animation: film-drag 2200ms var(--ease-standard) 300ms both;
 }
 
-/* Up off the stack, across to Monday's lunch, and down into it. */
+/* Up off the stack, across to Monday's lunch, and down into it (its slot starts 110px in, 65px wide). */
 @keyframes film-drag {
   0% {
     translate: 0 0;
@@ -193,12 +194,12 @@
   }
 
   75% {
-    translate: -17px -45px;
+    translate: 114px -10px;
     scale: 1.08;
   }
 
   100% {
-    translate: -17px -43px;
+    translate: 114px 2px;
     scale: 1;
   }
 }
@@ -274,6 +275,10 @@
   border-bottom: 0;
 }
 
+.bubble[data-side="top"] .arrow {
+  display: none;
+}
+
 .bubble[data-side="above"] .arrow {
   bottom: -8px;
   border-top: 0;
@@ -340,7 +345,7 @@
 
   /* The film's last frame: the lunchbox on Monday's lunch. */
   .filmCard {
-    translate: -17px -43px;
+    translate: 114px 2px;
   }
 }
 

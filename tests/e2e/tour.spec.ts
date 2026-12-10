@@ -96,6 +96,13 @@ async function expectReadStep(page: Page, f: Finger, text: string) {
 }
 
 /** The guide is out of sight while a lunchbox is on its way to a day: no bubble, ring or tint. */
+/** The tint's hole ends above the stacks' sheet, so the stacks stay tinted. */
+async function expectTintAboveStacks(page: Page) {
+  const hole = (await tint(page).boundingBox())!;
+  const sheet = (await planner(page).locator("[data-tour-floor]").boundingBox())!;
+  expect(hole.y + hole.height).toBeLessThanOrEqual(sheet.y + 1);
+}
+
 async function expectGuideAside(page: Page) {
   await expect(bubble(page)).toBeHidden();
   await expect(page.locator("[data-tour-ring]")).toBeHidden();
@@ -306,13 +313,15 @@ test("turen går från startsidan till Laga med riktiga tryck, alla elva steg", 
   await f.tap(tab(page, "Veckan"));
   await expect(page.getByRole("heading", { name: "Planera veckan", exact: true })).toBeVisible();
 
-  // Veckan's three, a spotlight each.
+  // The days in a spotlight, the stacks under the tint, so nobody starts dragging yet.
   await expect(tint(page)).toHaveAttribute("data-tour-tint", "dim");
+  await expectStep(page, "Här planerar du veckan, om du vill. Du behöver inte fylla alla dagar.");
+  await expectTintAboveStacks(page);
   await expectReadStep(page, f, "Här planerar du veckan, om du vill. Du behöver inte fylla alla dagar.");
+  // The days untinted, free to drop on; the step stays until every lunchbox is on a day, or Nästa.
   await expectStep(page, "Dra en matlåda till en dag, eller tryck på den och sen på dagen.");
   await expectStill(page, "Dra en matlåda");
-  await expect(tint(page)).toHaveAttribute("data-tour-tint", "dim");
-  // The tint takes no taps: a lunchbox held and dragged onto a day, or a stack and then a day, moves the tour on.
+  await expect(tint(page)).toHaveAttribute("data-tour-tint", "off");
   await expectFree(stack(page));
   // Once a lunchbox is on its way, the guide steps aside, so a day behind the bubble is in sight and free.
   if (f.gestures) {
@@ -321,8 +330,11 @@ test("turen går från startsidan till Laga med riktiga tryck, alla elva steg", 
     await f.tap(stack(page));
     await expectGuideAside(page);
     await f.tap(await freeSlot(page));
+    // The stack stays chosen while it has lunchboxes left; let go of it to see the guide again.
+    await f.tap(stack(page));
   }
   await expect(placed(page)).toHaveText("1 av 4 utlagda");
+  await expectReadStep(page, f, "Dra en matlåda till en dag, eller tryck på den och sen på dagen.");
   await expectReadStep(page, f, "Tryck Fyll veckan så läggs resten ut.");
   await expectStep(page, "Tryck Handla när du ska handla.");
   await transitionsDone(page);

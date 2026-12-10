@@ -407,7 +407,7 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   scroll into view, no scrolling the list or the calendar). With its element out of sight above or below, the
   bubble waits at that edge of the screen, its arrow towards it (`bubbleSpot` in `Tour.tsx`).
 - The owner's eleven, in order: the store search; Mina fynd (the segmented control); the first recipe card; "Lägg i varukorgen"; the Veckan tab; Veckan's three ("Här planerar du veckan…", "Dra en matlåda till en
-  dag…" until a lunchbox is on a day, "Tryck Fyll veckan…"); the Handla tab; every row of the list; "Se vad det
+  dag…" until every lunchbox is on a day, "Tryck Fyll veckan…"); the Handla tab; every row of the list; "Se vad det
   kostade"; Klart's rating; "Laga mat"; Laga's card.
 - A step whose element the view hasn't got moves on at once (`skipWithout`, a marker that the view is ready):
   "Fyll veckan" with every lunchbox on a day (marker: the calendar), the rating when it isn't asked (answered
@@ -420,10 +420,16 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   follow a round element's corner and its `corner-shape` (`followCorners`), and a side a bar cuts off is straight.
 - A bubble nearly as wide as the content column (`FILL_COLUMN`) takes the whole column, the page's `main` or the
   open drawer's, so no control sticks out beside it.
-- Veckan's three dim the rest darker too, as a spotlight (`tint: "dim"`, `--tint-dim`), one part at a time: the
-  calendar, the stacks, "Fyll veckan". The tint takes no taps, so the days stay free to drop on. "Dra en
-  matlåda" starts with a short film above its sentence (`film`): a lunchbox lifts off a stack and lands on a
-  day, once, and the sentence fades in as it lands; under reduced motion it shows where it ends.
+- Veckan's three, the owner's calls:
+  - "Här planerar du veckan" spotlights the days (`tint: "dim"`, `--tint-dim`) and leaves the stacks' sheet
+    tinted, so nobody starts dragging yet: a sheet floating over the element (`data-tour-floor`) ends the shown
+    band, as the tab bar does.
+  - "Dra en matlåda" has no tint, its ring on the stacks, its bubble at the top of the screen with no arrow
+    (`side: "top"`), and every empty slot outlined in tomato while it lasts, so the days read as where to drop.
+    It stays until every lunchbox is on a day (`week-placed`), or Nästa. Its film, one row above the sentence:
+    a lunchbox lifts off a stack and lands on Monday's lunch, once, and the sentence fades in as it lands;
+    under reduced motion it shows where it ends.
+  - "Fyll veckan" spotlights the button. The tint takes no taps.
 - On Handla one step guides through every row, one at a time, and moves on when the list is done
   (`all-done`), or with "Nästa": the ring is on the first row still to mark, and the bubble counts them, "Vara 3 av 12"
   (`counter`, from the progress line's `data-done`/`data-total`), with both ways to mark it at once, "←

@@ -130,7 +130,8 @@
 }
 
 /* With a stack chosen, every empty slot says it takes a lunchbox. */
-.planner[data-choosing] .slot:not([data-filled]) {
+.planner[data-choosing] .slot:not([data-filled]),
+:global(html:has([data-tour-step="place"])) .slot:not([data-filled]) {
   border-color: var(--tomato);
 }
 

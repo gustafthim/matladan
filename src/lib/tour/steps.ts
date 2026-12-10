@@ -6,7 +6,7 @@ export type TourEvent =
   | "recipe-opened"
   | "recipe-closed"
   | "added"
-  | "slot-placed"
+  | "week-placed"
   | "home"
   | "cart"
   | "all-done"
@@ -58,8 +58,11 @@ export interface Step {
    * without what the step points at ("Fyll veckan" with every lunchbox on a day, the rating already answered).
    */
   skipWithout?: string;
-  /** Where the bubble goes when there is room on both sides; below unless said. */
-  side?: "above" | "below";
+  /**
+   * Where the bubble goes when there is room on both sides; below unless said. "top": at the top of the screen,
+   * with no arrow, off what the step is about (the days to drop on).
+   */
+  side?: "above" | "below" | "top";
   /** How the rest of the screen looks: tinted (the default), dimmed further as a spotlight, or left as it is. */
   tint?: "dim" | false;
   /**
@@ -127,14 +130,15 @@ export const STEPS: readonly Step[] = [
   {
     id: "place",
     view: "vecka",
-    // The spotlight moves on to the stacks, with the bubble above them, under the days' first rows.
+    // The ring on the stacks, the bubble at the top of the screen, and the days untinted, their empty slots drawn
+    // as places to drop. The step stays until every lunchbox is on a day, or Nästa.
     targets: ["stacks"],
     text: "Dra en matlåda till en dag, eller tryck på den och sen på dagen.",
     film: true,
     asideWhilePlacing: true,
-    on: "slot-placed",
-    side: "above",
-    tint: "dim",
+    on: "week-placed",
+    side: "top",
+    tint: false,
   },
   {
     id: "fill-week",

@@ -38,7 +38,6 @@ test.beforeEach(async ({ page }) => {
 });
 
 const bubble = (page: Page) => page.getByRole("dialog", { name: "Guide" });
-const captions = (page: Page) => page.getByRole("note", { name: "Guide" });
 const ideas = (page: Page) => page.getByRole("list", { name: "Matlådeidéer" }).getByRole("listitem");
 const progress = (page: Page) => page.getByRole("status").filter({ hasText: /klara$/ });
 const firstRow = (page: Page) => page.locator('li[data-side="list"]').first();
@@ -103,14 +102,14 @@ async function expectGuideAside(page: Page) {
   await expect(tint(page)).toBeHidden();
 }
 
-/** The recipe step's caption lies inside the top of the first card, 8px in, and leaves the dish's name whole. */
-async function expectOverFirstCard(page: Page) {
-  const [note, card] = [(await captions(page).boundingBox())!, (await ideas(page).first().boundingBox())!];
-  const name = (await ideas(page).first().locator("p").first().boundingBox())!;
-  expect(Math.abs(note.x - (card.x + 8))).toBeLessThan(2);
-  expect(Math.abs(note.width - (card.width - 16))).toBeLessThan(2);
-  expect(Math.abs(note.y - (card.y + 8))).toBeLessThan(2);
-  expect(note.y + note.height).toBeLessThanOrEqual(name.y);
+/** The recipe step: the bubble above the first card, its arrow down at it, the ring on it, the rest tinted. */
+async function expectAboveFirstCard(page: Page) {
+  const card = page.locator('[data-tour="recipe"]');
+  await expectRingOn(page, card);
+  await expect(bubble(page)).toHaveAttribute("data-side", "above");
+  const [box, at] = [(await bubble(page).boundingBox())!, (await card.boundingBox())!];
+  expect(box.y + box.height).toBeLessThanOrEqual(at.y);
+  await expect(tint(page)).not.toHaveCSS("box-shadow", "none");
 }
 
 /** The ring lies around the element, a few pixels out, wherever the page has moved. */
@@ -289,21 +288,13 @@ test("turen går från startsidan till Laga med riktiga tryck, alla elva steg", 
   await expectRingOn(page, page.locator('[data-tour="own"]'));
   await expectReadStep(page, f, "Har du egna fynd? Byt här.");
 
-  // The recipe step: one caption over the first card, no bubble and no tint, any card is right.
-  await expect(captions(page)).toHaveCount(1);
-  await expect(captions(page)).toContainText("Tryck på en av maträtterna du vill laga!");
-  await expect(captions(page).getByRole("button", { name: "Nästa" })).toBeVisible();
-  await expectOverFirstCard(page);
-  await keepScreen(page);
-  await expect(bubble(page)).toHaveCount(0);
-  await expect(tint(page)).toHaveCount(0);
-  const before = await page.evaluate(() => window.scrollY);
-  await page.waitForTimeout(2000);
-  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  // The recipe step: above the first card, the other recipes tinted; any card is right.
+  await expectStep(page, "Tryck på en av maträtterna du vill laga!");
+  await expectAboveFirstCard(page);
+  await expectStill(page, "Tryck på en av maträtterna du vill laga!");
   await transitionsDone(page);
   await f.tap(ideas(page).first().getByRole("link"));
   await expect(page.getByRole("dialog", { name: "Limesalsa 1" })).toBeVisible();
-  await expect(captions(page)).toHaveCount(0);
 
   await expectStep(page, "Lägg i varukorgen.");
   await f.tap(page.getByRole("button", { name: "Lägg i varukorgen" }));
@@ -385,7 +376,6 @@ test("turen går från startsidan till Laga med riktiga tryck, alla elva steg", 
     await open(page, label, heading);
     await transitionsDone(page);
     await expect(bubble(page)).toHaveCount(0);
-    await expect(captions(page)).toHaveCount(0);
   }
 });
 
@@ -394,8 +384,8 @@ test("varje steg går vidare med Nästa, också de man kan göra något i", asyn
   await chooseStore(page);
   await expectStep(page, "Har du egna fynd? Byt här.");
   await bubble(page).getByRole("button", { name: "Nästa" }).click();
-  await captions(page).first().getByRole("button", { name: "Nästa" }).click();
-  await expect(captions(page)).toHaveCount(0);
+  await expectStep(page, "Tryck på en av maträtterna du vill laga!");
+  await bubble(page).getByRole("button", { name: "Nästa" }).click();
   // "Lägg i varukorgen" is in the drawer: it shows once a recipe is open, and Nästa goes on from there too.
   await openRecipe(page);
   await expectStep(page, "Lägg i varukorgen.");
@@ -477,34 +467,30 @@ test("ett steg att läsa står kvar tills man trycker Nästa, längre än en und
   await expectStep(page, "Har du egna fynd? Byt här.");
   await page.waitForTimeout(6500);
   await expectStill(page, "Har du egna fynd? Byt här.");
-  await expect(captions(page)).toHaveCount(0);
   await bubble(page).getByRole("button", { name: "Nästa" }).click();
-  await expect(captions(page).first()).toBeVisible();
+  await expectStep(page, "Tryck på en av maträtterna du vill laga!");
 });
 
 test.describe("under reducerad rörelse", () => {
   test.use({ reducedMotion: "reduce" });
 
-  test("står receptstegets text hel över första kortet, och Escape där avslutar turen", async ({ page }) => {
+  test("står receptstegets bubbla ovanför första kortet, och Escape där avslutar turen", async ({ page }) => {
     await page.goto("./");
     await chooseStore(page);
     await tourAt(page, "lunchboxes");
     await expect(page.getByRole("heading", { name: "Veckans matlådor" })).toBeVisible();
 
-    // Whole at once: the typed part is the whole sentence from the start.
-    await expect(captions(page)).toHaveCount(1);
-    await expect(captions(page).locator("p > span").first()).toHaveText("Tryck på en av maträtterna du vill laga!");
-    await expectOverFirstCard(page);
+    await expectStep(page, "Tryck på en av maträtterna du vill laga!");
+    await expectAboveFirstCard(page);
     // Nothing scrolled by itself.
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
-    await expect(captions(page).first()).toBeFocused();
+    await expect(bubble(page)).toBeFocused();
     await page.keyboard.press("Escape");
-    await expect(captions(page)).toHaveCount(0);
+    await expect(bubble(page)).toHaveCount(0);
     await page.reload();
     await expect(ideas(page).first()).toBeVisible();
     await transitionsDone(page);
-    await expect(captions(page)).toHaveCount(0);
     await expect(bubble(page)).toHaveCount(0);
   });
 });
@@ -518,7 +504,6 @@ test("Hoppa över stänger turen för gott, och Visa guiden startar den igen", a
   await page.reload();
   await chooseStore(page);
   await expect(bubble(page)).toHaveCount(0);
-  await expect(captions(page)).toHaveCount(0);
 
   await page.getByRole("button", { name: "Visa guiden" }).click();
   await expect(page).toHaveURL(/\/matladan\/$/);
@@ -553,7 +538,7 @@ test("bubblan ligger ovanför receptlådan, och Escape där stänger bara turen"
   await page.goto("./");
   await chooseStore(page);
   await tourAt(page, "lunchboxes");
-  await expect(captions(page).first()).toBeVisible();
+  await expectStep(page, "Tryck på en av maträtterna du vill laga!");
   await openRecipe(page);
   await expectStep(page, "Lägg i varukorgen.");
 

@@ -73,11 +73,6 @@ export interface Step {
   film?: true;
   /** Out of sight while a lunchbox is on its way to a day (held, or a stack chosen), so every day shows. */
   asideWhilePlacing?: true;
-  /**
-   * Captions over the list's first cards instead of a bubble (design lab D3c), one a card, typed out. No tint and
-   * no ring: any card is right.
-   */
-  captions?: readonly string[];
 }
 
 /** The tour, in order, from the store search to cooking at home. Each moves on with "Nästa" ("Klar" on the last). */
@@ -102,9 +97,9 @@ export const STEPS: readonly Step[] = [
     view: "matlador",
     targets: ["recipe"],
     text: "Tryck på en av maträtterna du vill laga!",
-    captions: ["Tryck på en av maträtterna du vill laga!"],
+    side: "above",
     on: "recipe-opened",
-    tint: false,
+    tint: "dim",
   },
   {
     id: "add",

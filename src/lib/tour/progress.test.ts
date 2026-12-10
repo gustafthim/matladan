@@ -41,7 +41,7 @@ describe("the steps", () => {
       "Tryck Laga mat när du ska laga matlådorna.",
       "Här hittar du recepten. Ta bort kortet när du är klar.",
     ]);
-    expect(stepById("lunchboxes")?.captions).toEqual(["Tryck på en av maträtterna du vill laga!"]);
+    expect(stepById("lunchboxes")?.side).toBe("above");
   });
 
   it("each have a target, and the ones with nothing to do wait for Nästa alone", () => {
@@ -56,9 +56,14 @@ describe("the steps", () => {
     ]);
   });
 
-  it("dim the rest of Veckan as a spotlight, step by step, and leave the recipe step and the rating untinted", () => {
-    expect(STEPS.filter((step) => step.tint === "dim").map((step) => step.id)).toEqual(["plan", "place", "fill-week"]);
-    for (const id of ["lunchboxes", "rating"]) expect(stepById(id)?.tint, id).toBe(false);
+  it("dim the rest around the first recipe and Veckan's parts as a spotlight, and leave the rating untinted", () => {
+    expect(STEPS.filter((step) => step.tint === "dim").map((step) => step.id)).toEqual([
+      "lunchboxes",
+      "plan",
+      "place",
+      "fill-week",
+    ]);
+    expect(stepById("rating")?.tint).toBe(false);
   });
 
   it("skip Fyll veckan and the rating when the view has no place for them", () => {

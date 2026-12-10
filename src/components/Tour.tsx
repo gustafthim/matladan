@@ -13,7 +13,6 @@ import { createPortal } from "react-dom";
 import { activeStep, advance, arrive, restart, skip, type Active } from "@/lib/tour/progress";
 import { pathOf, stepAfter, viewOf, type Step } from "@/lib/tour/steps";
 import { updateProgress, useTour } from "@/lib/tour/useTour";
-import { TourCaptions } from "./TourCaptions";
 import styles from "./Tour.module.css";
 
 /**
@@ -34,9 +33,6 @@ export function Tour() {
   const onSkip = () => updateProgress(skip);
   // Only from the step it was shown for: a missing target never moves on a later step.
   const onNext = () => updateProgress((current) => (current.main === active.step.id ? advance(current) : current));
-  if (active.step.captions) {
-    return <TourCaptions key={active.step.id} step={active.step} onNext={onNext} onSkip={onSkip} />;
-  }
   return <CoachMark key={active.step.id} active={active} onNext={onNext} onSkip={onSkip} />;
 }
 
@@ -327,6 +323,11 @@ function clear(target: HTMLElement, tint: HTMLElement) {
   const bottom = Math.min(around.bottom + RING, bottomOf(target));
   const [left, right] = acrossScreen(around.left - RING, around.right + RING);
   put(tint, left, top, staysPut(target));
+  followCorners(tint, target);
+  // A side cut off by a bar is straight, as the element runs on under the bar.
+  tint.dataset.cut = [top > around.top - RING && "top", bottom < around.bottom + RING && "bottom"]
+    .filter(Boolean)
+    .join(" ");
   Object.assign(tint.style, {
     width: `${right - left}px`,
     height: `${Math.max(0, bottom - top)}px`,
@@ -449,21 +450,51 @@ function bubbleSpot(around: Box, height: number, band: { top: number; bottom: nu
 }
 
 /** The ring around the element, and the bubble beside it (`bubbleSpot`). The arrow points at the element's middle. */
+/** Corners concentric with a round element's (a recipe card, squircle where drawn so), RING out. */
+function followCorners(box: HTMLElement, target: HTMLElement) {
+  const style = getComputedStyle(target);
+  const corner = parseFloat(style.borderTopLeftRadius) || 0;
+  box.style.setProperty("--around-radius", corner > RING ? `${corner + RING}px` : "");
+  box.style.setProperty("corner-shape", corner > RING ? style.getPropertyValue("corner-shape") : "");
+}
+
+/** The page's content column, so a wide bubble lines up with the controls under it; the screen's edges otherwise. */
+function contentEdges(target: HTMLElement): { left: number; right: number } {
+  const screen = { left: EDGE, right: document.documentElement.clientWidth - EDGE };
+  const main = target.closest("main");
+  if (!main) return screen;
+  const box = main.getBoundingClientRect();
+  const style = getComputedStyle(main);
+  return {
+    left: Math.max(screen.left, box.left + parseFloat(style.paddingLeft)),
+    right: Math.min(screen.right, box.right - parseFloat(style.paddingRight)),
+  };
+}
+
+/** A bubble nearly as wide as the column takes the whole column, so no control sticks out beside it. */
+const FILL_COLUMN = 0.75;
+
 function place(target: HTMLElement, ring: HTMLElement, bubble: HTMLElement, step: Step) {
   const box = target.getBoundingClientRect();
   const fixed = staysPut(target);
   const [left, right] = acrossScreen(box.left - RING, box.right + RING);
   put(ring, left, box.top - RING, fixed);
+  followCorners(ring, target);
   Object.assign(ring.style, {
     width: `${right - left}px`,
     height: `${box.height + RING * 2}px`,
     clipPath: clipBetween(box.top - RING, box.bottom + RING, coverBottom(target), bottomOf(target)),
   });
 
+  const column = contentEdges(target);
+  Object.assign(bubble.style, { width: "", maxWidth: "" });
+  const span = column.right - column.left;
+  const fills = bubble.offsetWidth > span * FILL_COLUMN;
+  if (fills) Object.assign(bubble.style, { width: `${span}px`, maxWidth: "none" });
   const { offsetWidth: width, offsetHeight: height } = bubble;
   const spot = bubbleSpot(withParts(target), height, shownBand(target), step.side ?? "below");
   const middle = box.left + box.width / 2;
-  const bubbleLeft = clamp(middle - width / 2, EDGE, document.documentElement.clientWidth - width - EDGE);
+  const bubbleLeft = fills ? column.left : clamp(middle - width / 2, column.left, column.right - width);
   put(bubble, bubbleLeft, spot.top, fixed || spot.away);
   bubble.style.setProperty("--arrow-x", `${clamp(middle - bubbleLeft, ARROW_INSET, width - ARROW_INSET)}px`);
   bubble.dataset.side = spot.side;

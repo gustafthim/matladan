@@ -101,6 +101,7 @@ function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
       }
       if (next) placeAll(next.target);
       if (step.counter) setCounter(rowCounter());
+      document.documentElement.toggleAttribute("data-tour-wait", drawerMoving());
       frame = requestAnimationFrame(tick);
     };
     const placeAll = (target: HTMLElement) => {
@@ -108,7 +109,10 @@ function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
       if (ringRef.current && bubbleRef.current) place(target, ringRef.current, bubbleRef.current, step);
     };
     tick();
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.documentElement.removeAttribute("data-tour-wait");
+    };
   }, [step]);
 
   // Placed before the first paint, so the bubble never shows where the browser put it.
@@ -303,6 +307,17 @@ function locate(targets: readonly string[]): Found | null {
 function openDrawer(): HTMLElement | null {
   const open = [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")];
   return open.reverse().find((dialog) => dialog.matches(":modal")) ?? null;
+}
+
+/** Whether a drawer is still growing, shrinking or sliding: the guide waits until it stands. */
+function drawerMoving(): boolean {
+  return [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")].some(
+    (dialog) =>
+      dialog.hasAttribute("data-leaving") ||
+      [dialog, dialog.firstElementChild].some((part) =>
+        part?.getAnimations().some((animation) => animation.playState === "running"),
+      ),
+  );
 }
 
 /** Room between the element and the bubble, and between the bubble and the screen's edge. */

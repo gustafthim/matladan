@@ -90,21 +90,20 @@
     0 -6px 18px color-mix(in srgb, var(--ink) 25%, transparent);
 }
 
-/* While the view changes the guide steps aside, so the arriving view slides in under nothing, and fades back in
-   once the view stands. */
-:global(:root:active-view-transition) .ring,
-:global(:root:active-view-transition) .tint,
-:global(:root:active-view-transition) .bubble {
-  visibility: hidden;
+/* While the view changes, or a drawer grows or leaves (`data-tour-wait`), the guide steps aside, so nothing slides
+   in under it, and fades back in once all stands still. */
+:global(:root:is(:active-view-transition, [data-tour-wait])) .ring,
+:global(:root:is(:active-view-transition, [data-tour-wait])) .tint,
+:global(:root:is(:active-view-transition, [data-tour-wait])) .bubble {
+  /* Not hidden: the bubble keeps the focus it takes, so a screen reader reads the step at once. */
   opacity: 0;
+  pointer-events: none;
   transition: none;
 }
 
 .ring,
 .tint {
-  transition:
-    opacity 220ms ease-out,
-    visibility 220ms;
+  transition: opacity 220ms ease-out;
 }
 
 /* Back once the lunchbox is down or let go. */

@@ -408,18 +408,24 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   bubble waits at that edge of the screen, its arrow towards it (`bubbleSpot` in `Tour.tsx`).
 - The owner's eleven, in order: the store search; Mina fynd (the segmented control); the first recipe card; "Lägg i varukorgen"; the Veckan tab; Veckan's three ("Här planerar du veckan…", "Dra en matlåda till en
   dag…" until every lunchbox is on a day, "Tryck Fyll veckan…"); the Handla tab; every row of the list; "Se vad det
-  kostade"; Klart's rating; "Laga mat"; Laga's card.
+  kostade"; Klart's rating; "Laga mat"; Laga's first card.
 - A step whose element the view hasn't got moves on at once (`skipWithout`, a marker that the view is ready):
   "Fyll veckan" with every lunchbox on a day (marker: the calendar), the rating when it isn't asked (answered
   this trip, or a build without the API; marker: the Matlådorna card, which shows once the question is gone).
 - The recipe step is a bubble above the first recipe card ("Tryck på en av maträtterna du vill laga!", `side:
   "above"`), the ring on the card and the darker spotlight over the rest (`tint: "dim"`), the owner's call: any card
-  is right, and opening one moves on. A bubble above its element never runs its top edge across a view's part:
-  it covers the part whole and grows, above its sentence, down to the element, so its arrow still touches the ring (`overWhole`; the
-  segmented control and the search on a narrow phone). The ring and the tint's hole
-  follow a round element's corner and its `corner-shape` (`followCorners`), and a side a bar cuts off is straight.
-- A bubble nearly as wide as the content column (`FILL_COLUMN`) takes the whole column, the page's `main` or the
-  open drawer's, so no control sticks out beside it.
+  is right, and opening one moves on. The ring and the tint's hole follow a round element's corner and its
+  `corner-shape` (`followCorners`), and a side a bar cuts off is straight.
+- Where a bubble lies (`place` in `Tour.tsx`), checked on phones and desktop:
+  - It keeps to the content column: the open drawer's, or the view's own (`main`'s child, 760px at most), also
+    for a tab's step. Nearly as wide as the column (`FILL_COLUMN`), or narrow but cutting a line of text at its
+    side, it takes the whole column.
+  - Its edges cover what they meet whole or leave it whole: above its element it moves up past a view's part
+    (`overWhole`) or a heading within `HEADING_REACH`; with its arrow on top it grows down past the rows its
+    bottom edge would cut. The extra height goes on the side away from its arrow, so the sentence stays by it.
+    The landing's wordmark is no heading it covers: the landing's bubble lies over it as it is.
+  - The shown band ends at the tab bar's tabs (the dock on a wide screen, not its darkening strip) and above a
+    sheet floating over the element (`data-tour-floor`).
 - Veckan's three, the owner's calls:
   - "Här planerar du veckan" spotlights the days (`tint: "dim"`, `--tint-dim`) and leaves the stacks' sheet
     tinted, so nobody starts dragging yet: a sheet floating over the element (`data-tour-floor`) ends the shown

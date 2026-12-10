@@ -458,13 +458,14 @@ function followCorners(box: HTMLElement, target: HTMLElement) {
   box.style.setProperty("corner-shape", corner > RING ? style.getPropertyValue("corner-shape") : "");
 }
 
-/** The page's content column, so a wide bubble lines up with the controls under it; the screen's edges otherwise. */
+/** The content column a wide bubble lines up with: the open drawer's, or the page's (for a tab's step too). */
 function contentEdges(target: HTMLElement): { left: number; right: number } {
   const screen = { left: EDGE, right: document.documentElement.clientWidth - EDGE };
-  const main = target.closest("main");
-  if (!main) return screen;
-  const box = main.getBoundingClientRect();
-  const style = getComputedStyle(main);
+  const drawer = openDrawer();
+  const column = drawer?.contains(target) ? drawer.firstElementChild : document.querySelector("main");
+  if (!column) return screen;
+  const box = column.getBoundingClientRect();
+  const style = getComputedStyle(column);
   return {
     left: Math.max(screen.left, box.left + parseFloat(style.paddingLeft)),
     right: Math.min(screen.right, box.right - parseFloat(style.paddingRight)),

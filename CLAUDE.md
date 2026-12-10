@@ -405,21 +405,19 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
 - The guide never does anything for the visitor: no step moves on by time, and it never scrolls the page (no
   scroll into view, no scrolling the list or the calendar). With its element out of sight above or below, the
   bubble waits at that edge of the screen, its arrow towards it (`bubbleSpot` in `Tour.tsx`).
-- The owner's eleven, in order: the store search; Mina fynd (the segmented control); the recipe
-  step; "Lägg i varukorgen"; the Veckan tab; Veckan's three ("Här planerar du veckan…", "Dra en matlåda till en
+- The owner's eleven, in order: the store search; Mina fynd (the segmented control); the first recipe card; "Lägg i varukorgen"; the Veckan tab; Veckan's three ("Här planerar du veckan…", "Dra en matlåda till en
   dag…" until a lunchbox is on a day, "Tryck Fyll veckan…"); the Handla tab; every row of the list; "Se vad det
   kostade"; Klart's rating; "Laga mat"; Laga's card.
 - A step whose element the view hasn't got moves on at once (`skipWithout`, a marker that the view is ready):
   "Fyll veckan" with every lunchbox on a day (marker: the calendar), the rating when it isn't asked (answered
   this trip, or a build without the API; marker: the Matlådorna card, which shows once the question is gone).
-- The recipe step has no bubble (`captions`, the design lab's D3c): one solid cream caption, "Tryck på en av
-  maträtterna du vill laga!", over the top of the first card, 8px in with its corner concentric with the card's,
-  ending above the dish's name, portalled into the list's parent so it scrolls with the list and goes under the
-  sticky toolbar (`TourCaptions.tsx`). The owner's call: only over the first card, so on a short iPhone
-  "Hoppa över guiden" may need a little scroll; "Nästa" is across it, the link under it. It types itself out as the
-  store search's placeholder does (`TYPING_TIMING`) and has "Nästa" and "Hoppa över guiden". No tint and no
-  ring: any card is right. Under reduced motion it shows whole.
-- Veckan's three dim the rest darker, as a spotlight (`tint: "dim"`, `--tint-dim`), one part at a time: the
+- The recipe step is a bubble above the first recipe card ("Tryck på en av maträtterna du vill laga!", `side:
+  "above"`), the ring on the card and the darker spotlight over the rest (`tint: "dim"`), the owner's call: any card
+  is right, and opening one moves on. The ring and the tint's hole follow a round element's corner and its
+  `corner-shape` (`followCorners`), and a side a bar cuts off is straight.
+- A bubble nearly as wide as the content column (`FILL_COLUMN`) takes the whole column, the page's `main` or the
+  open drawer's, so no control sticks out beside it.
+- Veckan's three dim the rest darker too, as a spotlight (`tint: "dim"`, `--tint-dim`), one part at a time: the
   calendar, the stacks, "Fyll veckan". The tint takes no taps, so the days stay free to drop on. "Dra en
   matlåda" starts with a short film above its sentence (`film`): a lunchbox lifts off a stack and lands on a
   day, once, and the sentence fades in as it lands; under reduced motion it shows where it ends.

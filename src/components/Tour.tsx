@@ -493,12 +493,21 @@ function place(target: HTMLElement, ring: HTMLElement, bubble: HTMLElement, step
   const fills = bubble.offsetWidth > span * FILL_COLUMN;
   if (fills) Object.assign(bubble.style, { width: `${span}px`, maxWidth: "none" });
   const { offsetWidth: width, offsetHeight: height } = bubble;
-  const spot = bubbleSpot(withParts(target), height, shownBand(target), step.side ?? "below");
+  const band = shownBand(target);
+  const spot = bubbleSpot(withParts(target), height, band, step.side ?? "below");
+  const top = spot.side === "above" && !spot.away ? overWhole(spot.top, band.top + EDGE) : spot.top;
   const middle = box.left + box.width / 2;
   const bubbleLeft = fills ? column.left : clamp(middle - width / 2, column.left, column.right - width);
-  put(bubble, bubbleLeft, spot.top, fixed || spot.away);
+  put(bubble, bubbleLeft, top, fixed || spot.away);
   bubble.style.setProperty("--arrow-x", `${clamp(middle - bubbleLeft, ARROW_INSET, width - ARROW_INSET)}px`);
   bubble.dataset.side = spot.side;
+}
+
+/** A bubble's top edge never runs across a view's part (a control's row): it covers the whole part instead. */
+function overWhole(top: number, highest: number): number {
+  const parts = [...document.querySelectorAll("main [data-view-part]")].map((part) => part.getBoundingClientRect());
+  const cut = parts.find((part) => part.top < top && part.bottom > top);
+  return cut && cut.top >= highest ? cut.top : top;
 }
 
 function clamp(value: number, min: number, max: number): number {

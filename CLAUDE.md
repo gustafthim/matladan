@@ -301,11 +301,11 @@ the table).
     steps every kind of navigation through in frames of 1/60s, on desktop, mobile and iPhone, and fails if
     the old view shows more than 0.15 while the new one does.
   - A step deeper or a tab switch (C33): everything old leaves at once, 12px upwards, gone at 28%
-    (`--ease-accelerate`). The new view comes in in three steps from 24px below (`--ease-decelerate`): its
-    heading from 30%, its middle part from 39%, the rest from 48%. The middle part is what sits right under the
+    (`--ease-standard`, so it moves the moment the tab is tapped). The new view comes in in three steps from
+    24px below (`--ease-decelerate`): its heading from 30%, its middle part from 39%, the rest from 48%. The middle part is what sits right under the
     heading, in reading order: Matlådor's store, mode and search; Handla's recipe card and "0 av 10 klara";
-    Klart's figures and rating. Veckan and Laga have none: Veckan's stacks sheet comes with the days, and so
-    frosts them in the view's snapshot as it does at rest. Mark a view's heading and middle part with
+    Veckan's cost line; Klart's figures and rating. Laga has none, and Veckan's stacks sheet comes with the days,
+    so it frosts them in the view's snapshot as it does at rest. Mark a view's heading and middle part with
     `viewPart(...)` and add the name to `VIEW_PARTS` (`src/lib/viewMoves.ts`); each part has a naming rule and
     a step in `globals.css` (`transitions.test.ts` checks). Names are per view, so the two views' parts never pair.
     A part is its own layer, with nothing behind it to frost, so its backdrop filter is off while it is named:
@@ -321,7 +321,8 @@ the table).
     `overflow: clip` to the heading's group (computed style in the iPhone project); its pixels can't be checked
     headless on Windows, where a screenshot shows the new view as the page, not as its layer.
   - The table moves with them: the landing's sharp photo grows a little (1.06) as it gives way to the blurred
-    one, in `--view-time` on `--ease-camera`.
+    one, in `--view-time` on `--ease-camera`. Between two inner views it darkens a little while no view is on it
+    (`between-views`, `Table.module.css`), as the cards' shadows did, so it never flashes brighter.
   - Opened from its card while the card is on screen, the recipe drawer grows out of the card and shrinks back
     into it (`origin` on `Drawer`, `data-recipe-card` on the card), on the drawer's own curve so it answers the
     tap at once; otherwise it slides in from the side. It leaves while still open and closes once it is out
@@ -413,8 +414,9 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   this trip, or a build without the API; marker: the Matlådorna card, which shows once the question is gone).
 - The recipe step is a bubble above the first recipe card ("Tryck på en av maträtterna du vill laga!", `side:
   "above"`), the ring on the card and the darker spotlight over the rest (`tint: "dim"`), the owner's call: any card
-  is right, and opening one moves on. The ring and the tint's hole follow a round element's corner and its
-  `corner-shape` (`followCorners`), and a side a bar cuts off is straight.
+  is right, and opening one moves on. A bubble above its element never cuts a view's part with its top edge: it
+  covers the whole part (`overWhole`), the segmented control on a narrow phone. The ring and the tint's hole
+  follow a round element's corner and its `corner-shape` (`followCorners`), and a side a bar cuts off is straight.
 - A bubble nearly as wide as the content column (`FILL_COLUMN`) takes the whole column, the page's `main` or the
   open drawer's, so no control sticks out beside it.
 - Veckan's three dim the rest darker too, as a spotlight (`tint: "dim"`, `--tint-dim`), one part at a time: the

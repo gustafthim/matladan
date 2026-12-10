@@ -71,11 +71,10 @@
   --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
   /* A camera move: a slow start, a quick middle and a soft landing (the table's zoom). */
   --ease-camera: cubic-bezier(0.65, 0, 0.35, 1);
-  /* A view transition (the design lab's C33 and C9): how long it takes, and its curves. What leaves speeds up
-     (emphasized accelerate), what arrives slows into place (emphasized decelerate), and C9 runs on the standard
-     curve. The table's photo changes in the same time (Table.module.css). */
+  /* A view transition (the design lab's C33 and C9): how long it takes, and its curves. What leaves goes on the
+     standard curve, so it moves the moment the tab is tapped; what arrives slows into place (emphasized
+     decelerate). The table's photo changes in the same time (Table.module.css). */
   --view-time: 450ms;
-  --ease-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
   --ease-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   /* A press (see "A press answers at once" below): how far a control sinks under the finger, and how long it
@@ -276,6 +275,10 @@ html:has(dialog:modal) {
   view-transition-name: matlador-tools;
 }
 
+:root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="vecka-costs"] {
+  view-transition-name: vecka-costs;
+}
+
 :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="handla-recipes"] {
   view-transition-name: handla-recipes;
 }
@@ -343,7 +346,7 @@ html:has(dialog:modal) {
 @media (prefers-reduced-motion: no-preference) {
   /* C33: a step deeper, or a tab switch. */
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-old(*) {
-    animation: var(--view-time) var(--ease-accelerate) both view-leave;
+    animation: var(--view-time) var(--ease-standard) both view-leave;
   }
 
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(*) {
@@ -363,6 +366,7 @@ html:has(dialog:modal) {
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(matlador-store),
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(matlador-mode),
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(matlador-tools),
+  :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(vecka-costs),
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(handla-recipes),
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(handla-progress),
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(handla-total),

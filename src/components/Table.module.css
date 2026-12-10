@@ -102,3 +102,22 @@
     transition: none;
   }
 }
+
+/* The views' card shadows darken the table; between the leaving view and the arriving one it would flash brighter. */
+@media (prefers-reduced-motion: no-preference) {
+  :global(:root:active-view-transition-type(nav-forward, nav-back, nav-tab-next, nav-tab-prev)) .table[data-view="inner"] {
+    animation: var(--view-time) linear both between-views;
+  }
+}
+
+@keyframes between-views {
+  from,
+  to {
+    filter: none;
+  }
+
+  25%,
+  55% {
+    filter: brightness(0.9);
+  }
+}

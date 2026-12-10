@@ -387,13 +387,6 @@ const OUTLINE = 4;
  * The ring is in the top layer, above everything, so the part of it over a bar the element scrolls under (the
  * stuck toolbar above, the tab bar below) is cut away: it goes under the bar, as the element does.
  */
-function clipBetween(top: number, bottom: number, ceiling: number, floor: number): string {
-  const cutTop = ceiling - top;
-  const cutBottom = bottom - floor;
-  if (cutTop <= 0 && cutBottom <= 0) return "";
-  return `inset(${cutTop > 0 ? cutTop : -OUTLINE}px ${-OUTLINE}px ${cutBottom > 0 ? cutBottom : -OUTLINE}px ${-OUTLINE}px)`;
-}
-
 /**
  * Where the bars at the top of the page that the element scrolls under (`data-tour-cover`: the list's sticky
  * toolbar) end now: 0 when none is stuck, and none while the drawer is open, which is above them.
@@ -486,13 +479,20 @@ function place(target: HTMLElement, ring: HTMLElement, bubble: HTMLElement, step
   const box = target.getBoundingClientRect();
   const fixed = staysPut(target);
   const [left, right] = acrossScreen(box.left - RING, box.right + RING);
-  put(ring, left, box.top - RING, fixed);
+  // Shortened to what the bars leave of it, so all four sides always show; a side a bar cuts is straight.
+  const ceiling = coverBottom(target) + OUTLINE;
+  const floor = bottomOf(target) - OUTLINE;
+  const top = Math.max(box.top - RING, ceiling);
+  const bottom = Math.min(box.bottom + RING, floor);
+  put(ring, left, top, fixed);
   followCorners(ring, target);
   Object.assign(ring.style, {
     width: `${right - left}px`,
-    height: `${box.height + RING * 2}px`,
-    clipPath: clipBetween(box.top - RING, box.bottom + RING, coverBottom(target), bottomOf(target)),
+    height: `${Math.max(0, bottom - top)}px`,
+    visibility: bottom > top ? "" : "hidden",
   });
+  ring.toggleAttribute("data-cut-top", top > box.top - RING);
+  ring.toggleAttribute("data-cut-bottom", bottom < box.bottom + RING);
 
   const column = contentEdges(target);
   const span = column.right - column.left;
@@ -500,124 +500,55 @@ function place(target: HTMLElement, ring: HTMLElement, bubble: HTMLElement, step
   const around = withParts(target);
   const middle = box.left + box.width / 2;
 
-  function layout(fills: boolean) {
-    Object.assign(bubble.style, fills ? { width: `${span}px`, maxWidth: "none" } : { width: "", maxWidth: "" });
-    bubble.style.removeProperty("--grown");
-    bubble.style.removeProperty("--grown-below");
-    const { offsetWidth: width, offsetHeight: height } = bubble;
-    const spot = bubbleSpot(around, height, band, step.side ?? "below");
-    const left = fills ? column.left : clamp(middle - width / 2, column.left, column.right - width);
-    return { width, height, spot, left };
-  }
-
-  // Above its element, it moves up past what its top edge would cut: a part, or a heading close enough to cover.
-  function topOf({ spot, left, width }: ReturnType<typeof layout>): number {
-    if (spot.side !== "above" || spot.away) return spot.top;
-    const top = overWhole(spot.top, band.top + EDGE);
-    const heading = lineAcross(left, width, top, HEADINGS);
-    const over = heading ? heading.top - PART_GAP : top;
-    return over >= band.top + EDGE && top - over <= HEADING_REACH ? over : top;
-  }
-
   Object.assign(bubble.style, { width: "", maxWidth: "" });
-  const wide = bubble.offsetWidth > span * FILL_COLUMN;
-  let at = layout(wide);
-  // A narrow bubble beside a line of text would cut it: it takes the column instead, as on a phone, unless the
-  // column-wide one would cut a heading it can't cover (the landing's wordmark).
-  if (!wide && splitsBeside(at.left, at.spot.top, at.width, at.height)) {
-    const across = layout(true);
-    if (!lineAcross(across.left, across.width, topOf(across), HEADINGS)) at = across;
-    else at = layout(false);
+  const fills = bubble.offsetWidth > span * FILL_COLUMN;
+  if (fills) Object.assign(bubble.style, { width: `${span}px`, maxWidth: "none" });
+  let { offsetWidth: width, offsetHeight: height } = bubble;
+  let spot = bubbleSpot(around, height, band, step.side ?? "below");
+  // Beside an element as wide as the column it keeps to the column's right, clear of the view's heading.
+  const wideTarget = box.width > span * FILL_COLUMN;
+  let bubbleLeft = fills
+    ? column.left
+    : wideTarget
+      ? column.right - width
+      : clamp(middle - width / 2, column.left, column.right - width);
+  // Its left edge never splits a heading's word: it reaches back to where the word starts.
+  const wordStart = wideTarget && !fills ? headingWordAt(bubbleLeft, spot.top, height) : null;
+  if (wordStart !== null && wordStart >= column.left) {
+    width = column.right - wordStart;
+    Object.assign(bubble.style, { width: `${width}px`, maxWidth: "none" });
+    bubbleLeft = wordStart;
+    height = bubble.offsetHeight;
+    spot = bubbleSpot(around, height, band, step.side ?? "below");
   }
-  const { width, height, spot, left: bubbleLeft } = at;
-  const top = topOf(at);
-  // Grown down to its arrow's place, so it points at the element, not at what it covers.
-  if (top < spot.top) bubble.style.setProperty("--grown", `${spot.top - top}px`);
-  // With its arrow on top it may grow down over the rows its bottom edge would cut; at the top of the screen, with
-  // no arrow, over a heading only.
-  if (spot.side !== "above" && !spot.away) {
-    const within = spot.side === "top" ? HEADINGS : undefined;
-    let bottom = top + height;
-    for (let cut = lineAcross(bubbleLeft, width, bottom, within), rounds = 0; cut && rounds < 4; rounds++) {
-      bottom = (rowOf(cut) ?? cut).bottom + PART_GAP;
-      cut = lineAcross(bubbleLeft, width, bottom, within);
-    }
-    const grown = spot.side === "below" ? "--grown-below" : "--grown";
-    if (bottom > top + height) bubble.style.setProperty(grown, `${bottom - (top + height)}px`);
-  }
-  put(bubble, bubbleLeft, top, fixed || spot.away);
+  put(bubble, bubbleLeft, spot.top, fixed || spot.away);
   bubble.style.setProperty("--arrow-x", `${clamp(middle - bubbleLeft, ARROW_INSET, width - ARROW_INSET)}px`);
   bubble.dataset.side = spot.side;
 }
 
-/** Steps between the points a bubble's edge is probed at for text it would cut. */
-const PROBE = 12;
-/** How far a bubble may grow up to cover a heading its top edge would cut. */
-const HEADING_REACH = 80;
-/** The headings a bubble covers whole; not the landing's wordmark, which the landing's bubble lies over. */
-const HEADINGS = 'h1:not([data-view-part="start-heading"]), h2';
+/** Room a bubble leaves before a heading's word it covers. */
+const WORD_GAP = 8;
 
-/** A row is a list item this short at most: a card is not a row. */
-const ROW_MOST = 120;
-
-/** The list row a line of text is in, so a bubble covers the row's lines together. */
-function rowOf(line: DOMRect): DOMRect | null {
-  const row = document.elementFromPoint(line.left + 1, line.top + line.height / 2)?.closest("li");
-  const box = row?.getBoundingClientRect();
-  return box && box.height <= ROW_MOST ? box : null;
-}
-
-/** The line of the page's text at a point under the bubble's edge, if one runs across it there. */
-function lineAt(x: number, y: number, across: (line: DOMRect) => boolean, within?: string): DOMRect | null {
-  const element = document.elementsFromPoint(x, y).find((hit) => !hit.closest("[data-tour-bubble]"));
-  if (!element || (within && !element.closest(within))) return null;
-  for (const node of element.childNodes) {
-    if (node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim()) continue;
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    const line = [...range.getClientRects()].find((rect) => rect.top <= y && rect.bottom >= y && across(rect));
-    if (line) return line;
-  }
-  return null;
-}
-
-/** Whether a bubble at this place would cut a line of text at its left or right edge. */
-function splitsBeside(left: number, top: number, width: number, height: number): boolean {
-  for (let y = top + PROBE / 2; y < top + height; y += PROBE) {
-    for (const x of [left, left + width]) {
-      if (lineAt(x, y, (line) => line.left < x - 2 && line.right > x + 2)) return true;
+/** Where the word of a view's heading starts that a bubble's left edge at x would cut, between top and its height. */
+function headingWordAt(x: number, top: number, height: number): number | null {
+  for (const heading of document.querySelectorAll<HTMLElement>("main h1, main h2")) {
+    const box = heading.getBoundingClientRect();
+    if (box.bottom <= top || box.top >= top + height || box.left >= x || box.right <= x) continue;
+    const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent ?? "";
+      for (const word of text.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(node, word.index);
+        range.setEnd(node, word.index + word[0].length);
+        const rect = range.getBoundingClientRect();
+        if (rect.left < x && rect.right > x && rect.bottom > top && rect.top < top + height) {
+          return rect.left - WORD_GAP;
+        }
+      }
     }
   }
-  return false;
-}
-
-/** A line of text (in `within`, if given) the bubble's top or bottom edge would run across at height y. */
-function lineAcross(left: number, width: number, y: number, within?: string): DOMRect | null {
-  for (let x = left + PROBE / 2; x < left + width; x += PROBE * 2) {
-    const line = lineAt(x, y, (rect) => rect.top < y - 2 && rect.bottom > y + 2, within);
-    if (line) return line;
-  }
   return null;
-}
-
-/** Room a bubble keeps from a view's part it covers or stops beside. */
-const PART_GAP = 6;
-
-/**
- * The top of a bubble above its element, moved up past every view's part (a control's row, not a heading) its top
- * edge would run across, so the part is covered whole; `highest` when that would leave the screen.
- */
-function overWhole(top: number, highest: number): number {
-  // A heading is big type, not a control: the bubble may lie over part of it, as on the landing's wordmark.
-  const parts = [...document.querySelectorAll('main [data-view-part]:not([data-view-part$="-heading"])')].map(
-    (part) => part.getBoundingClientRect(),
-  );
-  let at = top;
-  for (let cut = parts.find((part) => part.top < at && part.bottom > at); cut; ) {
-    at = cut.top - PART_GAP;
-    cut = parts.find((part) => part.top < at && part.bottom > at);
-  }
-  return at >= highest ? at : top;
 }
 
 function clamp(value: number, min: number, max: number): number {

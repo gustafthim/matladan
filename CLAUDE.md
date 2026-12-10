@@ -415,15 +415,15 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
 - The recipe step is a bubble above the first recipe card ("Tryck på en av maträtterna du vill laga!", `side:
   "above"`), the ring on the card and the darker spotlight over the rest (`tint: "dim"`), the owner's call: any card
   is right, and opening one moves on. The ring and the tint's hole follow a round element's corner and its
-  `corner-shape` (`followCorners`), and a side a bar cuts off is straight.
+  `corner-shape` (`followCorners`).
 - Where a bubble lies (`place` in `Tour.tsx`), checked on phones and desktop:
   - It keeps to the content column: the open drawer's, or the view's own (`main`'s child, 760px at most), also
-    for a tab's step. Nearly as wide as the column (`FILL_COLUMN`), or narrow but cutting a line of text at its
-    side, it takes the whole column.
-  - Its edges cover what they meet whole or leave it whole: above its element it moves up past a view's part
-    (`overWhole`) or a heading within `HEADING_REACH`; with its arrow on top it grows down past the rows its
-    bottom edge would cut. The extra height goes on the side away from its arrow, so the sentence stays by it.
-    The landing's wordmark is no heading it covers: the landing's bubble lies over it as it is.
+    for a tab's step. Nearly as wide as the column (`FILL_COLUMN`), it takes the whole column.
+  - It is only as big as its sentence and buttons need, the owner's call: never grown or padded to cover what
+    its edges meet, so no empty band in it. Its edges may lie over the page. Beside an element as wide as the
+    column it keeps to the column's right, and its left edge never splits a heading's word (`headingWordAt`).
+  - The ring is always whole: a bar or sheet over the element shortens it, with a straight side there, instead of
+    hiding a side.
   - The shown band ends at the tab bar's tabs (the dock on a wide screen, not its darkening strip) and above a
     sheet floating over the element (`data-tour-floor`).
 - Veckan's three, the owner's calls:

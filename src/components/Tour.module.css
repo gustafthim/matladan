@@ -58,9 +58,7 @@
   width: max-content;
   max-width: min(360px, calc(100vw - 24px));
   margin: 0;
-  /* Grown to cover what its edges would cut (Tour.tsx), on the side away from its arrow, so the sentence stays by
-     it: above the sentence with the arrow below or none, below the buttons with the arrow on top. */
-  padding: calc(16px + var(--grown, 0px)) 18px calc(10px + var(--grown-below, 0px));
+  padding: 16px 18px 10px;
   overflow: visible;
   color: var(--ink);
   font: inherit;
@@ -89,6 +87,16 @@
 }
 
 /* Laid on the page, so they move with it as the element does (Tour.tsx, `put`); fixed beside an element that is. */
+.ring[data-cut-top] {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.ring[data-cut-bottom] {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
 .ring[data-anchor="fixed"],
 .tint[data-anchor="fixed"],
 .bubble[data-anchor="fixed"] {

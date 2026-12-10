@@ -103,13 +103,14 @@ async function expectGuideAside(page: Page) {
   await expect(tint(page)).toBeHidden();
 }
 
-/** The recipe step's caption lies over the top of the first card, as wide as it. */
+/** The recipe step's caption lies inside the top of the first card, 8px in, and leaves the dish's name whole. */
 async function expectOverFirstCard(page: Page) {
   const [note, card] = [(await captions(page).boundingBox())!, (await ideas(page).first().boundingBox())!];
-  expect(Math.abs(note.x - card.x)).toBeLessThan(2);
-  expect(Math.abs(note.width - card.width)).toBeLessThan(2);
-  expect(note.y).toBeGreaterThanOrEqual(card.y);
-  expect(note.y).toBeLessThan(card.y + card.height / 2);
+  const name = (await ideas(page).first().locator("p").first().boundingBox())!;
+  expect(Math.abs(note.x - (card.x + 8))).toBeLessThan(2);
+  expect(Math.abs(note.width - (card.width - 16))).toBeLessThan(2);
+  expect(Math.abs(note.y - (card.y + 8))).toBeLessThan(2);
+  expect(note.y + note.height).toBeLessThanOrEqual(name.y);
 }
 
 /** The ring lies around the element, a few pixels out, wherever the page has moved. */

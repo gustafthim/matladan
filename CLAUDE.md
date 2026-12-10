@@ -406,9 +406,11 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
 - A step whose element the view hasn't got moves on at once (`skipWithout`, a marker that the view is ready):
   "Fyll veckan" with every lunchbox on a day (marker: the calendar), the rating when it isn't asked (answered
   this trip, or a build without the API; marker: the Matlådorna card, which shows once the question is gone).
-- The recipe step has no bubble (`captions`, the design lab's D3c): one glass caption, "Tryck på en av
-  maträtterna du vill laga!", over the top of the first card and as wide as it, portalled into the list's parent
-  so it scrolls with the list and goes under the sticky toolbar (`TourCaptions.tsx`). It types itself out as the
+- The recipe step has no bubble (`captions`, the design lab's D3c): one solid cream caption, "Tryck på en av
+  maträtterna du vill laga!", over the top of the first card, 8px in with its corner concentric with the card's,
+  ending above the dish's name, portalled into the list's parent so it scrolls with the list and goes under the
+  sticky toolbar (`TourCaptions.tsx`). The owner's call: only over the first card, so on a short iPhone
+  "Hoppa över guiden" may need a little scroll; "Nästa" is across it, the link under it. It types itself out as the
   store search's placeholder does (`TYPING_TIMING`) and has "Nästa" and "Hoppa över guiden". No tint and no
   ring: any card is right. Under reduced motion it shows whole.
 - Veckan's three dim the rest darker, as a spotlight (`tint: "dim"`, `--tint-dim`), one part at a time: the

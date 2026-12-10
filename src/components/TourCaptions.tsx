@@ -7,8 +7,8 @@ import type { Step } from "@/lib/tour/steps";
 import { TYPING_TIMING } from "@/lib/typing";
 import styles from "./Tour.module.css";
 
-/** How far down its card a caption lies. */
-const INSET = 12;
+/** How far in from its card's top and sides a caption lies, matching the card's round corner (Tour.module.css). */
+const INSET = 8;
 /** A caption is never wider than this, also over a wide card. */
 const MAX_WIDTH = 420;
 
@@ -88,7 +88,6 @@ export function TourCaptions({ step, onNext, onSkip }: { step: Step; onNext: () 
           data-tour-caption=""
           onKeyDown={keyDown}
         >
-          <span className={styles.captionArrow} aria-hidden="true" />
           <p className={styles.captionText}>
             <span aria-hidden="true">{caption.slice(0, shown(index))}</span>
             {/* The whole sentence for a screen reader at once, and the room it takes kept from the start. */}
@@ -137,8 +136,8 @@ function placeCaption(caption: HTMLElement, card: Spot) {
   const origin = parent.getBoundingClientRect();
   Object.assign(caption.style, {
     top: `${card.top - origin.top + INSET}px`,
-    left: `${card.left - origin.left}px`,
-    width: `${Math.min(card.width, MAX_WIDTH)}px`,
+    left: `${card.left - origin.left + INSET}px`,
+    width: `${Math.min(card.width - INSET * 2, MAX_WIDTH)}px`,
   });
 }
 

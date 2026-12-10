@@ -58,8 +58,9 @@
   width: max-content;
   max-width: min(360px, calc(100vw - 24px));
   margin: 0;
-  /* Grown above the sentence (Tour.tsx, overWhole), so the sentence stays by its arrow. */
-  padding: calc(16px + var(--grown, 0px)) 18px 10px;
+  /* Grown to cover what its edges would cut (Tour.tsx), on the side away from its arrow, so the sentence stays by
+     it: above the sentence with the arrow below or none, below the buttons with the arrow on top. */
+  padding: calc(16px + var(--grown, 0px)) 18px calc(10px + var(--grown-below, 0px));
   overflow: visible;
   color: var(--ink);
   font: inherit;

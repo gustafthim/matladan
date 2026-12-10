@@ -320,7 +320,7 @@ export function RecipeList({ recipes, matches, listRef, onOpen, finds = false }:
               recipe={recipe}
               match={matches.get(recipe.id)}
               onOpen={onOpen}
-              tour={!finds && index === 0}
+              tour={!finds && index === 0 ? "recipe" : undefined}
               eager={index < ABOVE_THE_FOLD}
               href={recipeHref(recipe.id, finds ? "fynd" : "offers")}
             />
@@ -400,8 +400,8 @@ export function RecipeCard({
   recipe: Recipe;
   match?: LeftoverMatch;
   onOpen: () => void;
-  /** The card the tour points at: the first. */
-  tour: boolean;
+  /** The tour's name for the card it points at (the first), or none. */
+  tour?: string;
   /** Its icon loads at once (DishIcon). */
   eager: boolean;
   /** The address of its drawer, in the view the card is in. */
@@ -427,7 +427,7 @@ export function RecipeCard({
     <li
       className={styles.card}
       data-tone={cardTone(kind)}
-      data-tour={tour ? "recipe" : undefined}
+      data-tour={tour}
       data-recipe-card={recipe.id}
     >
       <DishIcon kind={kind} className={styles.dish} eager={eager} />

@@ -75,11 +75,12 @@ function Cook({ store }: { store: SelectedStore }) {
           </Link>
         </div>
       ) : (
-        <ul ref={listRef} className={styles.list} aria-label="Recept att laga" data-tour="cook">
+        <ul ref={listRef} className={styles.list} aria-label="Recept att laga">
           {items.map((item, index) => (
             <CookCard
               key={item.recipeId}
               item={item}
+              first={index === 0}
               eager={index < ABOVE_THE_FOLD}
               onOpen={opened}
               onCooked={() => cooked(item.recipeId)}
@@ -108,6 +109,8 @@ function cardControl(list: HTMLElement | null, recipeId: string): HTMLElement | 
 
 interface CookCardProps {
   item: CookItem;
+  /** The tour points at the first card. */
+  first: boolean;
   eager: boolean;
   onOpen: () => void;
   onCooked: () => void;
@@ -117,7 +120,7 @@ interface CookCardProps {
  * A basket recipe as its recipe card (K1): "Recept" opens it in the drawer, the facts say what a lunchbox cost
  * and how many to cook, and the ✕ in the corner takes it off Laga once cooked.
  */
-function CookCard({ item, eager, onOpen, onCooked }: CookCardProps) {
+function CookCard({ item, first, eager, onOpen, onCooked }: CookCardProps) {
   const { recipe, recipeId, portions, price } = item;
   const count = `${portions} ${portions === 1 ? "matlåda" : "matlådor"}`;
   if (!recipe) return <GoneCard recipeId={recipeId} count={count} onCooked={onCooked} />;
@@ -126,7 +129,7 @@ function CookCard({ item, eager, onOpen, onCooked }: CookCardProps) {
     <RecipeCard
       recipe={recipe}
       onOpen={onOpen}
-      tour={false}
+      tour={first ? "cook" : undefined}
       eager={eager}
       href={cookHref(recipeId)}
       action="Recept"

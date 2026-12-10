@@ -323,8 +323,8 @@ the table).
   - The table moves with them: the landing's sharp photo grows a little (1.06) as it gives way to the blurred
     one, in `--view-time` on `--ease-camera`. Between two inner views it darkens a little while no view is on it
     (`between-views`, `Table.module.css`), as the cards' shadows did, so it never flashes brighter.
-  - Opened from its card while the card is on screen, the recipe drawer grows out of the card and shrinks back
-    into it (`origin` on `Drawer`, `data-recipe-card` on the card), on the drawer's own curve so it answers the
+  - Opened from its card while the card is on screen, the recipe drawer grows out of the card, from the card's
+    round corners, its content fading in as it grows, and shrinks back into it (`origin` on `Drawer`, `data-recipe-card` on the card), on the drawer's own curve so it answers the
     tap at once; otherwise it slides in from the side. It leaves while still open and closes once it is out
     (`leave` in `Drawer.tsx`, `data-leaving`), Escape included: Safari has no `overlay` transition and hides a
     dialog the moment it closes, so closing first left nothing to see leave.
@@ -466,6 +466,10 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   (held, or a stack chosen) the ring, tint and bubble step aside, so every day is in sight. Rows on their way
   off the list are never tour targets, or the tour would jump, and
   scroll, to the next one.
+- While a view changes or a drawer grows or leaves (`data-tour-wait`), the ring, tint and bubble step aside, so
+  nothing slides in under them, and fade back in once all stands still; the bubble keeps the focus meanwhile. A
+  bubble above its element has only a short shadow, so it never darkens what to tap. Between two steps the tint
+  stays put, never a bright frame.
 - The bubble takes the focus (so a screen reader reads the step); Tab out of it goes to the element, and
   Escape or "Hoppa över guiden" ends the tour for good. No animation under reduced motion, and on Handla the
   first row's peek (it slides left to show "Hemma", then right to show "I korgen", once each) is off there

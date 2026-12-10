@@ -489,6 +489,7 @@ function place(target: HTMLElement, ring: HTMLElement, bubble: HTMLElement, step
 
   const column = contentEdges(target);
   Object.assign(bubble.style, { width: "", maxWidth: "" });
+  bubble.style.removeProperty("--grown");
   const span = column.right - column.left;
   const fills = bubble.offsetWidth > span * FILL_COLUMN;
   if (fills) Object.assign(bubble.style, { width: `${span}px`, maxWidth: "none" });
@@ -496,6 +497,8 @@ function place(target: HTMLElement, ring: HTMLElement, bubble: HTMLElement, step
   const band = shownBand(target);
   const spot = bubbleSpot(withParts(target), height, band, step.side ?? "below");
   const top = spot.side === "above" && !spot.away ? overWhole(spot.top, band.top + EDGE) : spot.top;
+  // Grown down to its arrow's place, so it points at the element, not at a part it covers.
+  if (top < spot.top) bubble.style.setProperty("--grown", `${spot.top - top}px`);
   const middle = box.left + box.width / 2;
   const bubbleLeft = fills ? column.left : clamp(middle - width / 2, column.left, column.right - width);
   put(bubble, bubbleLeft, top, fixed || spot.away);
@@ -503,11 +506,21 @@ function place(target: HTMLElement, ring: HTMLElement, bubble: HTMLElement, step
   bubble.dataset.side = spot.side;
 }
 
-/** A bubble's top edge never runs across a view's part (a control's row): it covers the whole part instead. */
+/** Room a bubble keeps from a view's part it covers or stops beside. */
+const PART_GAP = 6;
+
+/**
+ * The top of a bubble above its element, moved up past every view's part (a control's row) its top edge would run
+ * across, so the part is covered whole; `highest` when that would leave the screen.
+ */
 function overWhole(top: number, highest: number): number {
   const parts = [...document.querySelectorAll("main [data-view-part]")].map((part) => part.getBoundingClientRect());
-  const cut = parts.find((part) => part.top < top && part.bottom > top);
-  return cut && cut.top >= highest ? cut.top : top;
+  let at = top;
+  for (let cut = parts.find((part) => part.top < at && part.bottom > at); cut; ) {
+    at = cut.top - PART_GAP;
+    cut = parts.find((part) => part.top < at && part.bottom > at);
+  }
+  return at >= highest ? at : top;
 }
 
 function clamp(value: number, min: number, max: number): number {

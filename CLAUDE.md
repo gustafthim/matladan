@@ -414,8 +414,9 @@ store search to Laga, so a 60-year-old knows what to do on every view without to
   this trip, or a build without the API; marker: the Matlådorna card, which shows once the question is gone).
 - The recipe step is a bubble above the first recipe card ("Tryck på en av maträtterna du vill laga!", `side:
   "above"`), the ring on the card and the darker spotlight over the rest (`tint: "dim"`), the owner's call: any card
-  is right, and opening one moves on. A bubble above its element never cuts a view's part with its top edge: it
-  covers the whole part (`overWhole`), the segmented control on a narrow phone. The ring and the tint's hole
+  is right, and opening one moves on. A bubble above its element never runs its top edge across a view's part:
+  it covers the part whole and grows, above its sentence, down to the element, so its arrow still touches the ring (`overWhole`; the
+  segmented control and the search on a narrow phone). The ring and the tint's hole
   follow a round element's corner and its `corner-shape` (`followCorners`), and a side a bar cuts off is straight.
 - A bubble nearly as wide as the content column (`FILL_COLUMN`) takes the whole column, the page's `main` or the
   open drawer's, so no control sticks out beside it.

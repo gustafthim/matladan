@@ -58,7 +58,8 @@
   width: max-content;
   max-width: min(360px, calc(100vw - 24px));
   margin: 0;
-  padding: 16px 18px 10px;
+  /* Grown above the sentence (Tour.tsx, overWhole), so the sentence stays by its arrow. */
+  padding: calc(16px + var(--grown, 0px)) 18px 10px;
   overflow: visible;
   color: var(--ink);
   font: inherit;

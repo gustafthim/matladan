@@ -56,6 +56,9 @@ async function expectStep(page: Page, text: string | RegExp) {
   await transitionsDone(page);
   await expectOnScreen(page, bubble(page));
   await expect(bubble(page).getByRole("button", { name: /^(Nästa|Klar)$/ })).toHaveCount(1);
+  // Back in full once the view and the drawer stand still: the guide steps aside while they move.
+  await expect(bubble(page)).toHaveCSS("opacity", "1");
+  await expect(page.locator("[data-tour-ring]")).toHaveCSS("opacity", "1");
   await keepScreen(page);
 }
 

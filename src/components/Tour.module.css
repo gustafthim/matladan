@@ -128,8 +128,12 @@
   position: fixed;
 }
 
-/* It arrives from a little toward the element it points at. */
+/* It arrives from a little toward the element it points at, and its ring with it. */
 @starting-style {
+  .ring:popover-open {
+    opacity: 0;
+  }
+
   .bubble:popover-open {
     opacity: 0;
     translate: 0 -6px;

@@ -72,7 +72,11 @@ interface CoachMarkProps {
 function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
   const { step, last } = active;
   const router = useRouter();
-  const [found, setFound] = useState<Found | null>(null);
+  // Found in the first render, so the step before's tint gives way to this one's in one paint, never a bright frame.
+  const [found, setFound] = useState<Found | null>(() =>
+    typeof document === "undefined" ? null : locate(step.targets),
+  );
+  const firstFound = useRef(found);
   const [counter, setCounter] = useState<string | null>(null);
   const ringRef = useRef<HTMLDivElement>(null);
   const tintRef = useRef<HTMLDivElement>(null);
@@ -88,7 +92,7 @@ function CoachMark({ active, onNext, onSkip }: CoachMarkProps) {
   // element or layer renders; the position is written straight to the DOM.
   useEffect(() => {
     let frame = 0;
-    let current: Found | null = null;
+    let current: Found | null = firstFound.current;
     const tick = () => {
       const next = locate(step.targets);
       if (!next && step.skipWithout && locate([step.skipWithout])) {

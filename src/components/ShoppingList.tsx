@@ -583,6 +583,7 @@ function BasketRecipes({
       className={`${styles.group} ${styles.section}`}
       open={open}
       onToggle={(event) => onToggle(event.currentTarget.open)}
+      {...viewPart("handla-recipes")}
     >
       <summary className={styles.summary} data-basket="">
         <span className={styles.heading}>

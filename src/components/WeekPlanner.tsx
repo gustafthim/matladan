@@ -8,7 +8,6 @@ import type { Recipe } from "@/lib/recipes/client";
 import { recipeKind } from "@/lib/recipes/emoji";
 import { cardTone } from "@/lib/recipes/tone";
 import { tourEvent } from "@/lib/tour/useTour";
-import { viewPart } from "@/lib/viewMoves";
 import { DishIcon } from "./DishIcon";
 import { useDragToSlot, type Drag } from "./useDragToSlot";
 import styles from "./WeekPlanner.module.css";
@@ -269,7 +268,6 @@ function Stacks({ plan, find, chosen, takesBack, aimed, showDragTag, handlers, o
       data-drop="stacks"
       data-takes-back={takesBack ? "" : undefined}
       data-aimed={aimed ? "" : undefined}
-      {...viewPart("vecka-stacks")}
     >
       <p className={styles.hint} aria-live="polite">
         {chosenTitle ? (

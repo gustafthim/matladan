@@ -276,8 +276,8 @@ html:has(dialog:modal) {
   view-transition-name: matlador-tools;
 }
 
-:root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="vecka-stacks"] {
-  view-transition-name: vecka-stacks;
+:root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="handla-recipes"] {
+  view-transition-name: handla-recipes;
 }
 
 :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part="handla-progress"] {
@@ -296,6 +296,13 @@ html:has(dialog:modal) {
   view-transition-name: klart-rating;
 }
 
+/* A part's snapshot has no backdrop to frost. Chromium still drew the backdrop filter of an arriving part that was
+   itself glass, blurred from the leaving view under it and at full strength while the part was still at opacity 0. */
+:root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev) [data-view-part] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 /* Back out, the two headings are one layer, so they share the box they roll through. */
 :root:active-view-transition-type(nav-back) [data-view-part$="-heading"] {
   view-transition-name: view-heading;
@@ -308,8 +315,8 @@ html:has(dialog:modal) {
   opacity: 0;
 }
 
-/* What lies outside the views (header, footer, table) is the same on both sides: the old copy goes at once, so a
-   footer that moved never shows twice, and the new one is there from the start. */
+/* What lies outside the views (header, table) is the same on both sides: the old copy goes at once, and the new one
+   is there from the start. */
 :root:active-view-transition-type(nav-forward, nav-back, nav-tab-next, nav-tab-prev)::view-transition-old(root) {
   animation: none;
   opacity: 0;
@@ -317,6 +324,20 @@ html:has(dialog:modal) {
 
 :root:active-view-transition-type(nav-forward, nav-back, nav-tab-next, nav-tab-prev)::view-transition-new(root) {
   animation: none;
+}
+
+/* The footer ends the view, higher on a short one than on a long one, so it leaves and comes with the rest of the
+   view. Its box jumps from the old place to the new one at 30%, when the old view is gone and the new one not yet
+   in. */
+:root:active-view-transition-type(nav-forward, nav-back, nav-tab-next, nav-tab-prev) [data-page-footer] {
+  view-transition-name: page-footer;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:active-view-transition-type(nav-forward, nav-back, nav-tab-next, nav-tab-prev)::view-transition-group(page-footer) {
+    animation-duration: calc(var(--view-time) * 0.3);
+    animation-timing-function: steps(1, jump-end);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -342,7 +363,7 @@ html:has(dialog:modal) {
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(matlador-store),
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(matlador-mode),
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(matlador-tools),
-  :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(vecka-stacks),
+  :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(handla-recipes),
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(handla-progress),
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(handla-total),
   :root:active-view-transition-type(nav-forward, nav-tab-next, nav-tab-prev)::view-transition-new(klart-costs),

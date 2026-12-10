@@ -120,6 +120,10 @@
   background: var(--tomato);
   border: 2px solid var(--cream);
   border-radius: 999px;
+  /* It turns cream with a tomato ring as the capsule under it turns tomato, on the capsule's time. */
+  transition:
+    background-color 200ms ease-out,
+    border-color 200ms ease-out;
 }
 
 .tab[aria-current="page"] .badge {
@@ -209,7 +213,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .iconWrap {
+  .iconWrap,
+  .badge {
     transition: none;
   }
 

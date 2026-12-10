@@ -293,17 +293,23 @@ the table).
 - Every navigation between views animates: wrap each page's content in `ViewSlide` and navigate with one of
   `VIEW_TYPES` (`src/lib/viewMoves.ts`): `["nav-forward"]` (deeper), `["nav-back"]` (back out), or a tab's
   `nav-tab-next` and `nav-tab-prev`, which only `TabBar` sends. The header, footer and table live in the
-  layout and stay put. The CSS is in `globals.css`, after the design lab's C33 and C9, on one 450ms timeline
-  (`--view-time`).
+  layout; the header and table stay put, and the footer, which ends the view and sits higher on a short one,
+  leaves and comes with the rest of the view (`page-footer`, its box moving at 30%, when no view shows). The CSS
+  is in `globals.css`, after the design lab's C33 and C9, on one 450ms timeline (`--view-time`).
   - **Two views are never visible at once.** The leaving view is gone (opacity 0) before the arriving one shows,
     and nothing is blurred: a blur let the old view show through the new one. `tests/e2e/transitions.spec.ts`
     steps every kind of navigation through in frames of 1/60s, on desktop, mobile and iPhone, and fails if
     the old view shows more than 0.15 while the new one does.
   - A step deeper or a tab switch (C33): everything old leaves at once, 12px upwards, gone at 28%
     (`--ease-accelerate`). The new view comes in in three steps from 24px below (`--ease-decelerate`): its
-    heading from 30%, its middle part from 39%, the rest from 48%. Mark a view's heading and middle part with
+    heading from 30%, its middle part from 39%, the rest from 48%. The middle part is what sits right under the
+    heading, in reading order: Matlådor's store, mode and search; Handla's recipe card and "0 av 10 klara";
+    Klart's figures and rating. Veckan and Laga have none: Veckan's stacks sheet comes with the days, and so
+    frosts them in the view's snapshot as it does at rest. Mark a view's heading and middle part with
     `viewPart(...)` and add the name to `VIEW_PARTS` (`src/lib/viewMoves.ts`); each part has a naming rule and
     a step in `globals.css` (`transitions.test.ts` checks). Names are per view, so the two views' parts never pair.
+    A part is its own layer, with nothing behind it to frost, so its backdrop filter is off while it is named:
+    Chromium drew an arriving glass part's filter at full strength while the part was still at opacity 0.
   - Back out (C9, mirrored): every heading is named `view-heading`, so the two roll through one clipping box,
     the old one down and out by 33%, the new one in from above after it; the rest fades out by 30% and the new
     view fades in from 8px above after 33% (`--ease-standard`).
